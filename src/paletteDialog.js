@@ -32,7 +32,7 @@ const CSS = `
 .pal-prev .main { flex: 1; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start; }
 .pal-prev .main span { height: 24px; border-radius: 4px; background: #fff; border-top: 4px solid; }
 .pal-prev .main em { grid-column: 1 / 4; height: 14px; width: 46px; border-radius: 3px; background: var(--btn); }
-.pal-sw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pal-sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .pal-sw div { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #333; min-width: 0; }
 .pal-sw .bar { display: flex; height: 34px; border-radius: 7px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); }
 .pal-sw .bar i { display: block; }

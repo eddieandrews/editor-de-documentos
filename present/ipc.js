@@ -32,7 +32,7 @@ module.exports = function register(ipcMain, getWin, pdfOptions) {
     return w;
   }
 
-  async function open({ source, data, title, page, monitor, key, deck, start, presenter, loop, windowed }) {
+  async function open({ source, data, title, page, monitor, key, deck, start, presenter, loop, windowed, temp }) {
     const win = getWin();
     // 1) o que é rápido: escolher o arquivo
     let file = null;
@@ -44,7 +44,8 @@ module.exports = function register(ipcMain, getWin, pdfOptions) {
       if (!/[.]pdf$/i.test(data) || !fs.existsSync(data)) throw new Error('Arquivo PDF não encontrado.');
       file = data;
     }
-    if (file) { title = path.basename(file, '.pdf'); remember(file); }
+    // temp: PDF de trabalho do app (ex.: saída do LaTeX): mantém o título dado e não entra nos recentes
+    if (file && !(temp && title)) { title = path.basename(file, '.pdf'); remember(file); }
     title = title || 'Apresentação';
     page = Math.max(1, page || 1);
     if (source === 'deck') {

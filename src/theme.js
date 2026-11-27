@@ -22,6 +22,7 @@ export const APPS = [
   { id: 'sheet', nome: 'Planilhas' },
   { id: 'slides', nome: 'Apresentações' },
   { id: 'pdf', nome: 'PDF' },
+  { id: 'board', nome: 'Quadro' },
   { id: 'latex', nome: 'LaTeX' },
   { id: 'claude', nome: 'Claude' },
 ];
@@ -34,6 +35,7 @@ export const CEREJA = {
   claude: { accent: '#a95533', dark: '#88452a', hover: '#ca653c', soft: '#fef1ed', soft2: '#ffe5dd', mid: '#f4bca9', bd: '#f0cfc4', hov: '#eae5e4', prs: '#e1d9d7', line: '#e4dedd', hdr: '#fcdfd6', hdr2: '#fbd2c5', soft0: '#fef7f5', rgb: '169,85,51' },
   pdf: { accent: '#A4133C', dark: '#800F2F', hover: '#C9184A', soft: '#FDF0F3', soft2: '#FFE3E8', mid: '#f5b8be', bd: '#f1cdd0', hov: '#EAE5E7', prs: '#E0D9DC', line: '#E4DEE0', hdr: '#fddddf', hdr2: '#fcd0d3', soft0: '#fef7f7', rgb: '164,19,61' },
   latex: { accent: '#055b9e', dark: '#00467e', hover: '#0571c2', soft: '#edf4fe', soft2: '#dfecff', mid: '#abcef8', bd: '#c5daf2', hov: '#e4e7eb', prs: '#d8dce1', line: '#dde0e5', hdr: '#d7e8fe', hdr2: '#c7defe', soft0: '#f6f9ff', rgb: '5,91,158' },
+  board: { accent: '#9f6700', dark: '#835401', hover: '#bd7b06', soft: '#fbf2ea', soft2: '#f8e8d8', mid: '#e7c498', bd: '#e9d4bc', hov: '#e9e6e2', prs: '#dfdad4', line: '#e3dfdb', hdr: '#f7e2ce', hdr2: '#f4d7ba', soft0: '#fdf8f3', rgb: '159,103,0' },
   present: { accent: '#af2934', dark: '#8b2129', hover: '#d5313f', soft: '#fef0f0', soft2: '#ffe4e4', mid: '#f5b9b8', bd: '#f1cecd', hov: '#eae5e5', prs: '#e1d9d9', line: '#e5dede', hdr: '#fddddd', hdr2: '#fcd0d0', soft0: '#fff7f7', rgb: '175,41,52' },
 };
 
@@ -45,6 +47,7 @@ export const TRADICIONAL = {
   pdf: { accent: '#A4133C', dark: '#800F2F', hover: '#C9184A', soft2: '#FFE3E8' },
   latex: { accent: '#185abd', dark: '#1651aa', hover: '#2b6fd6', soft2: '#dbe8fb' },
   claude: { accent: '#d97757', dark: '#c4633f', hover: '#e58a6b', soft2: '#fbeee8' },
+  board: { accent: '#d48806', dark: '#ad6f00', hover: '#e69a14', soft2: '#fdebc8' },
 };
 
 const ladder = (p) => `--accent:${p.accent};--accent-dark:${p.dark};--accent-hover:${p.hover};--accent-soft:${p.soft};--accent-soft2:${p.soft2};--accent-mid:${p.mid};--accent-bd:${p.bd};--accent-rgb:${p.rgb};`;
@@ -58,7 +61,7 @@ function buildCss() {
 ${P} {
   ${ladder(C.word)}${neutrals(C.word)}
   --ico-blue:${C.word.accent}; --app-word:${C.word.accent}; --app-sheet:${C.sheet.accent}; --app-slides:${C.slides.accent}; --app-slides-soft:${C.slides.soft2};
-  --app-pdf:${C.pdf.accent}; --app-claude:${C.claude.accent}; --app-present:${C.present.accent};
+  --app-pdf:${C.pdf.accent}; --app-board:${C.board.accent}; --app-claude:${C.claude.accent}; --app-present:${C.present.accent};
   --blue:${C.word.accent}; --blue-dark:${C.word.dark}; --blue-bd:${C.word.bd}; --blue-soft:${C.word.soft}; --blue-soft2:${C.word.soft2}; --blue-rgb:${C.word.rgb};
   --cl-accent:${C.claude.accent}; --cl-accent-soft:${C.claude.soft}; --cl-ink:${C.claude.dark}; --cl-hover:${C.claude.hover}; --cl-mid:${C.claude.bd}; --cl-soft2:${C.claude.soft2}; --cl-soft0:${C.claude.soft0};
   --pr-accent:${C.claude.hover}; --pr-soft:${C.claude.mid};
@@ -66,6 +69,7 @@ ${P} {
 ${P} body.sheetmode { ${ladder(C.sheet)}${neutrals(C.sheet)} --grid-sel:rgba(${C.sheet.rgb},.12); --grid-hdr:${C.sheet.hdr}; --grid-hdr2:${C.sheet.hdr2}; }
 ${P} body.slidesmode { ${ladder(C.slides)}${neutrals(C.slides)} --sl-sel:${C.slides.accent}; }
 ${P} body.latex { ${ladder(C.latex)}${neutrals(C.latex)} }
+${P} body.boardmode { ${ladder(C.board)}${neutrals(C.board)} --canvas:${C.board.hov}; }
 ${P} body.pdfmode { --accent-mid:${C.pdf.mid}; --accent-bd:${C.pdf.bd}; --accent-rgb:${C.pdf.rgb}; --accent-hover:${C.pdf.hover}; }
 
 /* Apresentações: o slides.css usa o laranja literal; sobrepõe cada regra com a escada nova */
@@ -100,6 +104,8 @@ ${P} .mode.app-latex { ${ladder(C.latex)} }
 ${P} .mode.app-present { ${ladder(C.present)} }
 ${P} .mode:hover { box-shadow: 0 6px 20px rgba(var(--accent-rgb),.14), 0 0 0 1px var(--accent); }
 ${P} .mode.pdf-mode { ${ladder(C.pdf)} }
+${P} .mode.board-mode { ${ladder(C.board)} }
+${P} .st-nav { --app-board: #F6B33D; }
 `;
 }
 
@@ -134,6 +140,11 @@ apply(getPalette());
 window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) apply(getPalette()); });
 
 // Atalho "Paleta de cores" no menu Arquivo (backstage) de cada modo, sem mexer nos HTML dos modos.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act="goBoard"]');
+  if (b && document.body.classList.contains('latex')) window.api.switchMode('board'); // o projeto LaTeX salva sozinho ao sair (beforeunload)
+});
+
 function addBackstageButton() {
   const nav = document.querySelector('#backstage .bs-nav');
   if (!nav || nav.querySelector('[data-pal]')) return;

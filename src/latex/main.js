@@ -67,11 +67,14 @@ const FIX = 'Compile o projeto, encontre a causa dos erros, corrija nos arquivos
 // ---------- Apresentação ----------
 async function presentLatex(fromHere) {
   if (!S.root) { flash('Abra um projeto para apresentar.'); return; }
-  if (!S.lastCompile?.pdfData || document.body.classList.contains('pdf-stale')) await compile();
-  while (S.compiling) await new Promise((r) => setTimeout(r, 150));
-  if (!S.lastCompile?.pdfData) { flash('Não há PDF: corrija os erros de compilação primeiro.'); return; }
+  // apresenta na hora o PDF que já está no visualizador; só compila se nunca houve PDF
+  if (!S.shownPdf) { await compile(); while (S.compiling) await new Promise((r) => setTimeout(r, 150)); }
+  const sp = S.shownPdf;
+  if (!sp) { flash('Não há PDF: corrija os erros de compilação primeiro.'); return; }
+  if (document.body.classList.contains('pdf-stale')) flash('Apresentando a última versão compilada.', 2500);
   const cur = parseInt((($('pdfPageInfo').textContent || '').match(/\d+/) || [1])[0], 10);
-  const r = await window.api.presentOpen({ source: 'data', data: S.lastCompile.pdfData, title: S.name, page: fromHere ? cur : 1 });
+  // o caminho do PDF em disco evita copiar os bytes pelo IPC
+  const r = await window.api.presentOpen({ source: 'path', data: sp.path, temp: true, title: S.name, page: fromHere ? cur : 1 });
   if (r && !r.ok) flash(r.error);
 }
 Object.assign(actions, {

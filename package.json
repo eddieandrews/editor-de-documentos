@@ -108,6 +108,10 @@
       "pdf.html",
       "pdf.css",
       "pdf.bundle.js",
+      "board.html",
+      "board.css",
+      "board.bundle.js",
+      "board/**",
       "pdfedit/**",
       "pdfjs/**"
     ],
@@ -222,6 +226,12 @@
         "ext": "pptx",
         "name": "Apresentação do PowerPoint",
         "description": "Apresentação do PowerPoint",
+        "role": "Editor"
+      },
+      {
+        "ext": "quadro",
+        "name": "Quadro branco",
+        "description": "Quadro branco",
         "role": "Editor"
       },
       {

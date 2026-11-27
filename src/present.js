@@ -102,7 +102,7 @@ let shown = 0; // página desenhada no momento
 let token = 0;
 async function show(animate = true) {
   const t = ++token;
-  if (!pages[page - 1].sized) { const vp = (await doc.getPage(page)).getViewport({ scale: 1 }); Object.assign(pages[page - 1], { w: vp.width, h: vp.height, sized: true }); }
+  await ensureSize(page);
   if (crop) await detectCrop(page);
   if (t !== token) return;
   const L = layout(page);
@@ -130,8 +130,15 @@ async function show(animate = true) {
   // prepara a próxima página para a troca ser instantânea
   if (page < pages.length) {
     const n = page + 1;
-    (crop ? detectCrop(n) : Promise.resolve()).then(() => render(n, layout(n).s)).catch(() => {});
+    ensureSize(n).then(() => (crop ? detectCrop(n) : null)).then(() => render(n, layout(n).s)).catch(() => {});
   }
+  if (page > 1) ensureSize(page - 1).catch(() => {}); // a anterior só é medida (voltar usa a última parte)
+}
+async function ensureSize(i) {
+  const p = pages[i - 1];
+  if (p.sized) return;
+  const vp = (await doc.getPage(i)).getViewport({ scale: 1 });
+  Object.assign(p, { w: vp.width, h: vp.height, sized: true });
 }
 
 // ---------- navegação ----------
@@ -208,12 +215,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer
     // tamanho de cada página: a 1ª agora, as outras em segundo plano (documentos longos abrem na hora)
     const first = (await doc.getPage(1)).getViewport({ scale: 1 });
     for (let i = 1; i <= doc.numPages; i++) pages.push({ w: first.width, h: first.height, crop: undefined, sized: i === 1 });
-    (async () => {
-      for (let i = 2; i <= doc.numPages; i++) {
-        const vp = (await doc.getPage(i)).getViewport({ scale: 1 });
-        Object.assign(pages[i - 1], { w: vp.width, h: vp.height, sized: true });
-      }
-    })().catch(() => {});
+    // (as demais são medidas sob demanda: a atual em show() e as vizinhas no pré-carregamento)
     $('msg').remove();
     window.api.presentScreens().then((s) => { if (s.count < 2) $('bScreen').remove(); });
     page = Math.min(d.page || 1, pages.length);

@@ -210,6 +210,36 @@ module.exports = (win) => {
       await run(`window.__latex.editor.gotoLine(1); window.__latexActions().syncToCode(); true`);
       check(await until(`window.__latex.editor.view.state.doc.lineAt(window.__latex.editor.view.state.selection.main.head).number > 1`, 8000), 'botão PDF → Código não moveu o cursor');
 
+      // ---------- Apresentar documento longo: imediato, sem recompilar ----------
+      {
+        const { BrowserWindow } = require('electron');
+        const rootL = await run(`window.api.call('latex:create', { template: 'blank', name: 'Longo' }).then(r => r.value)`);
+        fs.writeFileSync(path.join(rootL, 'main.tex'), '\\documentclass{article}\n\\begin{document}\n\\count255=0\n\\loop\n\\section{Parte \\the\\count255}\nTexto de exemplo da pagina \\the\\count255.\n\\clearpage\n\\advance\\count255 by 1\n\\ifnum\\count255<160\n\\repeat\n\\end{document}\n');
+        await run(`window.__latexOpen(${JSON.stringify(rootL)}).then(() => true)`);
+        check(await until(`document.body.classList.contains('has-pdf') && !window.__latex.compiling && window.__latex.pdf.pageCount >= 150`, 120000), `documento longo não compilou (páginas ${await run('window.__latex.pdf.pageCount')})`);
+        const nComp = await run(`window.__latex.compileLog.length`);
+        await run(`document.body.classList.add('pdf-stale'); true`); // PDF desatualizado: mesmo assim apresenta na hora
+        for (const [label, act, expectPage] of [['F5', 'presentStart', 1], ['Shift+F5', 'presentHere', 1]]) {
+          const t0 = Date.now();
+          await run(`window.__latexActions().${act}(); true`);
+          let pwl = null;
+          for (let t = 0; t < 100 && !pwl; t++) { pwl = BrowserWindow.getAllWindows().find((w) => w !== win && !w.isDestroyed()); if (!pwl) await wait(20); }
+          check(pwl, `${label}: janela não abriu`);
+          if (!pwl) continue;
+          const ok = await (async () => { for (let t = 0; t < 30000; t += 25) { try { if (await pwl.webContents.executeJavaScript('!!window.__present && !!document.querySelector("#sheet canvas")')) return true; } catch { /* carregando */ } await wait(25); } return false; })();
+          const secs = (Date.now() - t0) / 1000;
+          console.log(`Apresentar ${label} (160 páginas): primeira página em ${secs} s`);
+          check(ok, `${label}: primeira página não apareceu`);
+          check(secs < 1.5, `${label}: demorou ${secs} s (esperado < 1,5 s)`);
+          if (ok) check((await pwl.webContents.executeJavaScript('__present.pages')) >= 150, `${label}: páginas`);
+          check(await run(`window.__latex.compileLog.length`) === nComp && !(await run('window.__latex.compiling')), `${label}: recompilou com o PDF desatualizado`);
+          pwl.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); pwl.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+          for (let t = 0; t < 40 && !pwl.isDestroyed(); t++) await wait(150);
+        }
+        await run(`document.body.classList.remove('pdf-stale'); true`);
+        try { fs.rmSync(rootL, { recursive: true, force: true }); } catch { /* em uso */ }
+      }
+
       // ---------- Parar ----------
       await run(`window.__latexActions().compile(); true`);
       await until(`window.__latex.compiling`, 5000);

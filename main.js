@@ -48,11 +48,13 @@ function createWindow() {
   // PDF (Abrir com > Editor de Documentos): abre a tela inicial e já começa a apresentação
   const pdfArg = args.find((a) => /\.pdf$/i.test(a));
   const sheetArg = args.find((a) => /\.(xlsx|xlsm|csv)$/i.test(a));
+  const boardArg = args.find((a) => /\.quadro$/i.test(a));
   const slidesArg = args.find((a) => /\.(pptx|ppsx|potx|pptm)$/i.test(a));
   if (docxArg) { launch = { mode: 'word', open: path.resolve(docxArg) }; load('word'); }
   else if (texArg) { launch = { mode: 'latex', root: isTexDir(texArg) ? path.resolve(texArg) : path.dirname(path.resolve(texArg)) }; load('latex'); }
   else if (sheetArg) { launch = { mode: 'sheet', open: path.resolve(sheetArg) }; load('sheet'); }
   else if (slidesArg) { launch = { mode: 'slides', open: path.resolve(slidesArg) }; load('slides'); }
+  else if (boardArg) { launch = { mode: 'board', open: path.resolve(boardArg) }; load('board'); }
   else if (pdfArg) { launch = { mode: 'pdf', open: path.resolve(pdfArg) }; load('pdf'); }
   else if (process.env.SMOKE) { const sm = String(process.env.SMOKE_MODE || '').replace(/^(claude|cloud)-/, '').replace(/^pdf-.*/, 'pdf'); load(PAGES[sm] ? sm : 'word'); }
   else load('start');
@@ -101,7 +103,7 @@ function createWindow() {
 // ---------- modos (tela inicial, Documentos, LaTeX) ----------
 let launch = null; // o que a página recém-carregada deve abrir
 let mode = 'start';
-const PAGES = { start: 'start.html', word: 'index.html', latex: 'latex.html', sheet: 'sheet.html', slides: 'slides.html', pdf: 'pdf.html' };
+const PAGES = { start: 'start.html', word: 'index.html', latex: 'latex.html', sheet: 'sheet.html', slides: 'slides.html', pdf: 'pdf.html', board: 'board.html' };
 function load(m) {
   mode = m;
   win.loadFile(PAGES[m]);
@@ -290,6 +292,7 @@ require('./claude/ipc')(ipcMain, () => win);
 require('./sheet/ipc')(ipcMain, () => win, {});
 require('./slides/ipc')(ipcMain, () => win);
 require('./pdfedit/ipc')(ipcMain, () => win);
+require('./board/ipc')(ipcMain, () => win);
 const presenter = require('./present/ipc')(ipcMain, () => win, pdfOptions);
 require('./cloud/ipc')(ipcMain, () => win, { pdfOptions });
 
@@ -297,7 +300,7 @@ app.whenReady().then(() => {
   createWindow();
   if (process.env.SMOKE) {
     try {
-      require(/^pdf(-[a-z]+)?$/.test(process.env.SMOKE_MODE) ? './smoke-' + process.env.SMOKE_MODE : process.env.SMOKE_MODE === 'slides' ? './smoke-slides' : process.env.SMOKE_MODE === 'claude-pdf' ? './smoke-claude-pdf' : process.env.SMOKE_MODE === 'claude-sheet' ? './smoke-claude-sheet' : /^cloud-/.test(process.env.SMOKE_MODE) ? './smoke-cloud' : process.env.SMOKE_MODE === 'sheet' ? './smoke-sheet' : process.env.SMOKE_MODE === 'present' ? './smoke-present' : /^claude-/.test(process.env.SMOKE_MODE) ? './smoke-claude' : process.env.SMOKE_MODE === 'latex' ? './smoke-latex' : process.env.SMOKE_MODE === 'start' ? './smoke-start' : './smoke')(win);
+      require(/^pdf(-[a-z]+)?$/.test(process.env.SMOKE_MODE) ? './smoke-' + process.env.SMOKE_MODE : process.env.SMOKE_MODE === 'board' ? './smoke-board' : process.env.SMOKE_MODE === 'slides' ? './smoke-slides' : process.env.SMOKE_MODE === 'claude-pdf' ? './smoke-claude-pdf' : process.env.SMOKE_MODE === 'claude-sheet' ? './smoke-claude-sheet' : /^cloud-/.test(process.env.SMOKE_MODE) ? './smoke-cloud' : process.env.SMOKE_MODE === 'sheet' ? './smoke-sheet' : process.env.SMOKE_MODE === 'present' ? './smoke-present' : /^claude-/.test(process.env.SMOKE_MODE) ? './smoke-claude' : process.env.SMOKE_MODE === 'latex' ? './smoke-latex' : process.env.SMOKE_MODE === 'start' ? './smoke-start' : './smoke')(win);
     } catch (e) {
       console.error('FALHOU: o teste não carregou:', e);
       app.exit(1);

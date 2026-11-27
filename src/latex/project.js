@@ -24,7 +24,7 @@ export async function openProject(root) {
 // limpa toda a interface (fechar projeto / antes de abrir outro)
 export function clearProject() {
   clearTimeout(compileTimer);
-  Object.assign(S, { root: null, name: '', tree: [], problems: [], lastCompile: null, file: null, git: null, symbols: { labels: [], cites: [] } });
+  Object.assign(S, { root: null, name: '', tree: [], problems: [], lastCompile: null, shownPdf: null, file: null, git: null, symbols: { labels: [], cites: [] } });
   S.editor.reset();
   S.pdf.clear();
   showPane('cm');
@@ -169,6 +169,8 @@ export async function compile() {
     S.lastCompile = r;
     S.problems = r.problems;
     if (r.pdfData) {
+      // o que está no visualizador (o pdf.js toma posse dos bytes: guarda só caminho e tamanho para apresentar)
+      S.shownPdf = { path: r.pdf, size: r.pdfData.length, root };
       await S.pdf.load(r.pdfData);
       document.body.classList.add('has-pdf');
       document.body.classList.remove('pdf-stale');

@@ -1,8 +1,7 @@
 import './theme.js';
-// Tela inicial: escolhe entre Documentos (Word), Planilhas, Apresentações, LaTeX e Apresentar PDF.
+// Tela inicial: escolhe entre Documentos (Word), Planilhas, Apresentações, PDF, Quadro branco e LaTeX.
 import { hydrateIcons } from './icons.js';
 import { esc } from './menu.js';
-import { presentMenu, enablePdfDrop } from './presentMenu.js';
 
 hydrateIcons();
 const h = new Date().getHours();
@@ -23,14 +22,15 @@ const ACTIONS = {
   'latex-open': () => go('latex', { action: 'open-folder' }),
   'pdf-open': () => go('pdf', { action: 'open' }),
   'pdf-create': () => go('pdf', { action: 'create' }),
-  'present-pdf': (b) => presentMenu(b),
-  'present-file': () => window.api.presentOpen({ source: 'file' }),
+  'board-new': () => go('board', {}),
+  'board-open': () => go('board', { action: 'open' }),
   palette: () => import('./paletteDialog.js').then((m) => m.openPaletteDialog()),
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-go], [data-doc], [data-tex], [data-pdf]');
+  const b = e.target.closest('[data-go], [data-doc], [data-tex], [data-pdf], [data-board]');
   if (!b) return;
   if (b.dataset.pdf) go('pdf', { open: b.dataset.pdf });
+  else if (b.dataset.board) go('board', { open: b.dataset.board });
   else if (b.dataset.go) ACTIONS[b.dataset.go](b);
   else if (b.dataset.doc) go('word', { open: b.dataset.doc });
   else go('latex', { root: b.dataset.tex });
@@ -63,6 +63,12 @@ window.api.call('pdf:recent', {}).then((r) => {
   box.insertAdjacentHTML('beforeend', r.value.slice(0, 10).map((p) => `<button data-pdf="${esc(p.path)}"><i data-icon="pdfApp"></i><span>${esc(p.name)}<small>${esc(p.path)}</small></span></button>`).join(''));
   hydrateIcons();
 }).catch(() => {});
+// quadros brancos recentes
+window.api.call('board:recent', {}).then((r) => {
+  if (!r.ok || !r.value?.length) return;
+  const box = document.getElementById('recBoard');
+  box.hidden = false;
+  box.insertAdjacentHTML('beforeend', r.value.slice(0, 10).map((p) => `<button data-board="${esc(p.path)}"><i data-icon="boardApp"></i><span>${esc(p.name)}<small>${esc(p.path)}</small></span></button>`).join(''));
+  hydrateIcons();
+}).catch(() => {});
 hydrateIcons();
-
-enablePdfDrop();

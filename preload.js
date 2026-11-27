@@ -38,5 +38,5 @@ contextBridge.exposeInMainWorld('api', {
   getLaunch: () => ipcRenderer.invoke('get-launch'),
   switchMode: (mode, payload = {}) => ipcRenderer.send('switch-mode', { mode, ...payload }),
   // canais "latex:*", "git:*" e "claude:*" (respostas { ok, value | error })
-  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
+  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
 });

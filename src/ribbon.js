@@ -370,6 +370,10 @@ export const actions = {
     const { confirmDiscard } = await import('./app.js');
     if (await confirmDiscard()) window.api.switchMode('pdf');
   },
+  goBoard: async () => {
+    const { confirmDiscard } = await import('./app.js');
+    if (await confirmDiscard()) window.api.switchMode('board');
+  },
   goLatex: async () => {
     const { confirmDiscard } = await import('./app.js');
     if (await confirmDiscard()) window.api.switchMode('latex');

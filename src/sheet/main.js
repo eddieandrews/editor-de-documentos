@@ -541,7 +541,7 @@ const actions = {
   undo, redo,
   closeBackstage: () => closeBackstage(),
   closeBook: () => newBook(),
-  goStart: () => leave('start'), goWord: () => leave('word'), goLatex: () => leave('latex'), goSlides: () => leave('slides'), goPdf: () => leave('pdf'),
+  goStart: () => leave('start'), goWord: () => leave('word'), goLatex: () => leave('latex'), goSlides: () => leave('slides'), goPdf: () => leave('pdf'), goBoard: () => leave('board'),
   // área de transferência
   copy: () => { document.execCommand('copy'); },
   cut: () => { document.execCommand('cut'); },

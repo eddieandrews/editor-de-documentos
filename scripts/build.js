@@ -1,4 +1,4 @@
-// Gera os pacotes da interface: Documentos (Word), tela inicial, LaTeX, Planilhas, Apresentações e as janelas de apresentação.
+// Gera os pacotes da interface: Documentos (Word), tela inicial, LaTeX, Planilhas, Apresentações, Quadro branco e as janelas de apresentação.
 const esbuild = require('esbuild');
 const path = require('path');
 
@@ -16,4 +16,5 @@ Promise.all([
   esbuild.build({ ...common, entryPoints: ['src/slides/main.js'], outfile: 'slides.bundle.js' }),
   esbuild.build({ ...common, entryPoints: ['src/slides/show.js'], outfile: 'show.bundle.js' }),
   esbuild.build({ ...common, entryPoints: ['src/pdf/main.js'], outfile: 'pdf.bundle.js' }),
+  esbuild.build({ ...common, entryPoints: ['src/board/main.js'], outfile: 'board.bundle.js' }),
 ]).catch(() => process.exit(1));

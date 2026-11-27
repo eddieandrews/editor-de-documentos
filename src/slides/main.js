@@ -1153,7 +1153,7 @@ function syncUI() {
 // ---------- ações da faixa ----------
 const actions = {
   save: () => save(false), undo, redo,
-  closeBackstage: () => closeBackstage(), closeDeck: () => newPresentation(), goStart: () => leave('start'), goWord: () => leave('word'), goSheet: () => leave('sheet'), goPdf: () => leave('pdf'),
+  closeBackstage: () => closeBackstage(), closeDeck: () => newPresentation(), goStart: () => leave('start'), goWord: () => leave('word'), goSheet: () => leave('sheet'), goPdf: () => leave('pdf'), goBoard: () => leave('board'),
   paste: pasteButton, cut: () => (stage.editing ? window.api.clipboard('cut') : copySel(true)), copy: () => (stage.editing ? window.api.clipboard('copy') : copySel(false)),
   duplicate: () => (sel.size && focusArea !== 'thumbs' ? (copySel(false), pasteClip()) : duplicateSlides()),
   newSlide: () => addSlide(), resetSlide, deleteSlide: deleteSlides,

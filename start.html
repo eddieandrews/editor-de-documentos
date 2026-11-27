@@ -25,6 +25,8 @@
   .mode .head i { width: 40px; height: 40px; }
   .mode p { margin: 0; color: #424242; line-height: 1.45; font-size: 13px; min-height: 56px; }
   .mode .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mode.board-mode:hover { border-color: #d48806; box-shadow: 0 0 0 1px #d48806; }
+  .mode.board-mode .btn.primary { background: #d48806; border-color: #d48806; } .mode.board-mode .btn.primary:hover { background: #ad6f00; }
   .mode.pdf-mode:hover { border-color: #A4133C; box-shadow: 0 0 0 1px #A4133C; }
   .mode.pdf-mode .btn.primary { background: #A4133C; border-color: #A4133C; } .mode.pdf-mode .btn.primary:hover { background: #800F2F; }
   .rec .pdfs-h { padding: 0 10px 6px; }
@@ -58,7 +60,8 @@
     <button data-go="slides-open"><i data-icon="open"></i>Abrir apresentação</button>
     <button data-go="pdf-open"><i data-icon="pdfApp"></i>Abrir PDF</button>
     <button data-go="pdf-create"><i data-icon="pdfApp"></i>Criar PDF</button>
-    <button data-go="present-file"><i data-icon="presentPdf"></i>Apresentar um PDF</button>
+    <button data-go="board-new"><i data-icon="boardApp"></i>Novo quadro branco</button>
+    <button data-go="board-open"><i data-icon="open"></i>Abrir quadro</button>
     <span style="flex:1"></span>
     <button data-go="palette" title="Escolher a paleta de cores do aplicativo"><i data-icon="palette"></i>Paleta de cores</button>
   </nav>
@@ -98,6 +101,14 @@
           <button class="btn" data-go="pdf-create">Criar PDF</button>
         </div>
       </div>
+      <div class="mode board-mode">
+        <div class="head"><i data-icon="boardApp"></i>Quadro branco</div>
+        <p>Área infinita para desenhar, escrever e organizar ideias: caneta, notas adesivas, formas, imagens, vários quadros e modo de apresentação. Salva arquivos .quadro.</p>
+        <div class="acts">
+          <button class="btn primary" data-go="board-new">Quadro em branco</button>
+          <button class="btn" data-go="board-open">Abrir .quadro...</button>
+        </div>
+      </div>
       <div class="mode app-latex">
         <div class="head"><span class="tex-logo">TeX</span>LaTeX</div>
         <p>Projetos LaTeX com código e PDF lado a lado, compilação automática, SyncTeX, bibliografia e integração com o GitHub.</p>
@@ -109,20 +120,13 @@
           <button class="btn" data-go="latex-open">Abrir pasta...</button>
         </div>
       </div>
-      <div class="mode app-present">
-        <div class="head"><i data-icon="presentPdf"></i>Apresentar</div>
-        <p>Apresente qualquer PDF do computador em tela cheia, com passador de slides. Páginas em pé são mostradas em metades que enchem a tela. Também dá para arrastar o PDF para cá.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="present-file">Abrir PDF para apresentar...</button>
-          <button class="btn" data-go="present-pdf">PDFs recentes</button>
-        </div>
-      </div>
     </div>
     <h2>Recentes</h2>
     <div class="cols">
       <div class="rec" id="recDocs"><b style="padding:0 10px 6px">Documentos</b></div>
       <div class="rec" id="recTex"><b style="padding:0 10px 6px">Projetos LaTeX</b></div>
       <div class="rec" id="recPdf" hidden><b style="padding:0 10px 6px">PDFs</b></div>
+      <div class="rec" id="recBoard" hidden><b style="padding:0 10px 6px">Quadros brancos</b></div>
     </div>
   </main>
 </div>

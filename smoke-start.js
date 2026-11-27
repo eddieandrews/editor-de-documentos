@@ -13,6 +13,8 @@ module.exports = (win) => {
       win.setSize(1500, 950);
       await wait(600);
       if (!(await run(`!!document.querySelector('[data-go="latex-blank"]')`))) fail('tela inicial sem as opções');
+      if (await run(`!!document.querySelector('.app-present, [data-go="present-file"], [data-go="present-pdf"]')`)) fail('o card/modo Apresentar deveria ter sido removido');
+      if (!(await run(`!!document.querySelector('.mode.board-mode [data-go="board-new"]') && !!document.querySelector('.st-nav [data-go="board-open"]')`))) fail('tela inicial sem o Quadro branco');
       await shot('s1-inicio');
       await run(`document.querySelector('.mode [data-go="latex-example"]').click(); true`);
       await new Promise((r) => win.webContents.once('did-finish-load', r));

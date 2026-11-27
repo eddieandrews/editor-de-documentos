@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:">
+<title>Quadro branco</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="boardmode">
+<div id="app">
+  <header id="titlebar">
+    <div class="tb-left">
+      <i class="app-icon" data-icon="boardApp"></i>
+      <button class="qat" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i></button>
+      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    </div>
+    <div class="tb-title" id="doctitle" title="Clique duas vezes para renomear">Quadro branco</div>
+    <button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button>
+    <div class="tb-right"></div>
+  </header>
+
+  <div id="topbar">
+    <button class="tbtn menu-b" data-menu="file">Arquivo</button>
+    <button class="tbtn menu-b" data-menu="edit">Editar</button>
+    <button class="tbtn menu-b" data-menu="insert">Inserir</button>
+    <button class="tbtn menu-b" data-menu="arrange">Organizar</button>
+    <button class="tbtn menu-b" data-menu="view">Exibir</button>
+    <span class="grow"></span>
+    <button class="tbtn ghost" data-act="palette" title="Escolher a paleta de cores do aplicativo"><i data-icon="palette"></i>Paleta de cores</button>
+    <button class="tbtn ghost" data-menu="modes" title="Trocar para outro modo do Editor"><i data-icon="bdModes"></i>Trocar de modo</button>
+    <button class="tbtn ghost" data-act="home" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Início</button>
+  </div>
+
+  <div id="quickbar">
+    <div class="qg">
+      <button class="qb" data-tool="select" title="Selecionar (V)"><i data-icon="select"></i></button>
+      <button class="qb" data-tool="lasso" title="Laço (Q)"><i data-icon="bdLasso"></i></button>
+      <button class="qb" data-tool="hand" title="Mão — arrastar a área (H ou Espaço)"><i data-icon="hand"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-tool="pen" title="Caneta (P)"><i data-icon="pen"></i></button>
+      <button class="qb" data-tool="marker" title="Marcador (M)"><i data-icon="bdMarker"></i></button>
+      <button class="qb" data-tool="hl" title="Marca-texto (R)"><i data-icon="highlighter"></i></button>
+      <button class="qb" data-tool="eraser" title="Borracha (E)"><i data-icon="bdEraser"></i></button>
+      <button class="qb" data-tool="laser" title="Laser (L)"><i data-icon="bdLaser"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-tool="note" title="Nota adesiva (N)"><i data-icon="bdSticky"></i></button>
+      <button class="qb" data-tool="text" title="Caixa de texto (T)"><i data-icon="textBox"></i></button>
+      <span class="qsplit"><button class="qb" data-tool="shape" id="qShape" title="Formas (S)"><i data-icon="rectShape"></i></button><button class="qd" data-menu="shapes" title="Mais formas"><i data-icon="chevron"></i></button></span>
+      <button class="qb" data-tool="connector" title="Conector (C)"><i data-icon="bdConnector"></i></button>
+      <button class="qb" data-act="insertImage" title="Inserir imagem (I)"><i data-icon="image"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="qb" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <button class="qb" data-menu="bg" title="Fundo do quadro"><i data-icon="bdBg"></i></button>
+    </div>
+    <span class="qgrow"></span>
+    <div class="qg nav">
+      <button class="qb sm" data-act="prevFrame" title="Quadro anterior (Page Up)"><i data-icon="chevron" class="up"></i></button>
+      <span class="pgnav"><span id="frameNum">1 / 1</span></span>
+      <button class="qb sm" data-act="nextFrame" title="Próximo quadro (Page Down)"><i data-icon="chevron"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb sm" data-act="zoomOut" title="Reduzir (Ctrl+-)"><i data-icon="minus"></i></button>
+      <button class="zbtn" data-menu="zoom" id="zoomBtn" title="Zoom"><span id="zoomPct">100%</span><i data-icon="chevron"></i></button>
+      <button class="qb sm" data-act="zoomIn" title="Ampliar (Ctrl++)"><i data-icon="plus"></i></button>
+      <button class="qb" data-act="fit" title="Ajustar ao conteúdo (Ctrl+0)"><i data-icon="fitPage"></i></button>
+    </div>
+  </div>
+
+  <div id="propbar"></div>
+
+  <div id="work">
+    <aside id="frames">
+      <div id="framesHead"><span>Quadros</span><button data-act="addFrame" title="Novo quadro (Ctrl+M)"><i data-icon="bdFrameAdd"></i></button></div>
+      <div id="frameList"></div>
+    </aside>
+    <main id="stage">
+      <canvas id="cv"></canvas>
+      <div id="textLayer"></div>
+      <div id="dropHint">Solte imagens, PDFs ou quadros aqui</div>
+    </main>
+  </div>
+
+  <footer id="statusbar">
+    <span id="sbFrame">Quadro 1 de 1</span>
+    <span id="sbSel"></span>
+    <span id="sbMsg"></span>
+    <span class="grow"></span>
+    <span class="zoom">
+      <button data-act="zoomOut" title="Reduzir"><i data-icon="minus"></i></button>
+      <input type="range" id="zoomRange" min="-100" max="100" value="0" title="Zoom">
+      <button data-act="zoomIn" title="Ampliar"><i data-icon="plus"></i></button>
+      <button id="sbZoom" data-act="zoom100" title="Tamanho real (Ctrl+1)">100%</button>
+    </span>
+  </footer>
+</div>
+
+<div id="present" hidden>
+  <canvas id="pcv"></canvas>
+  <div id="pbar">
+    <button data-p="prev" title="Quadro anterior (←)"><i data-icon="chevron" class="up l"></i></button>
+    <span id="pnum">1 / 1</span>
+    <button data-p="next" title="Próximo quadro (→)"><i data-icon="chevron" class="r"></i></button>
+    <span class="psep"></span>
+    <button data-p="pointer" title="Ponteiro: clicar para avançar (A)"><i data-icon="select"></i></button>
+    <button data-p="pen" title="Caneta (P)"><i data-icon="pen"></i></button>
+    <button data-p="hl" title="Marca-texto (R)"><i data-icon="highlighter"></i></button>
+    <button data-p="laser" title="Laser (L)"><i data-icon="bdLaser"></i></button>
+    <button data-p="eraser" title="Borracha (E)"><i data-icon="bdEraser"></i></button>
+    <span class="pcolors" id="pcolors"></span>
+    <span class="psep"></span>
+    <button data-p="keep" class="ptxt" title="Manter os traços no quadro ao sair ou trocar de quadro">Manter no quadro</button>
+    <button data-p="clear" title="Apagar os traços da apresentação (C)"><i data-icon="trash"></i></button>
+    <button data-p="exit" class="ptxt" title="Sair (Esc)">Sair</button>
+  </div>
+</div>
+<div id="layer"></div>
+<div id="toasts"></div>
+<script src="board.bundle.js"></script>
+</body>
+</html>
