@@ -8,6 +8,21 @@ oferece dois modos, e cada um troca a interface inteira:
   SyncTeX, logs com erros clicáveis, autocompletar, histórico com Git e sincronização com o GitHub),
   com o visual do Word.
 
+## Instalar em outra máquina
+
+Os instaladores prontos ficam em **Releases** deste repositório (privado: entre com a sua conta).
+
+- **Windows:** baixe `Editor-de-Documentos-Setup-<versão>.exe` e execute.
+- **Linux (Ubuntu/Debian):** baixe o `.deb` e instale com
+  `sudo apt install ./Editor-de-Documentos-<versão>-amd64.deb`.
+- **Linux (qualquer distribuição):** baixe o `.AppImage`, depois
+  `chmod +x Editor-de-Documentos-<versão>-x86_64.AppImage` e execute.
+
+Pelo terminal, com o GitHub CLI logado: `gh release download --repo eddieandrews/editor-de-documentos --pattern "*.deb"`.
+
+Para compilar a partir do código: `npm install`, depois `npm run dist` (Windows) ou `npm run dist:linux`
+(Linux). O binário `bin/ant.exe` (login com conta Anthropic) não fica no git; os instaladores já o incluem.
+
 É uma implementação própria: nenhum código, ícone ou recurso da Microsoft ou do Overleaf foi copiado.
 A fonte Aptos é carregada em tempo de execução do cache do Office instalado.
 
