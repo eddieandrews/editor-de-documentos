@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:">
+<title>Apresentação de Slides</title>
+<link rel="stylesheet" href="slides.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 14px "Segoe UI", system-ui, sans-serif; color: #fff; user-select: none; }
+  body.audience { cursor: none; }
+  body.audience.mouse { cursor: default; }
+  #view { position: absolute; inset: 0; overflow: hidden; }
+  .frame { position: absolute; overflow: hidden; background: #000; }
+  .frame .sl { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .frame .slot { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .frame .slot > .sl { transform: none; }
+  #cover { position: absolute; inset: 0; background: #000; display: none; z-index: 5; }
+  #cover.white { background: #fff; }
+  #end { position: absolute; inset: 0; display: none; place-items: center; background: #000; color: #ccc; font-size: 20px; z-index: 4; }
+  #hud { position: absolute; left: 22px; bottom: 18px; display: flex; gap: 4px; padding: 5px 6px; background: rgba(30,30,30,.82); border-radius: 10px; opacity: 0; transition: opacity .25s; z-index: 6; }
+  body.mouse #hud { opacity: 1; }
+  #hud button, .pv button { background: none; border: 0; color: #fff; height: 32px; min-width: 32px; padding: 0 10px; border-radius: 7px; font: inherit; cursor: pointer; }
+  #hud button:hover, .pv button:hover { background: rgba(255,255,255,.16); }
+  #goto { position: absolute; top: 24px; right: 28px; padding: 8px 16px; background: rgba(30,30,30,.9); border-radius: 10px; font-size: 22px; display: none; z-index: 7; }
+  #help { position: absolute; inset: 0; margin: auto; width: 520px; height: fit-content; background: rgba(25,25,25,.96); border-radius: 14px; padding: 22px 28px; display: none; z-index: 8; line-height: 1.9; }
+  #help b { display: inline-block; min-width: 200px; color: var(--pr-soft, #f0b9a6); font-weight: 600; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: 18px; }
+  /* modo do apresentador */
+  body.presenter { background: #1f1f1f; }
+  .pv { position: absolute; inset: 0; display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr auto; gap: 14px; padding: 16px 20px; box-sizing: border-box; }
+  .pv .top { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; color: #ddd; font-size: 15px; }
+  .pv .top .timer { font-size: 26px; font-variant-numeric: tabular-nums; color: #fff; }
+  .pv .top .clock { margin-left: auto; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .pv .cur { position: relative; min-height: 0; }
+  .pv .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .pv .side .lbl { color: #aaa; font-size: 13px; }
+  .pv .next { position: relative; height: 34%; flex: none; }
+  .pv .notes { flex: 1; overflow: auto; background: #2a2a2a; border-radius: 8px; padding: 14px 16px; font-size: 20px; line-height: 1.45; white-space: pre-wrap; color: #eee; user-select: text; }
+  .pv .bottom { grid-column: 1 / 3; display: flex; align-items: center; gap: 6px; color: #ddd; }
+  .pv .bottom .count { margin: 0 12px; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .pv .bottom .grow { flex: 1; }
+  .pv .zoomA { margin-left: 8px; }
+</style>
+</head>
+<body class="audience">
+<div id="view"></div>
+<div id="msg">Preparando a apresentação…</div>
+<div id="end">Fim da apresentação de slides. Clique para sair.</div>
+<div id="cover"></div>
+<div id="goto"></div>
+<div id="hud">
+  <button data-k="prev" title="Anterior (←)">◀</button>
+  <button data-k="next" title="Próximo (→ / espaço)">▶</button>
+  <button data-k="black" title="Tela preta (B)">■</button>
+  <button data-k="help" title="Atalhos (?)">?</button>
+  <button data-k="exit" title="Encerrar (Esc)">✕</button>
+</div>
+<div id="help">
+  <div><b>Próximo</b> → ↓ espaço, Enter, N, clique</div>
+  <div><b>Anterior</b> ← ↑ Backspace, P</div>
+  <div><b>Ir para o slide</b> número + Enter</div>
+  <div><b>Primeiro / último</b> Home / End</div>
+  <div><b>Tela preta / branca</b> B ou . / W ou ,</div>
+  <div><b>Trocar de monitor</b> T</div>
+  <div><b>Encerrar</b> Esc</div>
+  <div style="margin-top:10px;color:#999">Clique ou aperte qualquer tecla para fechar.</div>
+</div>
+<script src="show.bundle.js"></script>
+</body>
+</html>

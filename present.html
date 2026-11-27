@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:">
+<title>Apresentação</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 14px "Segoe UI", system-ui, sans-serif; color: #fff; user-select: none; cursor: none; }
+  body.mouse { cursor: default; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition: transform .45s cubic-bezier(.3,.7,.2,1), opacity .25s; }
+  #sheet.instant { transition: none; }
+  #sheet canvas { display: block; box-shadow: 0 0 40px rgba(0,0,0,.6); }
+  #cover { position: absolute; inset: 0; background: #000; display: none; z-index: 5; }
+  #cover.white { background: #fff; }
+  #hud { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: rgba(30,30,30,.86); border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,.4); opacity: 0; transition: opacity .25s; z-index: 6; }
+  body.mouse #hud { opacity: 1; }
+  #hud button { background: none; border: 0; color: #fff; height: 34px; min-width: 34px; padding: 0 10px; border-radius: 8px; font: inherit; cursor: pointer; }
+  #hud button:hover { background: rgba(255,255,255,.15); }
+  #hud button.on { background: rgba(255,255,255,.22); }
+  #hud .info { padding: 0 12px; color: #ddd; min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+  #hud .sep { width: 1px; height: 22px; background: rgba(255,255,255,.2); margin: 0 4px; }
+  #bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--pr-accent, #d97757); transition: width .3s; z-index: 6; opacity: .85; }
+  #goto { position: absolute; top: 24px; right: 28px; padding: 8px 16px; background: rgba(30,30,30,.9); border-radius: 10px; font-size: 22px; display: none; z-index: 7; }
+  #help { position: absolute; inset: 0; margin: auto; width: 520px; height: fit-content; background: rgba(25,25,25,.95); border-radius: 14px; padding: 22px 28px; display: none; z-index: 8; line-height: 1.9; }
+  #help b { display: inline-block; min-width: 190px; color: var(--pr-soft, #f0c4b2); font-weight: 600; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="sheet"></div></div>
+<div id="msg">Preparando a apresentação…<br><small style="color:#777">Documentos longos ou com muitas imagens podem levar alguns segundos.</small></div>
+<div id="cover"></div>
+<div id="bar"></div>
+<div id="goto"></div>
+<div id="hud">
+  <button data-k="first" title="Primeira página (Home)">⏮</button>
+  <button data-k="prev" title="Anterior (← / PageUp)">◀</button>
+  <span class="info" id="info"></span>
+  <button data-k="next" title="Próxima (→ / PageDown / espaço)">▶</button>
+  <span class="sep"></span>
+  <button data-k="fit" id="bFit" title="Ajuste (A): metades / largura / página inteira">Metades</button>
+  <button data-k="crop" id="bCrop" title="Cortar margens em branco (M)">Sem margens</button>
+  <button data-k="screen" id="bScreen" title="Passar para a outra tela / projetor (T)">Outra tela</button>
+  <button data-k="black" title="Tela preta (B ou .)">●</button>
+  <button data-k="help" title="Atalhos (?)">?</button>
+  <button data-k="exit" title="Sair (Esc)">✕</button>
+</div>
+<div id="help">
+  <div><b>Avançar</b>→ ↓ PageDown Espaço Enter clique</div>
+  <div><b>Voltar</b>← ↑ PageUp Backspace clique direito</div>
+  <div><b>Primeira / última página</b>Home / End</div>
+  <div><b>Ir para a página</b>digite o número + Enter</div>
+  <div><b>Metades / largura / página inteira</b>A</div>
+  <div><b>Cortar margens</b>M</div>
+  <div><b>Passar para a outra tela</b>T</div>
+  <div><b>Tela preta / branca</b>B ou . / W ou ,</div>
+  <div><b>Sair</b>Esc</div>
+</div>
+<script src="present.bundle.js"></script>
+</body>
+</html>

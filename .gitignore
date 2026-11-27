@@ -1,0 +1,18 @@
+# dependências e saídas de build
+node_modules/
+dist/
+dist-linux/
+*.bundle.js
+pdfjs/
+build/icon.ico
+build/.icon-*
+
+# binário de terceiros (vai dentro dos instaladores; baixar à parte para empacotar)
+bin/*.exe
+bin/ant
+
+# lixo
+*.log
+0; done
+.DS_Store
+Thumbs.db

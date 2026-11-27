@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; font-src 'self' data:; worker-src 'self' blob:">
+<title>LaTeX - Editor</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="latex.css">
+<link rel="stylesheet" href="claude.css">
+</head>
+<body class="latex">
+<div id="app">
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="app-tex">TeX</span>
+      <div class="autosave" title="Compila sozinho alguns segundos depois que você para de digitar">
+        <span>Compilação Automática</span>
+        <button id="autoCompile" class="toggle" role="switch" aria-checked="true"><span></span></button>
+      </div>
+      <button class="qat" data-act="compile" title="Recompilar (Ctrl+S / Ctrl+Enter)"><i data-icon="save"></i></button>
+      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    </div>
+    <div class="tb-title" id="doctitle">LaTeX - Editor</div>
+    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar no projeto" spellcheck="false"></label>
+    <span class="tb-present-split"><button class="tb-present" data-act="presentStart" title="Apresentar agora (F5)"><i data-icon="presentPdf"></i>Apresentar</button><button class="tb-present-dd" data-act="presentMenu" title="Mais opções: página atual, PDF do computador, recentes, tela"><i data-icon="chevron"></i></button></span>
+    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+    <div class="tb-right"></div>
+  </header>
+
+  <nav id="tabs">
+    <button class="tab" data-tab="file">Arquivo</button>
+    <button class="tab active" data-tab="home">Página Inicial</button>
+    <button class="tab" data-tab="insert">Inserir</button>
+    <button class="tab" data-tab="compile">Compilar</button>
+    <button class="tab" data-tab="review">Revisão</button>
+    <button class="tab" data-tab="github">GitHub</button>
+    <button class="tab" data-tab="view">Exibir</button>
+    <button class="tab claude-tab" data-tab="claude">Claude</button>
+    <button class="tab" data-tab="help">Ajuda</button>
+  </nav>
+
+  <section id="ribbon">
+    <!-- ===================== PÁGINA INICIAL ===================== -->
+    <div class="panel active" data-panel="home">
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste32" class="i32"></i><span>Colar</span></button>
+          <div class="col">
+            <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
+            <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
+          </div>
+        </div>
+        <div class="glabel">Área de Transferência</div>
+      </div>
+      <div class="group">
+        <div class="gbody rows">
+          <div class="row">
+            <button class="sm wide" data-menu="fontSize" title="Tamanho do texto (\small, \large...)"><i data-icon="grow"></i><i data-icon="chevron" class="chev"></i></button>
+            <button class="sm" data-act="texttt" title="Monoespaçado (\texttt)"><span class="mono">tt</span></button>
+            <button class="sm" data-act="emph" title="Ênfase (\emph)"><span class="it">E</span></button>
+            <button class="sm" data-act="textsc" title="Versalete (\textsc)"><span class="sc">Ab</span></button>
+          </div>
+          <div class="row">
+            <button class="sm txt" data-act="bold" title="Negrito: \textbf{} (Ctrl+B)"><b>N</b></button>
+            <button class="sm txt" data-act="italic" title="Itálico: \textit{} (Ctrl+I)"><span class="it">I</span></button>
+            <button class="sm txt" data-act="underline" title="Sublinhado: \underline{}"><u>S</u></button>
+            <button class="sm" data-act="sub" title="Subscrito em matemática: _{}"><i data-icon="sub"></i></button>
+            <button class="sm" data-act="sup" title="Sobrescrito em matemática: ^{}"><i data-icon="sup"></i></button>
+            <span class="split"><button class="sm color" data-act="color" title="Cor do texto: \textcolor (pacote xcolor)"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button><button class="dd" data-menu="color"><i data-icon="chevron"></i></button></span>
+          </div>
+        </div>
+        <div class="glabel">Fonte</div>
+      </div>
+      <div class="group">
+        <div class="gbody rows">
+          <div class="row">
+            <button class="sm" data-act="itemize" title="Lista com marcadores (itemize)"><i data-icon="bullets"></i></button>
+            <button class="sm" data-act="enumerate" title="Lista numerada (enumerate)"><i data-icon="numbering"></i></button>
+            <span class="sep"></span>
+            <button class="sm" data-act="outdent" title="Diminuir recuo (Shift+Tab)"><i data-icon="outdent"></i></button>
+            <button class="sm" data-act="indent" title="Aumentar recuo (Tab)"><i data-icon="indent"></i></button>
+          </div>
+          <div class="row">
+            <button class="sm" data-act="center" title="Centralizar (ambiente center)"><i data-icon="alignCenter"></i></button>
+            <button class="sm" data-act="comment" title="Comentar / descomentar linhas (Ctrl+/)"><span class="mono">%</span></button>
+            <button class="sm" data-act="fold" title="Recolher / expandir trecho (Ctrl+Shift+[)"><i data-icon="chevron"></i></button>
+          </div>
+        </div>
+        <div class="glabel">Parágrafo</div>
+      </div>
+      <div class="group styles-group">
+        <div class="gbody">
+          <div class="gallery-wrap">
+            <div id="styleGallery" class="gallery"></div>
+            <div class="gallery-nav">
+              <button data-act="galleryUp"><i data-icon="chevron" class="flip"></i></button>
+              <button data-act="galleryDown"><i data-icon="chevron"></i></button>
+              <button data-menu="sections"><i data-icon="chevron"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="glabel">Estilos (Seções)</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <div class="col">
+            <button class="sm lbl" data-act="find" title="Localizar e substituir no arquivo (Ctrl+F)"><i data-icon="find"></i>Localizar</button>
+            <button class="sm lbl" data-act="projectSearch" title="Localizar em todos os arquivos (Ctrl+Shift+F)"><i data-icon="replace"></i>No Projeto</button>
+            <button class="sm lbl" data-act="gotoLine" title="Ir para a linha (Ctrl+G)"><i data-icon="select"></i>Ir para Linha</button>
+          </div>
+        </div>
+        <div class="glabel">Edição</div>
+      </div>
+    </div>
+
+    <!-- ===================== INSERIR ===================== -->
+    <div class="panel" data-panel="insert">
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="inlineMath" title="Matemática na linha: $...$"><span class="big-glyph">$x$</span><span>Matemática<br>em Linha</span></button>
+          <button class="big" data-menu="equation" title="Equação numerada ou em destaque"><span class="big-glyph">∑</span><span>Equação<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="symbols" title="Paleta de símbolos"><i data-icon="symbol" class="i32"></i><span>Símbolos</span></button>
+        </div>
+        <div class="glabel">Matemática</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="figure"><i data-icon="image32" class="i32"></i><span>Figura</span></button>
+          <button class="big" data-menu="table"><i data-icon="table32" class="i32"></i><span>Tabela<i data-icon="chevron" class="chev"></i></span></button>
+        </div>
+        <div class="glabel">Ilustrações</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <div class="col">
+            <button class="sm lbl" data-act="ref"><i data-icon="link"></i>Referência Cruzada</button>
+            <button class="sm lbl" data-act="cite"><i data-icon="wordCount"></i>Citação</button>
+            <button class="sm lbl" data-act="label"><i data-icon="pageNumber"></i>Rótulo</button>
+          </div>
+          <div class="col">
+            <button class="sm lbl" data-act="footnote"><i data-icon="footer"></i>Nota de Rodapé</button>
+            <button class="sm lbl" data-act="href"><i data-icon="link"></i>Link</button>
+            <button class="sm lbl" data-act="newBib"><i data-icon="newDoc"></i>Bibliografia</button>
+          </div>
+        </div>
+        <div class="glabel">Referências</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <div class="col">
+            <button class="sm lbl" data-act="pageBreak"><i data-icon="pageBreak"></i>Nova Página</button>
+            <button class="sm lbl" data-act="toc"><i data-icon="navPane"></i>Sumário</button>
+            <button class="sm lbl" data-act="inputFile"><i data-icon="open"></i>Incluir Arquivo</button>
+          </div>
+        </div>
+        <div class="glabel">Documento</div>
+      </div>
+    </div>
+
+    <!-- ===================== COMPILAR ===================== -->
+    <div class="panel" data-panel="compile">
+      <div class="group">
+        <div class="gbody">
+          <button class="big primary-big" data-act="compile" title="Recompilar (Ctrl+S / Ctrl+Enter)"><i data-icon="redo" class="i32"></i><span>Recompilar</span></button>
+          <button class="big" data-act="stop" title="Parar a compilação"><i data-icon="close" class="i32"></i><span>Parar</span></button>
+          <div class="col checks">
+            <label><input type="checkbox" id="autoCompile2" checked> Compilação automática</label>
+            <label><input type="checkbox" id="haltOnError"> Parar no primeiro erro</label>
+          </div>
+        </div>
+        <div class="glabel">Compilação</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <div class="fields">
+            <label>Compilador: <select id="engine"><option value="pdflatex">pdfLaTeX</option><option value="xelatex">XeLaTeX</option><option value="lualatex">LuaLaTeX</option></select></label>
+            <label>Documento principal: <select id="mainFile"></select></label>
+          </div>
+        </div>
+        <div class="glabel">Configurações</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="logs"><i data-icon="wordCount" class="i32"></i><span>Logs e<br>Saída</span></button>
+          <div class="col">
+            <button class="sm lbl" data-act="clean"><i data-icon="eraser"></i>Limpar Arquivos Auxiliares</button>
+            <button class="sm lbl" data-act="downloadPdf"><i data-icon="pdf"></i>Baixar PDF</button>
+            <button class="sm lbl" data-act="openPdf"><i data-icon="print"></i>Abrir PDF / Imprimir</button>
+          </div>
+        </div>
+        <div class="glabel">Saída</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="syncToPdf" title="Mostrar no PDF o trecho onde está o cursor"><i data-icon="colRight" class="i32"></i><span>Código<br>→ PDF</span></button>
+          <button class="big" data-act="syncToCode" title="Levar o código ao trecho visível no PDF (ou clique duas vezes no PDF)"><i data-icon="colLeft" class="i32"></i><span>PDF →<br>Código</span></button>
+        </div>
+        <div class="glabel">SyncTeX</div>
+      </div>
+    </div>
+
+    <!-- ===================== REVISÃO ===================== -->
+    <div class="panel" data-panel="review">
+      <div class="group">
+        <div class="gbody">
+          <button class="big on" data-act="spelling" id="spellBtn" title="Verificar ortografia no texto (comandos e matemática ficam de fora)"><i data-icon="spelling" class="i32"></i><span>Ortografia</span></button>
+          <div class="col"><button class="sm lbl" data-act="wordCount"><i data-icon="wordCount"></i>Contar Palavras</button></div>
+        </div>
+        <div class="glabel">Revisão de Texto</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="history"><i data-icon="date" class="i32"></i><span>Histórico<br>do Projeto</span></button>
+          <button class="big" data-act="fileHistory"><i data-icon="doc" class="i32"></i><span>Histórico<br>do Arquivo</span></button>
+        </div>
+        <div class="glabel">Versões</div>
+      </div>
+    </div>
+
+    <!-- ===================== GITHUB ===================== -->
+    <div class="panel" data-panel="github">
+      <div class="group">
+        <div class="gbody">
+          <div class="fields gh-status">
+            <div class="fhead">Repositório</div>
+            <div id="ghRepo">Verificando...</div>
+            <div id="ghInfo" class="muted"></div>
+          </div>
+          <div class="col">
+            <button class="sm lbl" data-act="ghOpen"><i data-icon="webLayout"></i>Abrir no GitHub</button>
+            <button class="sm lbl" data-act="ghCreate"><i data-icon="plus"></i>Criar Repositório</button>
+            <button class="sm lbl" data-act="ghLink"><i data-icon="link"></i>Vincular Existente</button>
+          </div>
+        </div>
+        <div class="glabel">Repositório</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="ghPull"><i data-icon="rowBelow" class="i32"></i><span>Puxar do<br>GitHub</span></button>
+          <button class="big" data-act="ghPush"><i data-icon="rowAbove" class="i32"></i><span>Enviar para<br>o GitHub</span></button>
+        </div>
+        <div class="glabel">Sincronizar</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="ghImport"><i data-icon="open" class="i32"></i><span>Importar do<br>GitHub</span></button>
+          <button class="big" data-act="ghLogin" title="Entrar, trocar ou sair das contas do GitHub"><i data-icon="keyboard" class="i32"></i><span>Contas do<br>GitHub</span></button>
+        </div>
+        <div class="glabel">Conta</div>
+      </div>
+    </div>
+
+    <!-- ===================== EXIBIR ===================== -->
+    <div class="panel" data-panel="view">
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="presentStart" title="Apresentar do começo (F5). Use o passador de slides ou as setas."><i data-icon="present32" class="i32"></i><span>Do<br>Começo</span></button>
+          <button class="big" data-act="presentHere" title="Apresentar da página atual (Shift+F5)"><i data-icon="present32" class="i32"></i><span>Da Página<br>Atual</span></button>
+          <div class="col">
+            <button class="sm wide" data-act="presentPdf" title="Escolher um arquivo PDF e apresentar"><i data-icon="presentPdf"></i><span>Apresentar PDF...</span></button>
+          </div>
+        </div>
+        <div class="glabel">Apresentação</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="layoutSplit"><i data-icon="multiPage" class="i32"></i><span>Código<br>e PDF</span></button>
+          <button class="big" data-act="layoutEditor"><i data-icon="printLayout" class="i32"></i><span>Somente<br>Código</span></button>
+          <button class="big" data-act="layoutPdf"><i data-icon="pdf" class="i32"></i><span>Somente<br>PDF</span></button>
+        </div>
+        <div class="glabel">Layout</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <div class="col checks">
+            <label><input type="checkbox" id="showSidebar" checked> Arquivos e Estrutura</label>
+            <label><input type="checkbox" id="optComplete" checked> Autocompletar</label>
+            <label><input type="checkbox" id="optBrackets" checked> Fechar parênteses</label>
+          </div>
+          <div class="fields">
+            <label>Fonte do editor: <select id="edFont"><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14" selected>14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option></select></label>
+            <label>Tema: <select id="edTheme"><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+          </div>
+        </div>
+        <div class="glabel">Editor</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="pdfWidth"><i data-icon="pageWidth" class="i32"></i><span>Largura<br>da Página</span></button>
+          <button class="big" data-act="pdfPage"><i data-icon="onePage" class="i32"></i><span>Página<br>Inteira</span></button>
+        </div>
+        <div class="glabel">Zoom do PDF</div>
+      </div>
+    </div>
+
+    <!-- ===================== CLAUDE ===================== -->
+    <div class="panel" data-panel="claude">
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="claudeOpen"><i data-icon="claude32" class="i32"></i><span>Abrir<br>Claude</span></button>
+          <button class="big" data-act="claudeNew"><i data-icon="newDoc" class="i32"></i><span>Nova<br>Conversa</span></button>
+        </div>
+        <div class="glabel">Assistente</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="claudeFix"><i data-icon="fixBug" class="i32"></i><span>Corrigir<br>Erros</span></button>
+          <button class="big" data-act="claudeExplain"><i data-icon="help" class="i32"></i><span>Explicar<br>Seleção</span></button>
+          <button class="big" data-act="claudeGenerate"><i data-icon="table32" class="i32"></i><span>Gerar<br>Tabela/Figura</span></button>
+          <button class="big" data-act="claudeReview"><i data-icon="spelling" class="i32"></i><span>Revisar<br>Texto</span></button>
+          <button class="big" data-act="claudeTranslate"><i data-icon="translate" class="i32"></i><span>Traduzir</span></button>
+        </div>
+        <div class="glabel">Ações Rápidas</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="claudeModel"><i data-icon="settings" class="i32"></i><span>Modelo e<br>Esforço</span></button>
+          <button class="big" data-act="claudeSettings"><i data-icon="keyboard" class="i32"></i><span>Configurações</span></button>
+        </div>
+        <div class="glabel">Claude</div>
+      </div>
+    </div>
+
+    <!-- ===================== AJUDA ===================== -->
+    <div class="panel" data-panel="help">
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="shortcuts"><i data-icon="keyboard" class="i32"></i><span>Atalhos de<br>Teclado</span></button>
+          <button class="big" data-act="about"><i data-icon="help" class="i32"></i><span>Sobre</span></button>
+        </div>
+        <div class="glabel">Ajuda</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="main">
+    <aside id="sidebar">
+      <div class="sb-head"><span>Arquivos</span>
+        <span class="sb-tools">
+          <button data-act="newFile" title="Novo arquivo"><i data-icon="newDoc"></i></button>
+          <button data-act="newFolder" title="Nova pasta"><i data-icon="open"></i></button>
+          <button data-act="upload" title="Enviar arquivos"><i data-icon="rowAbove"></i></button>
+          <button data-act="refreshTree" title="Atualizar"><i data-icon="redo"></i></button>
+        </span>
+      </div>
+      <div id="tree" class="tree" tabindex="0"></div>
+      <div class="sb-split" id="sbSplit"></div>
+      <div class="sb-head"><span>Estrutura do Arquivo</span></div>
+      <div id="outline" class="tree outline"></div>
+    </aside>
+    <div class="resizer" data-resize="sidebar"></div>
+    <section id="editorPane">
+      <div id="fileBar"><span id="fileName"></span><span id="saveState"></span></div>
+      <div id="cm"></div>
+      <div id="preview" hidden></div>
+      <div id="historyView" hidden></div>
+      <div id="searchView" hidden></div>
+    </section>
+    <div class="resizer" data-resize="pdf">
+      <button class="sync" data-act="syncToPdf" title="Ir ao trecho no PDF">›</button>
+      <button class="sync" data-act="syncToCode" title="Ir ao código do trecho visível no PDF (ou clique duas vezes no PDF)">‹</button>
+    </div>
+    <section id="pdfPane">
+      <div id="pdfBar">
+        <span class="split"><button class="btn primary compile-btn" data-act="compile"><i data-icon="redo"></i><span id="compileLabel">Recompilar</span></button><button class="btn primary dd-btn" data-menu="compileOpts"><i data-icon="chevron"></i></button></span>
+        <button class="btn logs-btn" data-act="logs" title="Logs e saída"><span>Logs</span><span id="badgeErr" class="badge err" hidden></span><span id="badgeWarn" class="badge warn" hidden></span></button>
+        <span class="grow"></span>
+        <span id="pdfPageInfo"></span>
+        <button class="sm" data-act="pdfZoomOut" title="Reduzir"><i data-icon="minus"></i></button>
+        <button class="btn zoom-btn" data-menu="pdfZoom" id="pdfZoomLabel">100%</button>
+        <button class="sm" data-act="pdfZoomIn" title="Ampliar"><i data-icon="plus"></i></button>
+        <button class="sm" data-act="downloadPdf" title="Baixar PDF"><i data-icon="pdf"></i></button>
+      </div>
+      <div id="pdfView"><div id="pdfPages"></div><div id="pdfEmpty">Clique em <b>Recompilar</b> para ver o PDF.</div></div>
+      <div id="logView" hidden></div>
+    </section>
+  </div>
+
+  <footer id="statusbar">
+    <button id="sbPos" title="Ir para a linha (Ctrl+G)">Linha 1, Coluna 1</button>
+    <button id="sbMain" title="Documento principal">—</button>
+    <button id="sbEngine" title="Compilador">pdfLaTeX</button>
+    <button id="sbCompile" title="Logs e saída"></button>
+    <button id="sbGit" title="GitHub"></button>
+    <span id="sbMsg"></span>
+    <span class="grow"></span>
+    <button class="view-btn" data-act="presentStart" title="Apresentar o PDF (F5)"><i data-icon="presentPdf"></i></button>
+    <span class="zoom">
+      <button data-act="pdfZoomOut" title="Reduzir PDF"><i data-icon="minus"></i></button>
+      <input type="range" id="zoom" min="25" max="400" value="100" title="Zoom do PDF">
+      <button data-act="pdfZoomIn" title="Ampliar PDF"><i data-icon="plus"></i></button>
+      <button id="zoomPct" data-menu="pdfZoom">100%</button>
+    </span>
+  </footer>
+</div>
+
+<div id="backstage" hidden>
+  <nav class="bs-nav">
+    <button class="bs-back" data-act="closeBackstage" title="Voltar"><i data-icon="back"></i></button>
+    <button data-bs="home"><i data-icon="home"></i>Página Inicial</button>
+    <button data-bs="new"><i data-icon="newDoc"></i>Novo Projeto</button>
+    <button data-bs="open"><i data-icon="open"></i>Abrir</button>
+    <hr>
+    <button data-bs="info">Informações</button>
+    <button data-bs="download">Baixar</button>
+    <button data-bs="github">GitHub</button>
+    <button data-act="copyProject">Fazer uma Cópia</button>
+    <button data-act="closeProject">Fechar Projeto</button>
+    <span style="flex:1"></span>
+    <button data-act="goStart" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Tela Inicial</button>
+    <button data-act="goWord" title="Abrir o modo Documentos"><i data-icon="doc"></i>Trocar para Documentos</button>
+    <button data-act="goSheet" title="Abrir o modo Planilhas"><i data-icon="sheetApp"></i>Trocar para Planilhas</button>
+    <button data-act="goSlides" title="Abrir o modo Apresentações"><i data-icon="slidesApp"></i>Trocar para Apresentações</button>
+    <button data-act="goPdf" title="Abrir o Editor de PDF"><i data-icon="pdfApp"></i>Trocar para Editor de PDF</button>
+  </nav>
+  <div class="bs-content" id="bsContent"></div>
+</div>
+
+<div id="layer"></div>
+<script src="latex.bundle.js"></script>
+</body>
+</html>

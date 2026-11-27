@@ -1,0 +1,235 @@
+{
+  "name": "word-clone",
+  "version": "2.10.0",
+  "main": "main.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "npm run build && electron .",
+    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js",
+    "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
+    "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
+    "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
+    "dist:linux": "npm run build && node scripts/make-icon.js && electron-builder --linux AppImage deb --x64"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.9.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@signpdf/placeholder-pdf-lib": "^4.0.0",
+    "@signpdf/signer-p12": "^4.0.0",
+    "@signpdf/signpdf": "^4.0.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
+    "node-forge": "^1.4.4",
+    "pdf-lib": "^1.17.1",
+    "pptxgenjs": "^4.0.1"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/lint": "^6.9.7",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
+    "@tiptap/core": "^2.27.2",
+    "@tiptap/extension-character-count": "^2.27.2",
+    "@tiptap/extension-color": "^2.27.2",
+    "@tiptap/extension-font-family": "^2.27.2",
+    "@tiptap/extension-highlight": "^2.27.2",
+    "@tiptap/extension-image": "^2.27.2",
+    "@tiptap/extension-link": "^2.27.2",
+    "@tiptap/extension-subscript": "^2.27.2",
+    "@tiptap/extension-superscript": "^2.27.2",
+    "@tiptap/extension-table": "^2.27.2",
+    "@tiptap/extension-table-cell": "^2.27.2",
+    "@tiptap/extension-table-header": "^2.27.2",
+    "@tiptap/extension-table-row": "^2.27.2",
+    "@tiptap/extension-task-item": "^2.27.2",
+    "@tiptap/extension-task-list": "^2.27.2",
+    "@tiptap/extension-text-align": "^2.27.2",
+    "@tiptap/extension-text-style": "^2.27.2",
+    "@tiptap/extension-underline": "^2.27.2",
+    "@tiptap/pm": "^2.27.2",
+    "@tiptap/starter-kit": "^2.27.2",
+    "chart.js": "^4.6.1",
+    "electron": "^44.9.0",
+    "electron-builder": "^26.15.3",
+    "esbuild": "^0.28.2",
+    "hyperformula": "^3.5.0",
+    "numfmt": "^4.1.3",
+    "pdfjs-dist": "^6.4.299"
+  },
+  "description": "Editor de documentos .docx no estilo do Word, planilhas .xlsx no estilo do Excel, apresentações .pptx, editor de PDF e projetos LaTeX com integração ao GitHub",
+  "productName": "Editor de Documentos",
+  "desktopName": "editor-de-documentos.desktop",
+  "author": "Eddie",
+  "build": {
+    "appId": "com.eddie.editordocumentos",
+    "productName": "Editor de Documentos",
+    "extraMetadata": {
+      "homepage": "https://editor-de-documentos.invalid/"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "start.html",
+      "latex.html",
+      "style.css",
+      "latex.css",
+      "renderer.bundle.js",
+      "start.bundle.js",
+      "latex.bundle.js",
+      "docx/**",
+      "latex/**",
+      "claude/**",
+      "claude.css",
+      "package.json",
+      "present.html",
+      "present.bundle.js",
+      "present/**",
+      "sheet.html",
+      "sheet.css",
+      "sheet.bundle.js",
+      "sheet/**",
+      "cloud/**",
+      "slides.html",
+      "slides.css",
+      "slides.bundle.js",
+      "show.html",
+      "show.bundle.js",
+      "slides/**",
+      "pdf.html",
+      "pdf.css",
+      "pdf.bundle.js",
+      "pdfedit/**",
+      "pdfjs/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "bin",
+          "to": "bin",
+          "filter": [
+            "ant.exe",
+            "ant-LICENSE.txt"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Office",
+      "executableName": "editor-de-documentos",
+      "maintainer": "Eddie",
+      "synopsis": "Editor de documentos, planilhas, apresentações, PDF e LaTeX",
+      "artifactName": "Editor-de-Documentos-${version}-${arch}.${ext}",
+      "mimeTypes": [
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "text/csv",
+        "text/x-tex",
+        "application/x-tex",
+        "application/pdf"
+      ],
+      "desktop": {
+        "entry": {
+          "Comment": "Documentos, planilhas, apresentações, PDF e LaTeX",
+          "Keywords": "docx;xlsx;pptx;pdf;latex;tex;planilha;documento;apresentação;"
+        }
+      },
+      "extraResources": [
+        {
+          "from": "bin",
+          "to": "bin",
+          "filter": [
+            "ant",
+            "ant-LICENSE.txt"
+          ]
+        }
+      ],
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageName": "editor-de-documentos",
+      "recommends": [
+        "texlive-latex-extra",
+        "texlive-xetex",
+        "texlive-lang-portuguese",
+        "biber",
+        "fonts-crosextra-carlito",
+        "fonts-crosextra-caladea",
+        "fonts-liberation"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Editor de Documentos",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "artifactName": "Editor-de-Documentos-Setup-${version}.exe"
+    },
+    "fileAssociations": [
+      {
+        "ext": "docx",
+        "name": "Documento do Word",
+        "description": "Documento do Word",
+        "role": "Editor"
+      },
+      {
+        "ext": "tex",
+        "name": "Documento LaTeX",
+        "description": "Documento LaTeX",
+        "role": "Editor"
+      },
+      {
+        "ext": "pptx",
+        "name": "Apresentação do PowerPoint",
+        "description": "Apresentação do PowerPoint",
+        "role": "Editor"
+      },
+      {
+        "ext": "pdf",
+        "name": "Documento PDF",
+        "description": "Documento PDF",
+        "role": "Editor"
+      }
+    ]
+  }
+}

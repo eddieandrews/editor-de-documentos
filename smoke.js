@@ -1,0 +1,365 @@
+﻿// Teste de fumaça: abre a janela real, exercita editor, paginação, .docx e PDF.
+// Uso: npm run smoke   (SHOTS=<pasta> também salva capturas de tela de cada guia)
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { exportDocx } = require('./docx/export');
+const { importDocx } = require('./docx/import');
+
+module.exports = (win) => {
+  const errors = [];
+  const check = (c, m) => { if (!c) errors.push(m); };
+  const fail = (m) => { console.error('FALHOU:', m); process.exit(1); };
+  setTimeout(() => fail('timeout'), 120000);
+  const run = (js) => win.webContents.executeJavaScript(js);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (js, ms = 10000) => { for (let t = 0; t < ms; t += 150) { if (await run(js)) return true; await wait(150); } return false; };
+  const shots = process.env.SHOTS;
+  const shot = async (name) => { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
+
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(`console: ${e.message}`); });
+  // Modo comparação: abre um .docx no editor e grava a página de cada parágrafo.
+  const pageMap = () => run(`(() => {
+    const sr = document.getElementById('sheet').getBoundingClientRect(); const z = window.__app.zoom;
+    return [...document.querySelectorAll('.ProseMirror p, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror td > p')]
+      .filter(el => el.textContent.trim())
+      .map(el => { const t = (el.getBoundingClientRect().top - sr.top) / z; const tb = (el.getBoundingClientRect().bottom - sr.top) / z - 1; const i = window.__app.pages.findIndex(p => t >= p.top && t < p.top + p.height); const ie = window.__app.pages.findIndex(p => tb >= p.top && tb < p.top + p.height);
+        // y = topo da primeira linha de texto em pt, relativo ao topo da página (igual ao Word)
+        const r = document.createRange(); r.selectNodeContents(el); const lr = r.getClientRects()[0] || el.getBoundingClientRect();
+        const lh = parseFloat(getComputedStyle(el).lineHeight) || 0;
+        const y = ((lr.top - sr.top) / z - (i >= 0 ? window.__app.pages[i].top : 0)) * 0.75;
+        return { text: el.textContent.trim().slice(0, 30), page: ie + 1, y: Math.round(y * 10) / 10, lh: Math.round(lh * 0.75 * 10) / 10, h: Math.round(el.getBoundingClientRect().height / z * 0.75 * 10) / 10 }; });
+  })()`);
+  if (process.env.COMPARE_DOCX) {
+    win.webContents.once('did-finish-load', async () => {
+      await run('document.fonts.ready.then(() => true)');
+      await wait(800);
+      const { doc, page } = await importDocx(fs.readFileSync(process.env.COMPARE_DOCX));
+      await run(`window.__load(${JSON.stringify(doc)}, ${JSON.stringify(page)}, 'cmp'); true`);
+      await wait(1500);
+      fs.writeFileSync(process.env.COMPARE_OUT, JSON.stringify(await pageMap()));
+      if (process.env.DEBUG_GAPS) {
+        console.log(await run(`(() => [...document.querySelectorAll('.pg-gap')].map(g => g.dataset.kind + ' x=' + (+g.dataset.x).toFixed(1) + ' em ' + g.parentElement.tagName + ' antes de "' + (g.nextElementSibling ? g.nextElementSibling.textContent.slice(0, 20) : g.nextSibling && g.nextSibling.textContent.slice(0, 20)) + '" top=' + Math.round(g.getBoundingClientRect().top)).join('\\n') + '\\npáginas: ' + JSON.stringify(window.__app.pages.map(p => Math.round(p.height))))()`));
+      }
+      if (process.env.DEBUG_LINES) {
+        console.log(await run(`(() => {
+          const out = [];
+          for (const p of [...document.querySelectorAll('.ProseMirror > p')].filter(p => p.textContent.startsWith('Lorem') && getComputedStyle(p).marginLeft !== '0px').slice(0, 1)) {
+            const tn = p.firstChild.nodeType === 3 ? p.firstChild : p.querySelector('*').firstChild; const text = p.textContent; const lines = {};
+            const r = document.createRange();
+            for (let i = 0; i < text.length; i++) { r.setStart(tn, i); r.setEnd(tn, i + 1); const top = Math.round(r.getBoundingClientRect().top); (lines[top] ||= []).push(text[i]); }
+            out.push('== ' + (getComputedStyle(p).marginLeft !== '0px' ? 'RECUADO' : 'NORMAL') + ' linhas=' + Object.keys(lines).length + ' largura=' + p.clientWidth);
+            for (const k of Object.keys(lines).sort((a, b) => a - b)) { const s = lines[k].join(''); out.push('  ' + s.length + ' chars: ' + s.slice(0, 60) + '...' + s.slice(-25)); }
+          }
+          return out.join('\\n'); })()`));
+      }
+      if (process.env.DEBUG_WIDTH) {
+        console.log(await run(`(() => {
+          const t = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vivamus lacinia odio vitae';
+          const host = document.querySelector('.ProseMirror');
+          const out = [];
+          for (const css of ['', 'font-kerning:none', 'font-kerning:normal', 'font-variant-ligatures:none', 'text-rendering:geometricPrecision', 'font-kerning:none;font-variant-ligatures:none']) {
+            const s = document.createElement('span'); s.style.cssText = 'position:absolute;white-space:nowrap;font:11pt Aptos;' + css; s.textContent = t; host.appendChild(s);
+            out.push((css || 'padrão').padEnd(50) + (s.getBoundingClientRect().width / window.__app.zoom * 0.75).toFixed(2) + ' pt'); s.remove();
+          }
+          const p = [...host.querySelectorAll(':scope > p')].find(x => getComputedStyle(x).marginLeft !== '0px' && x.textContent.startsWith('Lorem'));
+          const cs = getComputedStyle(p);
+          out.push('p: ' + JSON.stringify({ font: cs.font, ws: cs.whiteSpace, w: p.getBoundingClientRect().width, cw: p.clientWidth, ml: cs.marginLeft, pad: cs.paddingRight, ls: cs.letterSpacing, wsp: cs.wordSpacing, html: p.innerHTML.slice(0, 120) }));
+          const tn = p.firstChild; const r = document.createRange(); const idx = p.textContent.indexOf('vitae') + 5;
+          r.setStart(tn, 0); r.setEnd(tn, idx); out.push('rects ' + [...r.getClientRects()].map(x => x.width.toFixed(1)).join(','));
+          return out.join('\\n') + '\\nWord: 387.6 pt (de 538 px a 1,388 px/pt no PDF)'; })()`));
+      }
+      if (process.env.DEBUG_TABLE) {
+        console.log(await run(`(() => { const w = document.querySelector('.ProseMirror .tableWrapper'); const t = w.querySelector('table'); const n = w.nextElementSibling; const cs = getComputedStyle(w);
+          return JSON.stringify({ wrapper: w.getBoundingClientRect().height, table: t.getBoundingClientRect().height, wmb: cs.marginBottom, wpb: cs.paddingBottom, ovf: cs.overflowX, next: n.tagName + ' ' + n.className, gap: n.getBoundingClientRect().top - w.getBoundingClientRect().bottom, nmt: getComputedStyle(n).marginTop, lastRow: t.rows[t.rows.length-1].getBoundingClientRect().bottom - t.getBoundingClientRect().bottom }); })()`));
+      }
+      if (shots) {
+        for (const n of [1, 3, 5]) {
+          await run(`document.getElementById('scroller').scrollTop = window.__app.pages[${n}].top - 330; true`);
+          await wait(300);
+          await shot(`cmp-p${n}`);
+        }
+      }
+      if (process.env.COMPARE_PDF) {
+        const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+        fs.writeFileSync(process.env.COMPARE_PDF, pdf);
+        console.log(`PDF: ${(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length} páginas`);
+      }
+      process.exit(0);
+    });
+    return;
+  }
+
+  win.webContents.once('did-finish-load', async () => {
+    try {
+      win.setSize(1500, 950);
+      await run(`localStorage.clear(); document.fonts.ready.then(() => true)`);
+      await wait(1200);
+      await shot('01-inicio');
+
+      // ---------- conteúdo pela API do editor ----------
+      await run(`(() => {
+        const e = window.__editor;
+        e.commands.setContent('<p>Relatório</p><p>Subtítulo</p><h1>Introdução</h1><p>Texto normal com <strong>negrito</strong>, <em>itálico</em> e <s>tachado</s>.</p>');
+        e.chain().setTextSelection(2).setStyle('title').run();
+        e.chain().setTextSelection(13).setStyle('subtitle').run();
+        e.chain().focus('end').run();
+        return true;
+      })()`);
+      const html = await run('window.__editor.getHTML()');
+      check(html.includes('data-pstyle="title"') && html.includes('data-pstyle="subtitle"'), `estilos da galeria: ${html.slice(0, 200)}`);
+
+      // ---------- ações da faixa via cliques reais ----------
+      const click = (sel) => run(`(() => { const b = document.querySelector('${sel}'); if (!b) return false; b.click(); return true; })()`);
+      await run(`window.__editor.chain().focus('end').insertContent('<p>linha para formatar</p>').run(); window.__editor.commands.setTextSelection({ from: window.__editor.state.doc.content.size - 18, to: window.__editor.state.doc.content.size - 1 }); true`);
+      for (const act of ['bold', 'italic', 'underline', 'alignCenter']) check(await click(`#ribbon [data-act="${act}"]`), `botão ${act}`);
+      const fmt = await run(`(() => { const e = window.__editor; return { b: e.isActive('bold'), i: e.isActive('italic'), u: e.isActive('underline'), c: e.isActive({ textAlign: 'center' }), on: document.querySelector('#ribbon [data-act=bold]').classList.contains('on') }; })()`);
+      check(fmt.b && fmt.i && fmt.u && fmt.c && fmt.on, `formatação pelos botões ${JSON.stringify(fmt)}`);
+
+      // ---------- atalhos PT-BR ----------
+      const key = async (k, mods = ['control']) => {
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k, modifiers: mods });
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: mods });
+        await wait(80);
+      };
+      await key('N'); // Ctrl+N = Negrito (desliga)
+      check(!(await run('window.__editor.isActive("bold")')), 'Ctrl+N deveria alternar negrito');
+      await key('Q'); // Ctrl+Q = alinhar à esquerda
+      check(await run(`!window.__editor.isActive({ textAlign: 'center' })`), 'Ctrl+Q deveria alinhar à esquerda');
+
+      // ---------- tabela e lista ----------
+      await run(`window.__editor.chain().focus('end').insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); true`);
+      await wait(150);
+      check(!(await run(`document.querySelector('#tabs [data-tab=table]').hidden`)), 'guia contextual Layout da Tabela');
+      await click('#tabs [data-tab="table"]');
+      await wait(100);
+      await shot('02-tabela');
+      // ---------- paginação (lista longa, parágrafos e tabela longa) ----------
+      await run(`(() => {
+        const e = window.__editor;
+        const end = () => e.state.doc.content.size;
+        const items = Array.from({ length: 40 }, (_, i) => '<li><p>Item de lista ' + (i + 1) + '</p></li>').join('');
+        e.commands.insertContentAt(end(), '<ul>' + items + '</ul>');
+        const paras = Array.from({ length: 70 }, (_, i) => '<p>Parágrafo ' + (i + 1) + ' com texto suficiente para ocupar uma linha inteira da página e um pouco mais para quebrar em duas linhas no layout.</p>').join('');
+        e.commands.insertContentAt(end(), paras);
+        const cell = (t) => ({ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
+        const rows = Array.from({ length: 45 }, (_, i) => ({ type: 'tableRow', content: [cell('Linha ' + (i + 1)), cell('valor'), cell('obs')] }));
+        e.commands.insertContentAt(e.state.doc.content.size, [{ type: 'paragraph', content: [{ type: 'text', text: 'Tabela longa:' }] }, { type: 'table', content: rows }, { type: 'paragraph' }]);
+        return true;
+      })()`);
+      await wait(700);
+      if (process.env.DEBUG_PG) {
+        console.log(await run(`(() => { const out = []; window.__editor.state.doc.forEach((n, off) => { const el = window.__editor.view.nodeDOM(off); out.push(n.type.name + '(' + n.childCount + ') ' + (el && el.tagName) + ' h=' + (el && Math.round(el.getBoundingClientRect().height))); }); return out.join('\\n'); })()`));
+        console.log(await run(`(() => { const out = []; const d = window.__editor.state.doc; let lp = 0, ln; d.forEach((n, off) => { if (n.type.name === 'bulletList') { ln = n; lp = off; } }); if (!ln) return 'sem lista'; ln.forEach((li, o) => { const p = lp + 1 + o; li.forEach((c, o2) => { const el = window.__editor.view.nodeDOM(p + 1 + o2); out.push(c.type.name + ' ' + (el && el.tagName) + ' ' + (el && Math.round(el.getBoundingClientRect().top))); }); }); return out.slice(0, 6).join('\\n') + ' ... total ' + out.length; })()`));
+      }
+      const pg = await run(`(() => ({ pages: window.__app.pages.length, heights: window.__app.pages.map(p => Math.round(p.height)), gaps: document.querySelectorAll('.pg-gap').length, status: document.getElementById('sbPage').textContent, sheet: document.getElementById('sheet').offsetHeight }))()`);
+      const pageH = Math.round(29.7 * 96 / 2.54);
+      check(pg.pages >= 3 && pg.gaps === pg.pages - 1, `paginação ${JSON.stringify(pg)}`);
+      check(pg.heights.slice(0, -1).every((h) => Math.abs(h - pageH) <= 1), `altura das páginas ${pg.heights} (esperado ${pageH})`);
+      // nenhum bloco atravessa o limite inferior da área de texto de uma página
+      const overflow = await run(`(() => {
+        const pm = document.querySelector('.ProseMirror'); const sheet = document.getElementById('sheet');
+        const z = window.__app.zoom; const sr = sheet.getBoundingClientRect(); const bad = [];
+        const mb = 2.5 * 96 / 2.54, mt = 2.5 * 96 / 2.54;
+        for (const el of pm.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, tr')) {
+          if (el.closest('.pg-gap') || el.parentElement.closest('td, th')) continue;
+          const r = el.getBoundingClientRect(); const top = (r.top - sr.top) / z, bottom = (r.bottom - sr.top) / z;
+          const page = window.__app.pages.find(p => top >= p.top - 1 && top < p.top + p.height);
+          if (page && bottom > page.top + page.height - mb + 1) bad.push(Math.round(bottom - (page.top + page.height - mb)));
+          if (page && top < page.top + mt - 1 - 30) bad.push('topo ' + Math.round(top - page.top));
+        }
+        return bad;
+      })()`);
+      check(overflow.length === 0, `blocos invadindo a margem: ${overflow.join(',')}`);
+      // zoom não pode mudar a paginação
+      const sig = () => run(`[...document.querySelectorAll('.pg-gap')].map(g => g.style.height).join('|')`);
+      const before = await sig();
+      await run(`document.querySelector('[data-act=zoomIn]').click(); document.querySelector('[data-act=zoomIn]').click(); true`);
+      await wait(500);
+      const after = await sig();
+      check(before === after, `paginação mudou com zoom:\n${before}\n${after}`);
+      await run(`document.querySelector('[data-act=zoom100]') ? document.querySelector('[data-act=zoom100]').click() : 0; true`);
+      await wait(300);
+      // rola até a divisa entre as páginas 1 e 2 para a captura
+      await run(`(() => { const p = window.__app.pages[1]; document.getElementById('scroller').scrollTop = p.top - 260; return true; })()`);
+      await wait(300);
+      await shot('03-paginas');
+
+      // ---------- cabeçalho e rodapé ----------
+      await run(`(() => { window.__app.page.header = 'Cabeçalho da Smoke'; window.__app.page.footer = 'Rodapé'; window.__app.page.pageNumbers = false; document.getElementById('hfPageNum').checked = false; return true; })()`);
+      await run(`document.getElementById('hfPageNum').click(); true`); // liga "Número de Página"
+      await wait(400);
+      const hf = await run(`[...document.querySelectorAll('.page')].slice(0, 2).map(p => p.querySelector('.htxt').innerText + '|' + p.querySelector('.pnum').textContent)`);
+      check(hf[0] === 'Cabeçalho da Smoke|1' && hf[1] === 'Cabeçalho da Smoke|2', `cabeçalho/número nas páginas: ${hf}`);
+
+      // ---------- guias e diálogos (capturas) ----------
+      await run(`document.getElementById('scroller').scrollTop = 0; true`);
+      for (const [tab, name] of [['insert', '04-inserir'], ['layout', '05-layout'], ['view', '06-exibir'], ['home', '07-inicio-texto']]) {
+        await click(`#tabs [data-tab="${tab}"]`);
+        await wait(150);
+        await shot(name);
+      }
+      await click('#ribbon [data-menu="fontColor"]');
+      await wait(150);
+      await shot('08-menu-cor');
+      await run(`document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); true`);
+      await click('#ribbon [data-act="paragraphDialog"]');
+      await wait(150);
+      await shot('09-dialogo-paragrafo');
+      await run(`document.querySelector('.dialog .x').click(); true`);
+      await click('#tabs [data-tab="file"]');
+      await wait(200);
+      await shot('10-arquivo');
+      await click('#backstage [data-act="closeBackstage"]');
+
+      // página de cada parágrafo, para comparar com o Word (scripts/compare-pages.js)
+      const map = await run(`(() => {
+        const sr = document.getElementById('sheet').getBoundingClientRect(); const z = window.__app.zoom;
+        return [...document.querySelectorAll('.ProseMirror p, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror td > p')]
+          .filter(el => el.textContent.trim())
+          .map(el => { const t = (el.getBoundingClientRect().top - sr.top) / z; const i = window.__app.pages.findIndex(p => t >= p.top && t < p.top + p.height); return { text: el.textContent.trim().slice(0, 30), page: i + 1 }; });
+      })()`);
+      fs.writeFileSync(path.join(os.tmpdir(), 'smoke-pages.json'), JSON.stringify(map));
+
+      // ---------- .docx: exporta o documento do editor e reimporta ----------
+      const doc = await run('window.__editor.getJSON()');
+      const page = await run('window.__app.page');
+      const buf = await exportDocx(doc, page, 'Smoke');
+      const out = path.join(os.tmpdir(), 'smoke.docx');
+      fs.writeFileSync(out, buf);
+      const back = await importDocx(buf);
+      const s = JSON.stringify(back.doc);
+      for (const needle of ['"pstyle":"title"', '"pstyle":"subtitle"', '"type":"heading"', '"type":"table"', '"type":"bulletList"', '"strike"', 'Parágrafo 70', 'Item de lista 40', 'Linha 45']) check(s.includes(needle), `reimportação sem ${needle}`);
+      check(back.page.header === 'Cabeçalho da Smoke' && back.page.pageNumbers, 'cabeçalho/número reimportados');
+      // carrega de volta no editor (como Abrir)
+      const loaded = await run(`(() => { window.__editor.commands.setContent(${JSON.stringify(back.doc)}); return window.__editor.getHTML().length; })()`);
+      check(loaded > 1000, 'reabrir no editor');
+
+      // ---------- diálogos: todos abrem e fecham sem erro ----------
+      const dialogOk = async (open, label) => {
+        await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
+        await open();
+        await wait(150);
+        const title = await run(`(document.querySelector('.dialog .dlg-title span') || {}).textContent || ''`);
+        check(title, `diálogo ${label} não abriu`);
+        await run(`document.querySelector('.dialog .x') && document.querySelector('.dialog .x').click(); true`);
+        await wait(60);
+      };
+      await click('#tabs [data-tab="home"]');
+      await run(`window.__editor.commands.focus('start'); true`);
+      await dialogOk(() => click('#ribbon [data-act="fontDialog"]'), 'Fonte');
+      await dialogOk(() => click('#ribbon [data-act="paragraphDialog"]'), 'Parágrafo');
+      await dialogOk(() => key('U'), 'Substituir (Ctrl+U)');
+      await dialogOk(() => key('K'), 'Link (Ctrl+K)');
+      await dialogOk(() => key('D'), 'Fonte (Ctrl+D)');
+      await click('#tabs [data-tab="layout"]');
+      await dialogOk(() => click('#ribbon [data-act="pageDialog"]'), 'Configurar Página');
+      await click('#tabs [data-tab="insert"]');
+      await dialogOk(() => click('#ribbon [data-act="dateTime"]'), 'Data e Hora');
+      await click('#tabs [data-tab="review"]');
+      await dialogOk(() => click('#ribbon [data-act="wordCount"]'), 'Contar Palavras');
+      await click('#tabs [data-tab="view"]');
+      await dialogOk(() => click('#ribbon [data-act="zoomDialog"]'), 'Zoom');
+      await click('#tabs [data-tab="help"]');
+      await dialogOk(() => click('#ribbon [data-act="shortcuts"]'), 'Atalhos');
+      // menus suspensos
+      for (const m of ['paste', 'font', 'size', 'case', 'highlight', 'fontColor', 'lineSpacing', 'styles', 'find', 'table', 'symbol', 'margins', 'orientation', 'pageSize', 'header', 'pageNumber']) {
+        const opened = await run(`(async () => {
+          const b = document.querySelector('[data-menu="${m}"]');
+          if (!b) return 'sem botão';
+          const panel = b.closest('.panel');
+          if (panel) document.querySelectorAll('#ribbon .panel').forEach((p) => p.classList.toggle('active', p === panel));
+          b.click();
+          await new Promise((r) => setTimeout(r, 60));
+          const n = document.querySelectorAll('.menu').length;
+          document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+          return n;
+        })()`);
+        check(opened === 1, `menu ${m}: ${opened}`);
+      }
+      await click('#tabs [data-tab="home"]');
+
+      // ---------- cabeçalho e rodapé (edição na página) ----------
+      await run(`document.querySelector('[data-menu="header"]').click(); true`);
+      await wait(60);
+      await run(`[...document.querySelectorAll('.menu .mi')].find(b => b.textContent.includes('Editar Cabeçalho')).click(); true`);
+      await wait(250);
+      check(await run(`document.body.classList.contains('hf-edit') && !document.querySelector('#tabs [data-tab=hf]').hidden`), 'modo de edição de cabeçalho');
+      await run(`document.execCommand('selectAll'); document.execCommand('insertText', false, 'Novo cabeçalho'); true`);
+      await wait(150);
+      check(await run(`window.__app.page.header === 'Novo cabeçalho'`), 'texto digitado no cabeçalho');
+      await click('[data-act="closeHF"]');
+      await wait(200);
+      check(await run(`!document.body.classList.contains('hf-edit') && document.querySelectorAll('.page .htxt')[1].innerText === 'Novo cabeçalho'`), 'cabeçalho repetido nas páginas');
+
+      // ---------- Layout da Web e volta ----------
+      await click('#statusbar [data-act="webLayout"]');
+      await wait(300);
+      check(await run(`document.querySelectorAll('.pg-gap').length === 0 && document.body.classList.contains('web')`), 'Layout da Web sem páginas');
+      await click('#statusbar [data-act="printLayout"]');
+      await wait(400);
+      check(await run(`document.querySelectorAll('.pg-gap').length > 0`), 'volta ao Layout de Impressão');
+
+      // ---------- Painel de Navegação: pesquisa ----------
+      await key('L');
+      await wait(100);
+      await run(`(() => { const i = document.getElementById('npSearch'); i.value = 'Parágrafo 1'; i.dispatchEvent(new Event('input')); return true; })()`);
+      await wait(200);
+      const hits = await run(`document.querySelectorAll('.ProseMirror .search-hit').length`);
+      check(hits >= 11, `pesquisa destacou ${hits} resultados`);
+      await run(`document.querySelector('[data-act=closeNav]').click(); true`);
+
+      // ---------- salvar (Ctrl+B) e abrir de verdade ----------
+      const saved = process.env.SMOKE_SAVE;
+      if (fs.existsSync(saved)) fs.unlinkSync(saved);
+      await run(`window.__editor.commands.focus(); true`);
+      await key('B');
+      for (let t = 0; t < 40 && !fs.existsSync(saved); t++) await wait(100);
+      check(fs.existsSync(saved), 'Ctrl+B não salvou o arquivo');
+      if (fs.existsSync(saved)) {
+        await wait(300);
+        const title = await run(`document.getElementById('doctitle').textContent`);
+        check(title.startsWith('smoke-salvo'), `título após salvar: ${title}`);
+        await run(`window.__editor.commands.setContent('<p>apagado</p>'); true`);
+        await run(`window.api.openPath(${JSON.stringify(saved)}).then(r => window.__load(r.doc, r.page, r.name)); true`);
+        await wait(800);
+        check(await run(`window.__editor.getText().includes('Parágrafo 70') && window.__app.page.header === 'Novo cabeçalho'`), 'reabrir o arquivo salvo');
+      }
+
+      // ---------- Salvamento Automático ----------
+      await run(`document.getElementById('autosave').click(); true`);
+      check(await until(`document.getElementById('autosave').getAttribute('aria-checked') === 'true'`, 5000), 'Salvamento Automático não ligou');
+      const mtimeBefore = fs.statSync(saved).mtimeMs;
+      await run(`window.__editor.chain().focus('end').insertContent(' salvo sozinho').run(); true`);
+      for (let t = 0; t < 60 && fs.statSync(saved).mtimeMs === mtimeBefore; t++) await wait(100);
+      check(fs.statSync(saved).mtimeMs > mtimeBefore, 'Salvamento Automático não gravou o arquivo');
+      await run(`document.getElementById('autosave').click(); true`);
+
+      // ---------- Arquivo > Imprimir (pré-visualização em PDF) ----------
+      await click('#tabs [data-tab="file"]');
+      await wait(100);
+      await run(`document.querySelector('.bs-nav [data-bs="print"]').click(); true`);
+      let src = '';
+      for (let t = 0; t < 50 && !src; t++) { await wait(100); src = await run(`(document.getElementById('pr-frame') || {}).src || ''`); }
+      check(src.startsWith('file:'), 'pré-visualização de impressão');
+      await wait(2500);
+      await shot('11-imprimir');
+      await click('#backstage [data-act="closeBackstage"]');
+
+      // ---------- PDF (mesmas opções do aplicativo) ----------
+      await wait(300);
+      const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+      const pdfPages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+      check(pdf.subarray(0, 4).toString() === '%PDF', 'PDF inválido');
+      check(pdfPages >= 3, `PDF com ${pdfPages} página(s)`);
+      fs.writeFileSync(path.join(os.tmpdir(), 'smoke.pdf'), pdf);
+
+      if (errors.length) fail('\n - ' + errors.join('\n - '));
+      console.log(`SMOKE OK (páginas na tela: ${pg.pages}, PDF: ${pdfPages}) -> ${out}`);
+      process.exit(0);
+    } catch (e) {
+      fail(e.stack || e);
+    }
+  });
+};
+

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:">
+<title>Editor de PDF</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pdf.css">
+<link rel="stylesheet" href="claude.css">
+</head>
+<body class="pdfmode">
+<div id="app">
+  <header id="titlebar">
+    <div class="tb-left">
+      <i class="app-icon" data-icon="pdfApp"></i>
+      <button class="qat" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i></button>
+      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    </div>
+    <div class="tb-title" id="doctitle">Editor de PDF</div>
+    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar no documento" spellcheck="false"></label>
+    <button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button>
+    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+    <div class="tb-right"></div>
+  </header>
+
+  <div id="topbar">
+    <button class="tbtn menu-b" data-menu="file">Arquivo</button>
+    <button class="tbtn menu-b" data-menu="view">Exibir</button>
+    <button class="tbtn" data-act="toggleTools" id="btnTools" title="Mostrar ou ocultar Todas as ferramentas"><i data-icon="tools"></i>Ferramentas</button>
+    <span class="doc-tab" id="docTab" hidden><i data-icon="pdf"></i><span id="docTabName"></span><button data-act="closeDoc" title="Fechar (Ctrl+W)"><i data-icon="close"></i></button></span>
+    <span class="grow"></span>
+    <button class="tbtn ghost" data-act="home" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Início</button>
+  </div>
+
+  <div id="quickbar">
+    <div class="qg">
+      <button class="qb" data-tool="select" title="Selecionar (V)"><i data-icon="select"></i></button>
+      <button class="qb" data-tool="hand" title="Mão (H)"><i data-icon="hand"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-tool="note" title="Adicionar nota (N)"><i data-icon="noteTool"></i></button>
+      <button class="qb" data-tool="highlight" title="Realçar texto"><i data-icon="highlighter"></i></button>
+      <button class="qb" data-tool="underline" title="Sublinhar texto"><i data-icon="underlineT"></i></button>
+      <button class="qb" data-tool="strike" title="Riscar texto"><i data-icon="strikeT"></i></button>
+      <button class="qb" data-tool="ink" title="Desenhar à mão livre"><i data-icon="pen"></i></button>
+      <button class="qb" data-tool="text" title="Adicionar caixa de texto (T)"><i data-icon="textBox"></i></button>
+      <span class="qsplit"><button class="qb" data-tool="rect" id="qShape" title="Formas"><i data-icon="shapesM"></i></button><button class="qd" data-menu="shapes" title="Mais formas"><i data-icon="chevron"></i></button></span>
+      <span class="qsplit"><button class="qb" data-menu="stamp" title="Carimbo"><i data-icon="stampT"></i></button><button class="qd" data-menu="stamp"><i data-icon="chevron"></i></button></span>
+      <span class="qsplit"><button class="qb" data-menu="sign" title="Assinar"><i data-icon="signT"></i></button><button class="qd" data-menu="sign"><i data-icon="chevron"></i></button></span>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="qb" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    </div>
+    <span class="qgrow"></span>
+    <div class="qg nav">
+      <button class="qb sm" data-act="prevPage" title="Página anterior"><i data-icon="chevron" class="up"></i></button>
+      <span class="pgnav"><input id="pgInput" value="1" inputmode="numeric" title="Ir para a página"><span id="pgTotal">/ 0</span></span>
+      <button class="qb sm" data-act="nextPage" title="Próxima página"><i data-icon="chevron"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb sm" data-act="zoomOut" title="Reduzir (Ctrl+-)"><i data-icon="minus"></i></button>
+      <button class="zbtn" data-menu="zoom" id="zoomBtn" title="Zoom"><span id="zoomPct">100%</span><i data-icon="chevron"></i></button>
+      <button class="qb sm" data-act="zoomIn" title="Ampliar (Ctrl++)"><i data-icon="plus"></i></button>
+      <button class="qb" data-act="fitWidth" title="Ajustar à largura"><i data-icon="pageWidth"></i></button>
+      <button class="qb" data-act="fitPage" title="Ajustar à página"><i data-icon="fitPage"></i></button>
+    </div>
+    <span class="qsep"></span>
+    <div class="qg">
+      <button class="qb" data-act="rotateView" title="Girar a exibição (não altera o arquivo)"><i data-icon="rotateView"></i></button>
+      <button class="qb" data-layout="single" title="Página única"><i data-icon="layoutSingle"></i></button>
+      <button class="qb" data-layout="cont" title="Rolagem contínua"><i data-icon="layoutCont"></i></button>
+      <button class="qb" data-layout="two" title="Duas páginas"><i data-icon="layoutTwo"></i></button>
+    </div>
+  </div>
+
+  <div id="work">
+    <aside id="left">
+      <div id="leftHead"><button id="leftBack" data-act="toolsBack" title="Voltar para Todas as ferramentas" hidden><i data-icon="back"></i></button><span id="leftTitle">Todas as ferramentas</span></div>
+      <div id="toolList"></div>
+      <div id="toolPanel" hidden></div>
+    </aside>
+    <main id="center">
+      <div id="scroller" tabindex="-1"><div id="inner"></div></div>
+      <div id="centerView" hidden></div>
+      <div id="empty">
+        <div class="empty-card">
+          <div class="empty-ico"><i data-icon="pdfApp"></i></div>
+          <h2>Abra um PDF para começar</h2>
+          <p>Arraste um PDF aqui ou clique em Abrir.</p>
+          <div class="empty-acts"><button class="btn primary" data-act="open">Abrir PDF...</button><button class="btn" data-act="createBlank">Criar PDF em branco</button></div>
+          <div id="recentBox" hidden><div class="rc-h">Recentes</div><div id="recentList"></div></div>
+        </div>
+      </div>
+      <div id="findbar" hidden>
+        <input id="fbq" placeholder="Localizar no documento" spellcheck="false">
+        <span id="fbcount"></span>
+        <button id="fbcase" title="Diferenciar maiúsculas e minúsculas">Aa</button>
+        <button id="fbprev" title="Anterior (Shift+Enter)"><i data-icon="chevron" class="up"></i></button>
+        <button id="fbnext" title="Próximo (Enter)"><i data-icon="chevron"></i></button>
+        <button id="fbclose" title="Fechar (Esc)"><i data-icon="close"></i></button>
+      </div>
+      <div id="dropHint">Solte o PDF para abrir</div>
+    </main>
+    <aside id="right" class="collapsed">
+      <div id="rpanel"></div>
+      <nav id="rrail"></nav>
+    </aside>
+  </div>
+
+  <footer id="statusbar">
+    <span id="sbPage">Página 0 de 0</span>
+    <span id="sbSize"></span>
+    <span id="sbMsg"></span>
+    <span class="grow"></span>
+    <span class="zoom">
+      <button data-act="zoomOut" title="Reduzir"><i data-icon="minus"></i></button>
+      <input type="range" id="zoomRange" min="10" max="400" value="100" title="Zoom">
+      <button data-act="zoomIn" title="Ampliar"><i data-icon="plus"></i></button>
+      <button id="sbZoom" data-act="fitWidth" title="Ajustar à largura">100%</button>
+    </span>
+  </footer>
+</div>
+<div id="layer"></div>
+<div id="toasts"></div>
+<div id="printArea"></div>
+<script src="pdf.bundle.js"></script>
+</body>
+</html>

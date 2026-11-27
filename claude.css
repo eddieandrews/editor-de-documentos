@@ -1,0 +1,182 @@
+/* ============ Painel do Claude (Documentos e LaTeX) ============ */
+:root { --cl-accent: #d97757; --cl-accent-soft: #fbeee8; --cl-bg: #faf9f7; }
+#claudePane { width: 400px; flex: none; position: relative; display: flex; flex-direction: column; background: var(--cl-bg); border-left: 1px solid #d6d6d6; margin-left: 6px; border-radius: 8px 0 0 0; min-height: 0; user-select: text; }
+#claudePane[hidden] { display: none !important; }
+.cl-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 2; }
+.cl-head { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px 0 12px; border-bottom: 1px solid #e7e3de; flex: none; }
+.cl-head b { font-size: 14px; }
+.cl-head .grow, .cl-meta .grow { flex: 1; }
+.cl-logo i { width: 20px; height: 20px; display: block; }
+.cl-model { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 13px; background: #fff; border: 1px solid #e0dbd5; font-size: 12px; color: #444; margin-left: 4px; max-width: 190px; }
+.cl-model:hover { background: #f3efeb; }
+.cl-model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-ib { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; }
+.cl-ib:hover { background: #ece8e3; }
+.cl-body { flex: 1; overflow-y: auto; min-height: 0; padding: 12px 12px 4px; }
+.cl-log { display: flex; flex-direction: column; gap: 10px; }
+
+.cl-msg { line-height: 1.5; font-size: 13.5px; }
+.cl-msg.user { align-self: flex-end; max-width: 88%; background: #fff; border: 1px solid #e3ded8; border-radius: 14px 14px 4px 14px; padding: 8px 12px; white-space: normal; word-wrap: break-word; }
+.cl-msg.user img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin-bottom: 6px; }
+.cl-ctxtag { display: inline-block; margin-top: 4px; font-size: 11px; color: #8a6d5f; background: var(--cl-accent-soft); padding: 1px 7px; border-radius: 8px; }
+.cl-msg.bot { display: flex; flex-direction: column; gap: 8px; }
+.cl-text p { margin: 0 0 8px; }
+.cl-text p:last-child { margin-bottom: 0; }
+.cl-text .cl-h { font-weight: 600; margin-top: 6px; }
+.cl-text ul, .cl-text ol { margin: 0 0 8px; padding-left: 20px; }
+.cl-text code { font-family: Consolas, "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Cascadia Mono", monospace; font-size: 12.5px; background: #efebe6; padding: 0 4px; border-radius: 3px; }
+.cl-text a { color: var(--accent); }
+.cl-code { border: 1px solid #e0dbd5; border-radius: 6px; overflow: hidden; margin: 4px 0 8px; background: #fff; }
+.cl-code-bar { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; background: #f3efeb; font-size: 11.5px; color: #6b5e55; }
+.cl-code-bar span { flex: 1; }
+.cl-code-bar button, .cl-seg-acts button { height: 22px; padding: 0 8px; border-radius: 4px; font-size: 11.5px; color: #5a4a40; }
+.cl-code-bar button:hover, .cl-seg-acts button:hover { background: #e6e0da; }
+.cl-code pre { margin: 0; padding: 8px 10px; font: 12.5px/1.45 Consolas, "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Cascadia Mono", monospace; overflow-x: auto; white-space: pre; max-height: 320px; }
+.cl-seg-acts { display: flex; gap: 4px; margin-top: 2px; opacity: 0; transition: opacity .15s; }
+.cl-text:hover .cl-seg-acts { opacity: 1; }
+
+.cl-think { border-left: 2px solid var(--cl-mid, #e2c9bd); padding: 2px 0 2px 10px; color: #7b6d64; font-size: 12.5px; }
+.cl-think summary { cursor: default; color: #8a6d5f; font-weight: 600; list-style: none; }
+.cl-think summary::before { content: "▸ "; }
+.cl-think[open] summary::before { content: "▾ "; }
+.cl-think.live summary { animation: cl-pulse 1.4s ease-in-out infinite; }
+.cl-think div { white-space: pre-wrap; margin-top: 4px; max-height: 240px; overflow-y: auto; }
+@keyframes cl-pulse { 50% { opacity: .45; } }
+
+.cl-card { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; border: 1px solid #e3ded8; background: #fff; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; }
+.cl-card .cl-ic { width: 16px; height: 16px; border-radius: 50%; flex: none; margin-top: 1px; background: #e9e4de; position: relative; }
+.cl-card.running .cl-ic { border: 2px solid var(--cl-mid, #e6d3ca); border-top-color: var(--cl-accent); background: none; animation: cl-spin .8s linear infinite; }
+.cl-card.done .cl-ic { background: #2e7d32; }
+.cl-card.done .cl-ic::after { content: ""; position: absolute; left: 5px; top: 2.5px; width: 3.5px; height: 7px; border: solid #fff; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.cl-card.fail .cl-ic, .cl-card.denied .cl-ic { background: #c62828; }
+.cl-card.denied .cl-ic { background: #9e9e9e; }
+.cl-card.write { border-color: var(--cl-mid, #ebd3c8); }
+.cl-card.write.done { background: var(--cl-soft0, #fdf8f5); }
+.cl-card-main { flex: 1; min-width: 0; }
+.cl-card-title { font-weight: 600; color: #3d3530; overflow-wrap: anywhere; }
+.cl-card-sub { color: #7a6f68; font-size: 12px; overflow-wrap: anywhere; }
+.cl-card.fail .cl-card-sub { color: #b23a3a; }
+.cl-approve { width: 100%; }
+.cl-approve > div { display: flex; gap: 6px; margin-top: 6px; }
+.cl-approve .btn { min-width: 0; height: 26px; }
+.cl-preview { margin: 6px 0 0; max-height: 200px; overflow: auto; font: 12px/1.4 Consolas, "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", monospace; background: #f7f4f1; border-radius: 4px; padding: 6px 8px; white-space: pre-wrap; }
+@keyframes cl-spin { to { transform: rotate(360deg); } }
+
+.cl-undo { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b5e55; background: var(--cl-accent-soft); border-radius: 8px; padding: 5px 6px 5px 10px; }
+.cl-undo span { flex: 1; }
+.cl-undo .btn { min-width: 0; height: 24px; padding: 0 10px; }
+.cl-note { font-size: 12px; color: #7a6f68; font-style: italic; }
+.cl-error { font-size: 12.5px; color: #8e2626; background: #fdecec; border: 1px solid #f3c7c7; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.cl-typing { display: flex; gap: 4px; padding: 6px 2px; }
+.cl-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--cl-accent); opacity: .3; animation: cl-dot 1.2s infinite; }
+.cl-typing span:nth-child(2) { animation-delay: .2s; }
+.cl-typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes cl-dot { 40% { opacity: 1; transform: translateY(-2px); } }
+
+.cl-welcome, .cl-setup { text-align: center; padding: 26px 10px 10px; color: #4a403a; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cl-welcome h3, .cl-setup h3 { margin: 8px 0 2px; font-size: 18px; font-weight: 600; font-family: Georgia, "Times New Roman", serif; }
+.cl-welcome p, .cl-setup p { margin: 4px 0; line-height: 1.5; font-size: 13px; color: #6b5e55; }
+.cl-hero { width: 52px; height: 52px; border-radius: 14px; background: var(--cl-accent-soft); display: grid; place-items: center; }
+.cl-hero i { width: 34px; height: 34px; }
+.cl-sugg { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 14px; }
+.cl-sugg button { text-align: left; background: #fff; border: 1px solid #e3ded8; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; }
+.cl-sugg button:hover { border-color: var(--cl-accent); background: var(--cl-soft0, #fffaf7); }
+.cl-sugg b { font-weight: 600; font-size: 13px; }
+.cl-sugg span { color: #7a6f68; font-size: 12px; }
+.cl-setup input { width: 100%; height: 32px; border: 1px solid #cfc7bf; border-radius: 6px; padding: 0 10px; margin: 8px 0 4px; font-family: Consolas, "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", monospace; }
+.cl-setup .btn { width: 100%; }
+.cl-small { font-size: 12px; color: #7a6f68; }
+.cl-small a, .cl-setup a { color: var(--accent); }
+.cl-err { color: #b23a3a; font-size: 12.5px; margin-top: 4px; }
+
+.cl-foot { flex: none; padding: 6px 10px 8px; border-top: 1px solid #ebe6e0; }
+.cl-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 6px; }
+.cl-chips:empty { display: none; }
+.cl-chips button { height: 24px; padding: 0 10px; border-radius: 12px; background: #fff; border: 1px solid #e3ded8; font-size: 12px; color: #5a4a40; }
+.cl-chips button:hover { border-color: var(--cl-accent); color: var(--cl-ink, #a14f31); }
+.cl-attach { display: flex; gap: 6px; margin-bottom: 6px; }
+.cl-thumb { position: relative; }
+.cl-thumb img { height: 48px; border-radius: 6px; border: 1px solid #ddd; display: block; }
+.cl-thumb button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: #444; color: #fff; font-size: 12px; line-height: 16px; }
+.cl-input { display: flex; align-items: flex-end; gap: 6px; background: #fff; border: 1px solid #d8d1ca; border-radius: 10px; padding: 6px 6px 6px 10px; }
+.cl-input:focus-within { border-color: var(--cl-accent); box-shadow: 0 0 0 2px var(--cl-soft2, #f6dfd5); }
+.cl-input textarea { flex: 1; border: 0; outline: 0; resize: none; background: none; font-size: 13.5px; line-height: 1.45; max-height: 180px; padding: 3px 0; }
+.cl-send { width: 30px; height: 30px; border-radius: 8px; background: var(--cl-accent); color: #fff; display: grid; place-items: center; flex: none; }
+.cl-send:hover { background: var(--cl-hover, #c4633f); }
+.cl-send i { width: 16px; height: 16px; }
+.cl-send.stop { background: #5a4a40; }
+.cl-meta { display: flex; gap: 8px; font-size: 11px; color: #9a8d84; margin-top: 4px; padding: 0 2px; }
+
+.cl-settings { display: flex; flex-direction: column; gap: 10px; max-height: 62vh; overflow-y: auto; padding-right: 4px; user-select: text; }
+.cl-settings fieldset { border: 1px solid #e1e1e1; border-radius: 6px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cl-settings legend { padding: 0 4px; font-weight: 600; }
+.cl-settings label { display: flex; flex-direction: column; gap: 3px; }
+.cl-settings label.cl-check { flex-direction: row; align-items: center; gap: 6px; }
+.cl-settings select, .cl-settings input[type=number], .cl-settings input[type=password], .cl-settings textarea { border: 1px solid #c4c4c4; border-radius: 4px; padding: 4px 6px; }
+.cl-settings textarea { resize: vertical; font-family: inherit; }
+.cl-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cl-row input { flex: 1; min-width: 180px; height: 30px; }
+.cl-models { display: flex; flex-direction: column; gap: 4px; }
+.cl-opt { flex-direction: row !important; align-items: flex-start; gap: 8px !important; padding: 5px 6px; border-radius: 4px; }
+.cl-opt:hover { background: #f5f5f5; }
+.cl-opt.off { opacity: .55; }
+.cl-opt small { color: #6b6b6b; }
+.cl-warn { color: #b23a3a !important; }
+
+/* botão "Claude" na barra de título e destaque na faixa */
+.tb-claude { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 15px; border: 1px solid var(--cl-mid, #e3c4b6) !important; background: #fff !important; color: var(--cl-ink, #8a4a30); font-weight: 600; margin-right: 8px; }
+.tb-claude:hover { background: var(--cl-accent-soft) !important; }
+.tb-claude.on { background: var(--cl-accent-soft) !important; border-color: var(--cl-accent) !important; }
+.tb-claude i { width: 16px; height: 16px; }
+.tab.claude-tab { color: var(--cl-ink, #a14f31); }
+.tab.claude-tab.active::after { background: var(--cl-accent) !important; }
+.log-fix { color: var(--cl-ink, #8a4a30) !important; border-color: var(--cl-mid, #e3c4b6) !important; }
+.log-fix i { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+
+/* modo LaTeX: com o painel aberto, PDF e árvore encolhem para caber (nada sai da janela) */
+body.latex #main { overflow: hidden; }
+body.latex.claude-open #pdfPane { flex: 0 1 var(--pdfw); margin-right: 0; }
+body.latex.claude-open #sidebar { flex: 0 1 var(--side); min-width: 150px; }
+body.latex #claudePane { margin-right: 0; }
+body.latex.claude-open #editorPane { min-width: 360px; }
+.cl-link { color: var(--accent); background: none; border: 0; text-decoration: underline; font-size: 12.5px; margin-top: 6px; cursor: pointer; }
+.cl-keybox { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
+.cl-wait { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #6b5e55; margin: 6px 0; }
+.cl-wait .btn { min-width: 0; height: 24px; padding: 0 10px; width: auto !important; }
+.cl-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--cl-mid, #e6d3ca); border-top-color: var(--cl-accent); animation: cl-spin .8s linear infinite; }
+.cl-acct span { flex: 1; }
+
+.tb-present { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 15px; border: 1px solid var(--blue-bd, #c9d6ea) !important; background: #fff !important; color: var(--blue-dark, #1651aa); font-weight: 600; margin-right: 6px; }
+.tb-present:hover { background: var(--blue-soft, #eef3fb) !important; }
+.tb-present i { width: 16px; height: 16px; }
+body.drop-pdf::after { content: "Solte o PDF para apresentar"; position: fixed; inset: 12px; border: 3px dashed var(--blue, #185abd); border-radius: 14px; background: rgba(var(--blue-rgb, 24,90,189),.08); display: grid; place-items: center; font: 600 22px "Segoe UI", Ubuntu, Cantarell, "Noto Sans", "DejaVu Sans", sans-serif; color: var(--blue, #185abd); z-index: 9999; pointer-events: none; }
+
+.tb-present-split { display: inline-flex; margin-right: 6px; -webkit-app-region: no-drag; }
+.tb-present-split .tb-present { margin-right: 0; border-radius: 15px 0 0 15px; padding-right: 10px; }
+.tb-present-dd { -webkit-app-region: no-drag; height: 30px; width: 26px; display: grid; place-items: center; border: 1px solid var(--blue-bd, #c9d6ea) !important; border-left: 0 !important; border-radius: 0 15px 15px 0; background: #fff !important; color: var(--blue-dark, #1651aa); }
+.tb-present-dd:hover { background: var(--blue-soft, #eef3fb) !important; }
+.tb-present-dd i { width: 10px; height: 10px; }
+
+.tb-cloud { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 15px; border: 1px solid var(--blue-bd, #c6d4ec) !important; background: #fff !important; color: var(--blue-dark, #1a5fb4); font-weight: 600; margin-right: 6px; }
+.tb-cloud:hover { background: var(--blue-soft, #eef3fb) !important; }
+.tb-cloud.on { background: var(--blue-soft2, #e8f0fe) !important; border-color: var(--blue, #1a73e8) !important; }
+.tb-cloud i { width: 18px; height: 18px; }
+
+/* barra de título com vários botões: nada quebra linha; a busca encolhe primeiro */
+.tb-cloud, .tb-present, .tb-claude, .autosave span { white-space: nowrap; }
+.dialog .btn { white-space: nowrap; }
+@media (max-width: 1850px) { .tb-search { width: 22%; min-width: 150px; } }
+@media (max-width: 1500px) { .autosave span { display: none; } .tb-cloud span, .tb-claude { font-size: 12px; } }
+@media (max-width: 1250px) { .tb-cloud span, .tb-present-split .tb-present { font-size: 0; gap: 0; } .tb-cloud, .tb-present-split .tb-present { padding: 0 8px; } }
+.dlg-foot { flex-wrap: wrap; } .dialog .btn { flex: none; width: auto; }
+
+/* guia Claude: configurações direto na faixa */
+.cl-rib .row { display: flex; align-items: center; gap: 6px; }
+.cl-rib-l { font-size: 12.5px; color: #444; min-width: 44px; }
+.cl-rib select { height: 26px; border: 1px solid #b8b8b8; border-radius: 3px; background: #fff; font: inherit; font-size: 12.5px; padding: 0 4px; max-width: 280px; }
+.cl-rib select:focus { outline: 1px solid var(--cl-accent); }
+.cl-rib .btn { min-width: 0; height: 26px; padding: 0 10px; font-size: 12.5px; }
+.cl-rib-status { font-size: 12.5px; color: #333; max-width: 300px; }
+.cl-rib-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; flex: none; }
+.cl-rib-status .dot.ok { background: #2e7d32; }
+.cl-rib-status .dot.bad { background: #c62828; }
