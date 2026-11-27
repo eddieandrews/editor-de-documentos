@@ -181,7 +181,93 @@ function applyTable(s, ref, styleName, opts, extras) {
   }
 }
 
+// lê o .xlsx; se o ExcelJS não conseguir (arquivos do Google Planilhas, LibreOffice, sistemas que geram
+// planilhas), cai para um leitor simples que traz valores, fórmulas, mesclagens e larguras
 async function readXlsx(buf) {
+  const sig = buf.slice(0, 4).toString('hex');
+  if (sig === 'd0cf11e0') {
+    // contêiner OLE: .xlsx com senha de abertura ou .xls antigo renomeado
+    const raw = buf.toString('latin1');
+    if (/E\0n\0c\0r\0y\0p\0t\0i\0o\0n\0I\0n\0f\0o/.test(raw)) throw new Error('Esta planilha está protegida por senha para abrir. Remova a senha no Excel ou no Google Planilhas e tente de novo.');
+    throw new Error('Este arquivo está no formato antigo do Excel (.xls), apesar da extensão. Abra-o no Excel ou no Google Planilhas e salve como .xlsx.');
+  }
+  if (sig !== '504b0304') {
+    if (/^\s*</.test(buf.slice(0, 200).toString('utf8'))) throw new Error('Este arquivo não é um .xlsx de verdade (parece uma página HTML ou XML). Se veio de um sistema ou do navegador, baixe de novo escolhendo o formato Microsoft Excel (.xlsx).');
+    throw new Error('Este arquivo não é um .xlsx válido (pode estar incompleto ou corrompido). Se estiver no Google Drive, espere a sincronização terminar ou baixe-o de novo.');
+  }
+  try {
+    return await readXlsxFull(buf);
+  } catch (e) {
+    console.error('ExcelJS falhou, usando leitor simples:', e);
+    const r = await readXlsxBasic(buf);
+    r.warnings.unshift('Esta planilha foi aberta em modo simplificado: valores, fórmulas e mesclagens foram mantidos, mas parte da formatação pode não aparecer.');
+    return r;
+  }
+}
+
+async function readXlsxBasic(buf) {
+  const z = await JSZip.loadAsync(buf);
+  const files = Object.keys(z.files);
+  const find = (p) => z.file(p) || z.file(files.find((f) => f.toLowerCase() === p.toLowerCase()) || '');
+  const parse = async (p) => { const f = find(p); return f ? new DOMParser().parseFromString(await f.async('string'), 'text/xml') : null; };
+  const all = (el, name) => (el ? Array.from(el.getElementsByTagNameNS('*', name)) : []);
+  const kids = (el, name) => (el ? Array.from(el.childNodes).filter((n) => n.nodeType === 1 && n.localName === name) : []);
+  const text = (el) => (el ? all(el, 't').map((t) => t.textContent).join('') : '');
+  const attrR = (el, n) => el.getAttribute(n) || el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', n.split(':').pop()) || el.getAttribute(`r:${n.split(':').pop()}`);
+  const shared = all(await parse('xl/sharedStrings.xml'), 'si').map((si) => kids(si, 't').length ? kids(si, 't').map((t) => t.textContent).join('') : text(si));
+  const wbx = await parse('xl/workbook.xml');
+  if (!wbx) throw new Error('Este arquivo não é uma planilha do Excel (.xlsx).');
+  const rels = {};
+  for (const r of all(await parse('xl/_rels/workbook.xml.rels'), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+  const target = (t) => { if (!t) return null; if (t.startsWith('/')) return t.slice(1); return `xl/${t}`.replace(/[^/]+\/\.\.\//g, ''); };
+
+  const sheets = [];
+  let i = 0;
+  for (const se of all(wbx, 'sheet')) {
+    i++;
+    const name = se.getAttribute('name') || `Planilha${i}`;
+    const p = target(rels[attrR(se, 'r:id')]) || `xl/worksheets/sheet${i}.xml`;
+    const doc = await parse(p);
+    if (!doc) continue;
+    const s = { name, cells: {}, cols: {}, rows: {}, hiddenRows: [], hiddenCols: [], merges: [], freeze: { r: 0, c: 0 }, cf: [], filter: null, charts: [], tab: null, gridlines: true };
+    const fmt = all(doc, 'sheetFormatPr')[0];
+    const defRowPt = +(fmt?.getAttribute('defaultRowHeight') || 15); const defColCh = +(fmt?.getAttribute('defaultColWidth') || 8.43);
+    s.defH = Math.round(defRowPt / 0.75); s.defW = Math.round(defColCh * 7 + 5);
+    for (const col of all(doc, 'col')) {
+      const a = +col.getAttribute('min') - 1; const b = Math.min(+col.getAttribute('max') - 1, a + 300); const w = +col.getAttribute('width');
+      for (let c = a; c <= b; c++) { if (w && Math.abs(w - defColCh) > 0.2) s.cols[c] = Math.round(w * 7 + 5); if (/^(1|true)$/.test(col.getAttribute('hidden') || '')) s.hiddenCols.push(c); }
+    }
+    let rn = 0;
+    for (const row of all(doc, 'row')) {
+      rn = +(row.getAttribute('r') || rn + 1);
+      const ht = +row.getAttribute('ht'); if (ht && Math.abs(ht - defRowPt) > 0.3) s.rows[rn - 1] = Math.round(ht / 0.75);
+      if (/^(1|true)$/.test(row.getAttribute('hidden') || '')) s.hiddenRows.push(rn - 1);
+      let cn = 0;
+      for (const c of kids(row, 'c')) {
+        let ref = c.getAttribute('r');
+        if (ref) cn = splitAddr(ref.replace(/\$/g, '')).c; else ref = `${colLetters(cn)}${rn}`;
+        cn++;
+        const t = c.getAttribute('t'); const fEl = kids(c, 'f')[0]; const vEl = kids(c, 'v')[0];
+        let v = null;
+        if (fEl && fEl.textContent) v = `=${fEl.textContent}`;
+        else if (t === 's') v = shared[+(vEl?.textContent)] ?? null;
+        else if (t === 'inlineStr') v = text(kids(c, 'is')[0]);
+        else if (t === 'str' || t === 'e') v = vEl ? vEl.textContent : null;
+        else if (t === 'b') v = vEl ? vEl.textContent === '1' : null;
+        else if (vEl && vEl.textContent !== '') v = isNaN(+vEl.textContent) ? vEl.textContent : +vEl.textContent;
+        if (v !== null && v !== '') s.cells[ref] = { v };
+      }
+    }
+    s.merges = all(doc, 'mergeCell').map((m) => m.getAttribute('ref')).filter(Boolean);
+    const pane = all(doc, 'pane')[0];
+    if (pane && /frozen/.test(pane.getAttribute('state') || '')) s.freeze = { r: +(pane.getAttribute('ySplit') || 0), c: +(pane.getAttribute('xSplit') || 0) };
+    sheets.push(s);
+  }
+  if (!sheets.length) throw new Error('O arquivo não tem planilhas.');
+  return { model: { sheets, active: 0, names: [], defaults: { font: 'Calibri', size: 11 } }, warnings: [] };
+}
+
+async function readXlsxFull(buf) {
   const extras = await readExtras(buf);
   THEME = extras.theme;
   DEF = extras.def;
