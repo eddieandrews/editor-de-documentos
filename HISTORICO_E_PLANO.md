@@ -132,7 +132,18 @@ Aplicativo Electron (Windows e Linux) em `C:\Users\eddie\Clones\word-clone`, com
 - `npm test` e os 14 testes de fumaça passam no Windows; `smoke-slides.js` cobre multisseleção, por parágrafo, por nível, cursor num tópico, vários efeitos, painel, apresentação passo a passo e o .pptx.
 
 ### Falta
-1. Pacotes Linux (AppImage/deb) ainda são da 2.9.0.
+1. (feito na 2.10.0) Pacotes Linux publicados na Release do GitHub.
+
+## 2d. Quadro branco, LaTeX apresenta na hora e visual cereja (v2.11.0)
+
+### O que foi feito
+- **Quadro branco (`board.html`, `board.css`, `board/ipc.js`, `src/board/`):** área infinita com pan/zoom, vários quadros com miniaturas, caneta com pressão, marcador, marca-texto, borracha (traço/área), laser, notas adesivas, texto, formas, conectores, imagens; colar imagem/texto, arrastar e soltar, PDF como fundo; seleção por laço, girar, agrupar, travar, desfazer; fundos (branco, pontilhado, quadriculado, pautado, quadro-negro); arquivo `.quadro` (zip), exportar PNG/PDF; apresentar em tela cheia desenhando por cima. Cor âmbar nas duas paletas. Teste: `smoke-run.js board`.
+- **Tela inicial:** card "Apresentar" removido (apresentar existe em todos os modos); card e recentes do Quadro branco.
+- **LaTeX apresenta na hora:** passa o caminho do PDF já compilado (`S.shownPdf`, `source:'path'`, `temp:true`) sem recompilar nem copiar bytes pelo IPC; a janela de apresentação mostra a página atual primeiro e mede as outras sob demanda. ~0,6 s num documento de 160 páginas (antes falhava com "object could not be cloned" depois do visualizador abrir o PDF).
+- **Visual:** `src/design.js` (tokens comuns quentes no estilo do PDF: superfícies, linhas, raios, sombras, foco) aplicado a todos os modos só na paleta Cereja; a Tradicional fica como era.
+
+### Falta
+1. Quadro: sem recuperação de rascunho; girar/redimensionar vários itens juntos é aproximado.
 
 ---
 

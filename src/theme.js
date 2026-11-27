@@ -13,6 +13,8 @@
 // nessa claridade), Apresentações L .525 e Claude L .545 (para continuarem laranja/terracota e não virarem a
 // própria cereja). Todos os "accent" têm texto branco ≥ 4,5:1 e texto sobre branco ≥ 4,5:1.
 
+import { WARM, designTokens, designCss } from './design.js';
+
 const KEY = 'app-palette';
 export const PALETTE_IDS = ['cereja', 'tradicional'];
 export const DEFAULT_PALETTE = 'cereja';
@@ -50,8 +52,9 @@ export const TRADICIONAL = {
   board: { accent: '#d48806', dark: '#ad6f00', hover: '#e69a14', soft2: '#fdebc8' },
 };
 
-const ladder = (p) => `--accent:${p.accent};--accent-dark:${p.dark};--accent-hover:${p.hover};--accent-soft:${p.soft};--accent-soft2:${p.soft2};--accent-mid:${p.mid};--accent-bd:${p.bd};--accent-rgb:${p.rgb};`;
-const neutrals = (p) => `--hover:${p.hov};--pressed:${p.prs};--line:${p.line};`;
+const ladder = (p) => `--accent:${p.accent};--accent-dark:${p.dark};--accent-hover:${p.hover};--accent-soft:${p.soft};--accent-soft2:${p.soft2};--accent-mid:${p.mid};--accent-bd:${p.bd};--accent-rgb:${p.rgb};--accent-soft0:${p.soft0};`;
+// neutros comuns e quentes (os do PDF) em todos os modos; o matiz do app fica só no accent
+const neutrals = () => `--hover:${WARM.hover};--pressed:${WARM.pressed};--line:${WARM.line};`;
 
 function buildCss() {
   const C = CEREJA;
@@ -59,18 +62,18 @@ function buildCss() {
   const sl = `${P} body.slidesmode`;
   return `
 ${P} {
-  ${ladder(C.word)}${neutrals(C.word)}
+  ${ladder(C.word)}${neutrals()}${designTokens()}
   --ico-blue:${C.word.accent}; --app-word:${C.word.accent}; --app-sheet:${C.sheet.accent}; --app-slides:${C.slides.accent}; --app-slides-soft:${C.slides.soft2};
   --app-pdf:${C.pdf.accent}; --app-board:${C.board.accent}; --app-claude:${C.claude.accent}; --app-present:${C.present.accent};
   --blue:${C.word.accent}; --blue-dark:${C.word.dark}; --blue-bd:${C.word.bd}; --blue-soft:${C.word.soft}; --blue-soft2:${C.word.soft2}; --blue-rgb:${C.word.rgb};
   --cl-accent:${C.claude.accent}; --cl-accent-soft:${C.claude.soft}; --cl-ink:${C.claude.dark}; --cl-hover:${C.claude.hover}; --cl-mid:${C.claude.bd}; --cl-soft2:${C.claude.soft2}; --cl-soft0:${C.claude.soft0};
   --pr-accent:${C.claude.hover}; --pr-soft:${C.claude.mid};
 }
-${P} body.sheetmode { ${ladder(C.sheet)}${neutrals(C.sheet)} --grid-sel:rgba(${C.sheet.rgb},.12); --grid-hdr:${C.sheet.hdr}; --grid-hdr2:${C.sheet.hdr2}; }
-${P} body.slidesmode { ${ladder(C.slides)}${neutrals(C.slides)} --sl-sel:${C.slides.accent}; }
-${P} body.latex { ${ladder(C.latex)}${neutrals(C.latex)} }
-${P} body.boardmode { ${ladder(C.board)}${neutrals(C.board)} --canvas:${C.board.hov}; }
-${P} body.pdfmode { --accent-mid:${C.pdf.mid}; --accent-bd:${C.pdf.bd}; --accent-rgb:${C.pdf.rgb}; --accent-hover:${C.pdf.hover}; }
+${P} body.sheetmode { ${ladder(C.sheet)}${neutrals()} --grid-sel:rgba(${C.sheet.rgb},.12); --grid-hdr:${C.sheet.hdr}; --grid-hdr2:${C.sheet.hdr2}; }
+${P} body.slidesmode { ${ladder(C.slides)}${neutrals()} --sl-sel:${C.slides.accent}; }
+${P} body.latex { ${ladder(C.latex)}${neutrals()} }
+${P} body.boardmode { ${ladder(C.board)}${neutrals()} --canvas:${WARM.canvas}; }
+${P} body.pdfmode { --accent-soft0:${C.pdf.soft0}; --accent-mid:${C.pdf.mid}; --accent-bd:${C.pdf.bd}; --accent-rgb:${C.pdf.rgb}; --accent-hover:${C.pdf.hover}; }
 
 /* Apresentações: o slides.css usa o laranja literal; sobrepõe cada regra com a escada nova */
 ${sl} .tab.active::after { background: var(--accent); }
@@ -106,7 +109,7 @@ ${P} .mode:hover { box-shadow: 0 6px 20px rgba(var(--accent-rgb),.14), 0 0 0 1px
 ${P} .mode.pdf-mode { ${ladder(C.pdf)} }
 ${P} .mode.board-mode { ${ladder(C.board)} }
 ${P} .st-nav { --app-board: #F6B33D; }
-`;
+${designCss(P)}`;
 }
 
 export function getPalette() {
