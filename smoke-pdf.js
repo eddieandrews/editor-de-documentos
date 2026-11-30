@@ -17,7 +17,7 @@ module.exports = (win) => {
   fs.mkdirSync(shotDir, { recursive: true });
   const shot = async (name) => { const f = path.join(shotDir, `${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
   const consoleErr = [];
-  win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) consoleErr.push(msg); });
+  win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) { consoleErr.push(msg); if (process.env.SMOKE_DEBUG) console.log('console:', msg); } });
   const mouse = (type, x, y, extra = {}) => win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, ...extra });
   const click = async (x, y) => { mouse('mouseMove', x, y); await wait(40); mouse('mouseDown', x, y); mouse('mouseUp', x, y); await wait(120); };
   const drag = async (x0, y0, x1, y1, steps = 8) => {
@@ -235,6 +235,31 @@ module.exports = (win) => {
           await js('__pdf.ctx.closeTool()');
         }
       }
+
+      // ---------- shell: menu lateral, ferramentas e paleta Ctrl+K ----------
+      if (process.env.SMOKE_PALETTE) { await js(`localStorage.setItem('app-palette', ${JSON.stringify(process.env.SMOKE_PALETTE)}); location.reload(); true`); await wait(1500); await until('!!window.__pdf && !!window.__pdf.ctx'); await js(`__pdf.ctx.openPath(${JSON.stringify(pdfPath)}); true`); await until('__pdf.ctx.S.loaded'); await wait(800); }
+      check(await js('document.querySelectorAll("#tabs .rail-main [data-tab]").length >= 11'), 'menu lateral lista as ferramentas do PDF');
+      check(await js('document.getElementById("left").hidden'), 'painel de ferramenta fechado até escolher uma');
+      await js('document.querySelector("#tabs [data-tab=organize]").click(); true');
+      check(await until('!document.getElementById("left").hidden && document.querySelector("#tabs [data-tab=organize]").classList.contains("active")'), 'clicar na seção abre a ferramenta e a destaca');
+      await shot('pdf-tool-organize');
+      await js('document.querySelector("#tabs [data-tab=organize]").click(); true');
+      check(await until('document.getElementById("left").hidden'), 'clicar de novo na seção fecha o painel');
+      await js('document.querySelector("#tabs [data-tab=edit]").click(); true');
+      await wait(300);
+      await shot('pdf-tool-edit');
+      await js('__pdf.ctx.closeTool(); true');
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'K', modifiers: ['control'] });
+      check(await until('!!document.querySelector(".cmdk") && !document.querySelector(".cmdk").hidden'), 'Ctrl+K abre a paleta de comandos');
+      await js('(() => { const i = document.querySelector(".cmdk input"); i.value = "marca"; i.dispatchEvent(new Event("input")); return true; })()');
+      check(await js('[...document.querySelectorAll(".cmdk-it .nm")].some((n) => /Marca d/.test(n.textContent))'), 'paleta encontra a ferramenta pelo nome');
+      await wait(300); await shot('pdf-paleta');
+      await js('(() => { const i = document.querySelector(".cmdk input"); i.value = ""; i.dispatchEvent(new Event("input")); return true; })()');
+      check(await js('(() => { const t = [...document.querySelectorAll(".cmdk-it .nm")].map((n) => n.textContent); return ["Selecionar", "Ajustar à largura", "Salvar", "Apresentar", "Imprimir", "Rolagem contínua", "Organizar páginas"].every((k) => t.some((x) => x.includes(k))); })()'), 'paleta lista comandos da barra, do cabeçalho e do menu Arquivo');
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+      check(await until('document.querySelector(".cmdk").hidden'), 'Esc fecha a paleta');
 
       // ---------- layout reduzido ----------
       win.setSize(1000, 700);

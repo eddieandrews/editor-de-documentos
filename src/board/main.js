@@ -10,6 +10,7 @@ import { installIO } from './io.js';
 import { installProps } from './props.js';
 import { installFrames } from './frames.js';
 import { installPresent } from './present.js';
+import { initLiteShell, buildRail, collectButtons, railAnchor } from '../shell/lite.js';
 
 hydrateIcons();
 const $ = (s) => document.querySelector(s);
@@ -45,7 +46,10 @@ function syncTools() {
 }
 B.on('tool', syncTools); B.on('shapekind', syncTools);
 function syncTitle() {
-  $('#doctitle').textContent = `${B.doc.name}${B.dirty ? ' •' : ''}`;
+  $('#doctitle').textContent = B.doc.name;
+  const ss = $('#saveState');
+  ss.dataset.state = B.dirty ? 'dirty' : (B.doc.path ? 'saved' : 'new');
+  ss.textContent = B.dirty ? 'Modificado' : (B.doc.path ? 'Salvo' : 'Novo');
   document.title = `${B.doc.name} — Quadro branco`;
 }
 B.on('dirty', syncTitle); B.on('meta', syncTitle); B.on('load', syncTitle);
@@ -230,7 +234,7 @@ const MENUS = {
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-menu]');
-  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b); }
+  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b.closest('.rail') ? railAnchor(b) : b); }
 });
 B.on('contextmenu', ({ x, y, item }) => {
   const has = B.sel.size > 0;
@@ -247,6 +251,61 @@ B.on('contextmenu', ({ x, y, item }) => {
     { label: B.selItems().length > 1 ? 'Agrupar' : 'Desagrupar', disabled: !has, run: B.selItems().length > 1 ? act.group : act.ungroup },
     { label: 'Travar', disabled: !has, run: act.lock },
   ], { x, y });
+});
+
+// ---------- menu lateral e paleta de comandos (Ctrl+K) ----------
+buildRail($('#tabs'), {
+  main: [
+    { menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: novo, abrir, salvar, exportar' },
+    { menu: 'edit', icon: 'shText', label: 'Editar', title: 'Editar: desfazer, copiar, colar, excluir' },
+    { menu: 'insert', icon: 'shInsert', label: 'Inserir', title: 'Inserir: imagem, fórmula, PDF, formas e quadros' },
+    { menu: 'arrange', icon: 'bdFront', label: 'Organizar', title: 'Organizar: agrupar, travar, ordem e espelhar' },
+    { menu: 'view', icon: 'shView', label: 'Exibir', title: 'Exibir: zoom, fundo e painel de quadros' },
+  ],
+  bottom: [
+    { act: 'togglePanel', icon: 'bdFrameAdd', label: 'Quadros', title: 'Mostrar ou ocultar o painel de quadros' },
+    { menu: 'modes', icon: 'bdModes', label: 'Modos', title: 'Trocar para outro modo do Editor' },
+    { act: 'home', icon: 'home', label: 'Início', title: 'Voltar à tela inicial do Editor' },
+  ],
+});
+initLiteShell({
+  id: 'board',
+  collect: () => [
+    ...collectButtons($('#quickbar'), 'Desenhar', { sel: 'button[data-tool], button[data-act=insertImage], button[data-menu=bg]' }),
+    ...collectButtons($('#quickbar'), 'Exibir', { sel: 'button[data-act], button[data-menu=zoom]', skip: (b) => b.dataset.act === 'insertImage' }),
+    ...collectButtons($('#titlebar'), 'Geral', { sel: '.tb-actions button' }),
+    { id: 'file|new', label: 'Novo quadro branco', kbd: 'Ctrl+N', section: 'Arquivo', icon: 'newDoc', run: act.newBoard },
+    { id: 'file|open', label: 'Abrir quadro', kbd: 'Ctrl+O', section: 'Arquivo', icon: 'open', run: act.open },
+    { id: 'file|saveAs', label: 'Salvar como', kbd: 'Ctrl+Shift+S', section: 'Arquivo', icon: 'save', run: act.saveAs },
+    { id: 'file|rename', label: 'Renomear quadro', section: 'Arquivo', run: rename },
+    { id: 'file|png', label: 'Exportar quadro atual como PNG', section: 'Arquivo', icon: 'image', run: act.exportPng },
+    { id: 'file|pdf', label: 'Exportar todos os quadros como PDF', section: 'Arquivo', icon: 'pdf', run: act.exportPdf },
+    { id: 'file|home', label: 'Voltar ao início', section: 'Arquivo', icon: 'home', run: act.home },
+    ...[['cut', 'Recortar', 'Ctrl+X'], ['copy', 'Copiar', 'Ctrl+C'], ['paste', 'Colar', 'Ctrl+V'], ['dup', 'Duplicar', 'Ctrl+D'], ['del', 'Excluir seleção', 'Del'], ['selectAll', 'Selecionar tudo', 'Ctrl+A']].map(([k, l, kbd]) => ({ id: `edit|${k}`, label: l, kbd, section: 'Editar', run: act[k] })),
+    { id: 'ins|formula', label: 'Inserir fórmula (LaTeX)', section: 'Inserir', icon: 'sigma', run: act.insertFormula },
+    { id: 'ins|pdf', label: 'Inserir páginas de um PDF como fundo', section: 'Inserir', icon: 'bdPdfPages', run: act.insertPdf },
+    ...M.SHAPES.map((s) => ({ id: `ins|shape-${s.id}`, label: `Forma: ${s.nome}`, section: 'Inserir', icon: s.icon, run: () => { B.shape.kind = s.id; B.emit('shapekind'); B.setTool('shape'); } })),
+    { id: 'frame|add', label: 'Novo quadro', kbd: 'Ctrl+M', section: 'Quadros', icon: 'bdFrameAdd', run: act.addFrame },
+    { id: 'frame|dup', label: 'Duplicar quadro', section: 'Quadros', icon: 'bdDuplicate', run: act.dupFrame },
+    { id: 'frame|del', label: 'Excluir quadro', section: 'Quadros', icon: 'trash', run: act.delFrame },
+    { id: 'frame|panel', label: 'Mostrar ou ocultar o painel de quadros', section: 'Quadros', run: act.togglePanel },
+    { id: 'arr|group', label: 'Agrupar', kbd: 'Ctrl+G', section: 'Organizar', icon: 'bdGroup', run: act.group },
+    { id: 'arr|ungroup', label: 'Desagrupar', kbd: 'Ctrl+Shift+G', section: 'Organizar', icon: 'bdUngroup', run: act.ungroup },
+    { id: 'arr|lock', label: 'Travar', kbd: 'Ctrl+L', section: 'Organizar', icon: 'lock', run: act.lock },
+    { id: 'arr|unlock', label: 'Destravar todos os itens', section: 'Organizar', icon: 'bdUnlock', run: act.unlockAll },
+    { id: 'arr|front', label: 'Trazer para frente', section: 'Organizar', icon: 'bdFront', run: act.front },
+    { id: 'arr|forward', label: 'Avançar', kbd: 'Ctrl+]', section: 'Organizar', run: act.forward },
+    { id: 'arr|backward', label: 'Recuar', kbd: 'Ctrl+[', section: 'Organizar', run: act.backward },
+    { id: 'arr|back', label: 'Enviar para trás', section: 'Organizar', icon: 'bdBack', run: act.back },
+    { id: 'arr|flipH', label: 'Espelhar na horizontal', section: 'Organizar', icon: 'bdFlip', run: act.flipH },
+    { id: 'arr|flipV', label: 'Espelhar na vertical', section: 'Organizar', run: act.flipV },
+    ...M.BGS.map((b) => ({ id: `view|bg-${b.id}`, label: `Fundo: ${b.nome}`, section: 'Exibir', icon: 'bdBg', run: () => B.setBg(b.id) })),
+    { id: 'view|bgAll', label: 'Aplicar este fundo a todos os quadros', section: 'Exibir', icon: 'bdBg', run: () => B.setBg(B.frame().bg, true) },
+    { id: 'view|zoom100', label: 'Tamanho real (100%)', kbd: 'Ctrl+1', section: 'Exibir', icon: 'zoom100', run: act.zoom100 },
+    { id: 'view|presentHere', label: 'Apresentar a partir do quadro atual', section: 'Exibir', icon: 'presentPdf', run: act.presentHere },
+    { id: 'app|palette', label: 'Paleta de cores do aplicativo', section: 'Geral', icon: 'palette', run: act.palette },
+    ...[['start', 'Tela inicial'], ['word', 'Documentos'], ['sheet', 'Planilhas'], ['slides', 'Apresentações'], ['pdf', 'Editor de PDF'], ['latex', 'LaTeX']].map(([m, l]) => ({ id: `mode|${m}`, label: `Ir para ${l}`, section: 'Modos', icon: 'bdModes', run: () => goMode(m) })),
+  ],
 });
 
 // ---------- teclado ----------

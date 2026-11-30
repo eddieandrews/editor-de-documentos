@@ -340,6 +340,26 @@ module.exports = (win) => {
       const z0 = await B('B.view().z');
       await B(`B.zoomAt(500, 300, B.view().z * 2); true`);
       check((await B('B.view().z')) > z0 * 1.9, 'zoom amplia');
+      // ---------- shell: menu lateral, cabeçalho e paleta Ctrl+K ----------
+      if (process.env.SMOKE_PALETTE) { await js(`localStorage.setItem('app-palette', ${JSON.stringify(process.env.SMOKE_PALETTE)}); location.reload(); true`); await wait(1500); await until('!!window.__board && !!window.__board.B'); await wait(500); }
+      check(await js(`['file', 'edit', 'insert', 'arrange', 'view'].every((m) => !!document.querySelector('#tabs [data-menu="' + m + '"]'))`), 'menu lateral tem Arquivo, Editar, Inserir, Organizar e Exibir');
+      check(await js(`!!document.querySelector('#titlebar .cmd-field') && !!document.getElementById('saveState')`), 'cabeçalho com busca de comandos e estado de salvamento');
+      await js(`document.querySelector('#tabs [data-menu="insert"]').click(); true`);
+      check(await until(`!!document.querySelector('.menu') && [...document.querySelectorAll('.menu .mi')].some((m) => /Imagem/.test(m.textContent))`), 'menu do menu lateral abre ao lado do item');
+      await shot('board-menu-inserir');
+      await js(`document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); document.querySelectorAll('.menu').forEach((m) => m.remove()); true`);
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'K', modifiers: ['control'] });
+      check(await until(`!!document.querySelector('.cmdk') && !document.querySelector('.cmdk').hidden`), 'Ctrl+K abre a paleta de comandos');
+      await js(`(() => { const i = document.querySelector('.cmdk input'); i.value = 'agrup'; i.dispatchEvent(new Event('input')); return true; })()`);
+      check(await js(`[...document.querySelectorAll('.cmdk-it .nm')].some((n) => /Agrupar/.test(n.textContent))`), 'paleta encontra comandos de organizar');
+      await wait(300);
+      await shot('board-paleta');
+      await js(`(() => { const i = document.querySelector('.cmdk input'); i.value = ''; i.dispatchEvent(new Event('input')); return true; })()`);
+      check(await js(`(() => { const t = [...document.querySelectorAll('.cmdk-it .nm')].map((n) => n.textContent); return ['Caneta', 'Borracha', 'Nota adesiva', 'Novo quadro', 'Exportar quadro atual como PNG', 'Salvar', 'Apresentar'].every((k) => t.some((x) => x.includes(k))); })()`), 'paleta lista ferramentas de desenho, quadros e exportação');
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+      check(await until(`document.querySelector('.cmdk').hidden`), 'Esc fecha a paleta');
       await B(`B.fit(); true`);
       await shot('board-11-final');
 

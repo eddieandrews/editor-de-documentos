@@ -8,156 +8,140 @@
 <link rel="stylesheet" href="sheet.css">
 <link rel="stylesheet" href="claude.css">
 </head>
-<body class="sheetmode">
+<body class="shell sheetmode">
 <div id="app">
   <header id="titlebar">
-    <div class="tb-left">
-      <i class="app-icon" data-icon="sheetApp"></i>
+    <i class="app-icon" data-icon="sheetApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="false" spellcheck="false">Pasta1</span>
+      <span id="saveState" class="save-state" data-state="new">Novo</span>
+    </div>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="hd-ico" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="hd-ico" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <button class="hd-ico" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
+      <span class="hd-sep"></span>
       <div class="autosave" title="Salvamento Automático: salva o arquivo sozinho a cada alteração">
-        <span>Salvamento Automático</span>
+        <span>Salvar sozinho</span>
         <button id="autosave" class="toggle" role="switch" aria-checked="false"><span></span></button>
       </div>
-      <button class="qat" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
-      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+      <button class="tb-primary" data-act="exportSheet" title="Exportar ou imprimir (PDF, CSV)"><i data-icon="exportPdf"></i>Exportar</button>
     </div>
-    <div class="tb-title" id="doctitle">Pasta1 - Planilhas</div>
-    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar na planilha" spellcheck="false"></label>
-    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
     <div class="tb-right"></div>
   </header>
 
   <nav id="tabs">
-    <button class="tab" data-tab="file">Arquivo</button>
-    <button class="tab active" data-tab="home">Página Inicial</button>
-    <button class="tab" data-tab="insert">Inserir</button>
-    <button class="tab" data-tab="layout">Layout da Página</button>
-    <button class="tab" data-tab="formulas">Fórmulas</button>
-    <button class="tab" data-tab="data">Dados</button>
-    <button class="tab" data-tab="view">Exibir</button>
-    <button class="tab claude-tab" data-tab="claude">Claude</button>
-    <button class="tab" data-tab="help">Ajuda</button>
-    <button class="tab ctx" data-tab="chart" hidden>Design do Gráfico</button>
+    <button class="tab active" data-tab="home" data-rail-icon="table">Início</button>
+    <button class="tab" data-tab="insert" data-rail-icon="shInsert">Inserir</button>
+    <button class="tab" data-tab="formulas" data-rail-icon="fx">Funções</button>
+    <button class="tab" data-tab="data" data-rail-icon="sortFilter">Dados</button>
+    <button class="tab" data-tab="layout" data-rail-icon="shPage">Página</button>
+    <button class="tab" data-tab="view" data-rail-icon="shView">Ver</button>
+    <button class="tab ctx" data-tab="chart" data-rail-icon="chartCol" data-short="Gráfico" hidden>Design do Gráfico</button>
+    <button class="tab rail-file" data-tab="file" data-pos="bottom" data-rail-icon="shFile">Arquivo</button>
+    <button class="tab claude-tab" data-tab="claude" data-pos="bottom" data-rail-icon="claude">Claude</button>
+    <button class="tab" data-tab="help" data-pos="bottom" data-rail-icon="help">Ajuda</button>
   </nav>
 
   <section id="ribbon">
-    <!-- ===================== PÁGINA INICIAL ===================== -->
+    <!-- ===================== INÍCIO ===================== -->
     <div class="panel active" data-panel="home">
-      <div class="group">
+      <div class="group" data-name="Área de transferência">
         <div class="gbody">
-          <div class="bigsplit">
-            <button class="big top" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste32" class="i32"></i></button>
-            <button class="big bottom" data-menu="paste">Colar<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <div class="col">
-            <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
-            <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
-            <button class="sm" data-act="painter" title="Pincel de Formatação"><i data-icon="painter"></i></button>
-          </div>
+          <span class="split"><button class="sm" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste"></i></button><button class="dd" data-menu="paste" title="Opções de colagem"><i data-icon="chevron"></i></button></span>
+          <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
+          <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
+          <button class="sm" data-act="painter" title="Pincel de Formatação"><i data-icon="painter"></i></button>
         </div>
-        <div class="glabel">Área de Transferência</div>
       </div>
 
-      <div class="group">
-        <div class="gbody rows">
-          <div class="row">
-            <div class="combo" style="width:122px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1"><i data-icon="chevron"></i></button></div>
-            <div class="combo" style="width:50px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1"><i data-icon="chevron"></i></button></div>
-            <button class="sm" data-act="grow" title="Aumentar Tamanho da Fonte"><i data-icon="grow"></i></button>
-            <button class="sm" data-act="shrink" title="Diminuir Tamanho da Fonte"><i data-icon="shrink"></i></button>
-          </div>
-          <div class="row">
-            <button class="sm txt" data-act="bold" title="Negrito (Ctrl+N)"><b>N</b></button>
-            <button class="sm txt" data-act="italic" title="Itálico (Ctrl+I)"><span class="it">I</span></button>
-            <button class="sm txt" data-act="underline" title="Sublinhado (Ctrl+S)"><u>S</u></button>
-            <button class="sm txt" data-act="strike" title="Tachado (Ctrl+5)"><s class="small">ab</s></button>
-            <span class="sep"></span>
-            <span class="split"><button class="sm" data-act="borderBottom" title="Bordas"><i data-icon="borders"></i></button><button class="dd" data-menu="borders" title="Bordas"><i data-icon="chevron"></i></button></span>
-            <span class="split"><button class="sm color" data-act="fill" title="Cor de Preenchimento"><i data-icon="shading"></i><span class="bar" id="fillBar"></span></button><button class="dd" data-menu="fill"><i data-icon="chevron"></i></button></span>
-            <span class="split"><button class="sm color" data-act="fontColor" title="Cor da Fonte"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button><button class="dd" data-menu="fontColor"><i data-icon="chevron"></i></button></span>
-          </div>
-        </div>
-        <div class="glabel">Fonte<button class="launcher" data-act="formatCells" title="Formatar Células (Ctrl+1)"><i data-icon="launcher"></i></button></div>
-      </div>
-
-      <div class="group">
-        <div class="gbody rows">
-          <div class="row">
-            <button class="sm" data-act="vTop" title="Alinhar em Cima"><i data-icon="alignTop"></i></button>
-            <button class="sm" data-act="vMiddle" title="Alinhar no Meio"><i data-icon="alignMiddle"></i></button>
-            <button class="sm" data-act="vBottom" title="Alinhar Embaixo"><i data-icon="alignBottom"></i></button>
-            <span class="sep"></span>
-            <button class="sm lbl" data-act="wrap" title="Quebrar Texto Automaticamente"><i data-icon="wrapText"></i>Quebrar Texto</button>
-          </div>
-          <div class="row">
-            <button class="sm" data-act="alignLeft" title="Alinhar à Esquerda"><i data-icon="alignLeft"></i></button>
-            <button class="sm" data-act="alignCenter" title="Centralizar"><i data-icon="alignCenter"></i></button>
-            <button class="sm" data-act="alignRight" title="Alinhar à Direita"><i data-icon="alignRight"></i></button>
-            <button class="sm" data-act="outdent" title="Diminuir Recuo"><i data-icon="outdent"></i></button>
-            <button class="sm" data-act="indent" title="Aumentar Recuo"><i data-icon="indent"></i></button>
-            <span class="split"><button class="sm lbl" data-act="mergeCenter" title="Mesclar e Centralizar"><i data-icon="merge"></i>Mesclar e Centralizar</button><button class="dd" data-menu="merge"><i data-icon="chevron"></i></button></span>
-          </div>
-        </div>
-        <div class="glabel">Alinhamento<button class="launcher" data-act="formatCells" title="Formatar Células"><i data-icon="launcher"></i></button></div>
-      </div>
-
-      <div class="group">
-        <div class="gbody rows">
-          <div class="row">
-            <div class="combo" style="width:132px"><input id="fmtInput" readonly title="Formato de Número" data-menu="numfmt"><button class="dd" data-menu="numfmt" tabindex="-1"><i data-icon="chevron"></i></button></div>
-          </div>
-          <div class="row">
-            <span class="split"><button class="sm" data-act="currency" title="Formato de Moeda (R$)"><i data-icon="currency"></i></button><button class="dd" data-menu="currency"><i data-icon="chevron"></i></button></span>
-            <button class="sm" data-act="percent" title="Estilo de Porcentagem (Ctrl+Shift+%)"><i data-icon="percent"></i></button>
-            <button class="sm" data-act="thousands" title="Separador de Milhares"><i data-icon="comma"></i></button>
-            <button class="sm" data-act="decInc" title="Aumentar Casas Decimais"><i data-icon="decInc"></i></button>
-            <button class="sm" data-act="decDec" title="Diminuir Casas Decimais"><i data-icon="decDec"></i></button>
-          </div>
-        </div>
-        <div class="glabel">Número<button class="launcher" data-act="formatCells" title="Formatar Células: Número"><i data-icon="launcher"></i></button></div>
-      </div>
-
-      <div class="group">
+      <div class="group" data-name="Fonte">
         <div class="gbody">
-          <button class="big" data-menu="condFormat" title="Formatação Condicional"><i data-icon="condFormat" class="i32"></i><span>Formatação<br>Condicional<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="tableFormat" title="Formatar como Tabela"><i data-icon="tableFormat" class="i32"></i><span>Formatar como<br>Tabela<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="cellStyles" title="Estilos de Célula"><i data-icon="cellStyles" class="i32"></i><span>Estilos de<br>Célula<i data-icon="chevron" class="chev"></i></span></button>
+          <div class="combo" style="width:112px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <div class="combo" style="width:46px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <button class="sm txt" data-act="bold" title="Negrito (Ctrl+N)"><b>N</b></button>
+          <button class="sm txt" data-act="italic" title="Itálico (Ctrl+I)"><span class="it">I</span></button>
+          <button class="sm txt" data-act="underline" title="Sublinhado (Ctrl+S)"><u>S</u></button>
         </div>
-        <div class="glabel">Estilos</div>
       </div>
 
-      <div class="group">
+      <div class="group" data-name="Cores e bordas">
         <div class="gbody">
-          <button class="big" data-menu="insertCells" title="Inserir"><i data-icon="insertCells" class="i32"></i><span>Inserir<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="deleteCells" title="Excluir"><i data-icon="deleteCells" class="i32"></i><span>Excluir<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="formatMenu" title="Formatar"><i data-icon="formatCells" class="i32"></i><span>Formatar<i data-icon="chevron" class="chev"></i></span></button>
+          <span class="split"><button class="sm color" data-act="fill" title="Cor de Preenchimento"><i data-icon="shading"></i><span class="bar" id="fillBar"></span></button><button class="dd" data-menu="fill" title="Mais cores de preenchimento"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm color" data-act="fontColor" title="Cor da Fonte"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button><button class="dd" data-menu="fontColor" title="Mais cores da fonte"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="borderBottom" title="Bordas"><i data-icon="borders"></i></button><button class="dd" data-menu="borders" title="Mais bordas"><i data-icon="chevron"></i></button></span>
         </div>
-        <div class="glabel">Células</div>
       </div>
 
-      <div class="group">
+      <div class="group" data-name="Alinhamento">
         <div class="gbody">
-          <div class="col">
-            <span class="split"><button class="sm lbl" data-act="autoSum" title="AutoSoma (Alt+=)"><i data-icon="sigma"></i>AutoSoma</button><button class="dd" data-menu="autoSum"><i data-icon="chevron"></i></button></span>
-            <button class="sm lbl" data-menu="fillMenu" title="Preencher"><i data-icon="fillDown"></i>Preencher<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="clearMenu" title="Limpar"><i data-icon="eraser"></i>Limpar<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <button class="big" data-menu="sortFilter" title="Classificar e Filtrar"><i data-icon="sortFilter" class="i32"></i><span>Classificar<br>e Filtrar<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="findMenu" title="Localizar e Selecionar"><i data-icon="find" class="i32"></i><span>Localizar e<br>Selecionar<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="sm" data-act="alignLeft" title="Alinhar à Esquerda"><i data-icon="alignLeft"></i></button>
+          <button class="sm" data-act="alignCenter" title="Centralizar"><i data-icon="alignCenter"></i></button>
+          <button class="sm" data-act="alignRight" title="Alinhar à Direita"><i data-icon="alignRight"></i></button>
+          <button class="sm" data-act="wrap" title="Quebrar Texto Automaticamente"><i data-icon="wrapText"></i></button>
+          <span class="split"><button class="sm" data-act="mergeCenter" title="Mesclar e Centralizar"><i data-icon="merge"></i></button><button class="dd" data-menu="merge" title="Opções de mesclagem"><i data-icon="chevron"></i></button></span>
         </div>
-        <div class="glabel">Edição</div>
+      </div>
+
+      <div class="group" data-name="Número">
+        <div class="gbody">
+          <div class="combo" style="width:116px"><input id="fmtInput" readonly title="Formato de Número" data-menu="numfmt"><button class="dd" data-menu="numfmt" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <span class="split"><button class="sm" data-act="currency" title="Formato de Moeda (R$)"><i data-icon="currency"></i></button><button class="dd" data-menu="currency" title="Outras moedas"><i data-icon="chevron"></i></button></span>
+          <button class="sm" data-act="percent" title="Estilo de Porcentagem (Ctrl+Shift+%)"><i data-icon="percent"></i></button>
+          <button class="sm" data-act="thousands" title="Separador de Milhares"><i data-icon="comma"></i></button>
+          <button class="sm" data-act="decInc" title="Aumentar Casas Decimais"><i data-icon="decInc"></i></button>
+          <button class="sm" data-act="decDec" title="Diminuir Casas Decimais"><i data-icon="decDec"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Linhas e colunas">
+        <div class="gbody">
+          <button class="sm" data-menu="insertCells" title="Inserir células, linhas ou colunas"><i data-icon="insertCells"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="deleteCells" title="Excluir células, linhas ou colunas"><i data-icon="deleteCells"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="formatMenu" title="Formatar: largura, altura, ocultar"><i data-icon="formatCells"></i><i data-icon="chevron" class="chev"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Edição">
+        <div class="gbody">
+          <span class="split"><button class="sm" data-act="autoSum" title="AutoSoma (Alt+=)"><i data-icon="sigma"></i></button><button class="dd" data-menu="autoSum" title="Outras funções de soma"><i data-icon="chevron"></i></button></span>
+          <button class="sm" data-menu="fillMenu" title="Preencher"><i data-icon="fillDown"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="clearMenu" title="Limpar"><i data-icon="eraser"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="sortFilter" title="Classificar e Filtrar"><i data-icon="sortFilter"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="findMenu" title="Localizar e Selecionar"><i data-icon="find"></i><i data-icon="chevron" class="chev"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Estilos">
+        <div class="gbody">
+          <button class="sm" data-menu="condFormat" title="Formatação Condicional"><i data-icon="condFormat"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="tableFormat" title="Formatar como Tabela"><i data-icon="tableFormat"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-menu="cellStyles" title="Estilos de Célula"><i data-icon="cellStyles"></i><i data-icon="chevron" class="chev"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Mais formatação de texto">
+        <div class="gbody">
+          <button class="sm" data-act="grow" title="Aumentar Tamanho da Fonte"><i data-icon="grow"></i></button>
+          <button class="sm" data-act="shrink" title="Diminuir Tamanho da Fonte"><i data-icon="shrink"></i></button>
+          <button class="sm txt" data-act="strike" title="Tachado (Ctrl+5)"><s class="small">ab</s></button>
+          <span class="sep"></span>
+          <button class="sm" data-act="vTop" title="Alinhar em Cima"><i data-icon="alignTop"></i></button>
+          <button class="sm" data-act="vMiddle" title="Alinhar no Meio"><i data-icon="alignMiddle"></i></button>
+          <button class="sm" data-act="vBottom" title="Alinhar Embaixo"><i data-icon="alignBottom"></i></button>
+          <span class="sep"></span>
+          <button class="sm" data-act="outdent" title="Diminuir Recuo"><i data-icon="outdent"></i></button>
+          <button class="sm" data-act="indent" title="Aumentar Recuo"><i data-icon="indent"></i></button>
+          <button class="launcher" data-act="formatCells" title="Formatar Células (Ctrl+1)"><i data-icon="launcher"></i></button>
+        </div>
       </div>
     </div>
 
     <!-- ===================== INSERIR ===================== -->
     <div class="panel" data-panel="insert">
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-act="formatAsTable" title="Tabela (Ctrl+Alt+T)"><i data-icon="tableFormat" class="i32"></i><span>Tabela</span></button>
-        </div>
-        <div class="glabel">Tabelas</div>
-      </div>
-      <div class="group">
+      <div class="group" data-name="Gráficos">
         <div class="gbody">
           <button class="big" data-act="chartColumn" title="Gráfico de Colunas"><i data-icon="chartCol" class="i32"></i><span>Colunas</span></button>
           <button class="big" data-act="chartBar" title="Gráfico de Barras"><i data-icon="chartBar" class="i32"></i><span>Barras</span></button>
@@ -167,190 +151,172 @@
           <button class="big" data-act="chartScatter" title="Gráfico de Dispersão"><i data-icon="chartScatter" class="i32"></i><span>Dispersão</span></button>
           <button class="big" data-act="chartDoughnut" title="Gráfico de Rosca"><i data-icon="chartPie" class="i32"></i><span>Rosca</span></button>
         </div>
-        <div class="glabel">Gráficos</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Tabelas">
         <div class="gbody">
-          <button class="big" data-act="insertFormula" title="Fórmula LaTeX"><i data-icon="sigma32" class="i32"></i><span>Fórmula<br>LaTeX</span></button>
+          <button class="big" data-act="formatAsTable" title="Tabela (Ctrl+Alt+T)"><i data-icon="tableFormat" class="i32"></i><span>Tabela</span></button>
+        </div>
+      </div>
+      <div class="group" data-name="Fórmulas e links">
+        <div class="gbody">
+          <button class="big" data-act="insertFormula" title="Fórmula LaTeX"><i data-icon="sigma32" class="i32"></i><span>Fórmula LaTeX</span></button>
           <button class="big" data-act="insertFunction" title="Inserir Função (Shift+F3)"><i data-icon="fx" class="i32"></i><span>Função</span></button>
-          <button class="big" data-act="insertLink" title="Link (Ctrl+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button>
+          <button class="big" data-act="insertLink" title="Link (Ctrl+Shift+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button>
           <button class="big" data-act="insertSymbol" title="Símbolo"><i data-icon="symbol" class="i32"></i><span>Símbolo</span></button>
         </div>
-        <div class="glabel">Funções e Links</div>
       </div>
     </div>
 
-    <!-- ===================== LAYOUT DA PÁGINA ===================== -->
-    <div class="panel" data-panel="layout">
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-menu="margins"><i data-icon="margins" class="i32"></i><span>Margens<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="orientation"><i data-icon="orientation" class="i32"></i><span>Orientação<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="pageSize"><i data-icon="size" class="i32"></i><span>Tamanho<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="printArea"><i data-icon="print" class="i32"></i><span>Área de<br>Impressão<i data-icon="chevron" class="chev"></i></span></button>
-        </div>
-        <div class="glabel">Configurar Página</div>
-      </div>
-      <div class="group">
-        <div class="gbody rows">
-          <label class="ck"><input type="checkbox" id="fitWidth" checked> Ajustar à largura da página</label>
-          <label class="ck"><input type="checkbox" id="printGrid"> Imprimir linhas de grade</label>
-          <label class="ck"><input type="checkbox" id="printHeadings"> Imprimir títulos de linha e coluna</label>
-        </div>
-        <div class="glabel">Opções de Impressão</div>
-      </div>
-    </div>
-
-    <!-- ===================== FÓRMULAS ===================== -->
+    <!-- ===================== FUNÇÕES ===================== -->
     <div class="panel" data-panel="formulas">
-      <div class="group">
+      <div class="group" data-name="Funções">
         <div class="gbody">
-          <button class="big" data-act="insertFunction"><i data-icon="fx" class="i32"></i><span>Inserir<br>Função</span></button>
-          <button class="big" data-menu="autoSum"><i data-icon="sigma32" class="i32"></i><span>AutoSoma<i data-icon="chevron" class="chev"></i></span></button>
-          <div class="col">
-            <button class="sm lbl" data-menu="fn:Financeira"><i data-icon="fnFin"></i>Financeira<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="fn:Lógica"><i data-icon="fnLogic"></i>Lógica<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="fn:Texto"><i data-icon="fnText"></i>Texto<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <div class="col">
-            <button class="sm lbl" data-menu="fn:Data e Hora"><i data-icon="date"></i>Data e Hora<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="fn:Pesquisa e Referência"><i data-icon="find"></i>Pesquisa e Referência<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="fn:Matemática e Trigonometria"><i data-icon="sigma"></i>Matemática e Trigonometria<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <div class="col">
-            <button class="sm lbl" data-menu="fn:Estatística"><i data-icon="chartCol"></i>Estatística<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="fn:Informações"><i data-icon="info"></i>Informações<i data-icon="chevron" class="chev"></i></button>
-          </div>
+          <button class="big" data-act="insertFunction" title="Inserir Função (Shift+F3)"><i data-icon="fx" class="i32"></i><span>Inserir Função</span></button>
+          <button class="big" data-menu="autoSum" title="AutoSoma"><i data-icon="sigma32" class="i32"></i><span>AutoSoma<i data-icon="chevron" class="chev"></i></span></button>
         </div>
-        <div class="glabel">Biblioteca de Funções</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Cálculo">
         <div class="gbody">
-          <button class="big" data-act="defineName"><i data-icon="tag32" class="i32"></i><span>Definir<br>Nome</span></button>
-          <button class="big" data-act="nameManager"><i data-icon="nameManager" class="i32"></i><span>Gerenciador<br>de Nomes</span></button>
+          <button class="big" data-act="showFormulas" id="btnShowFormulas" title="Mostrar Fórmulas"><i data-icon="fx" class="i32"></i><span>Mostrar Fórmulas</span></button>
+          <button class="big" data-act="recalc" title="Calcular Agora (F9)"><i data-icon="redo" class="i32"></i><span>Calcular Agora</span></button>
         </div>
-        <div class="glabel">Nomes Definidos</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Nomes definidos">
         <div class="gbody">
-          <button class="big" data-act="showFormulas" id="btnShowFormulas"><i data-icon="fx" class="i32"></i><span>Mostrar<br>Fórmulas</span></button>
-          <button class="big" data-act="recalc" title="Calcular Agora (F9)"><i data-icon="redo" class="i32"></i><span>Calcular<br>Agora</span></button>
+          <button class="big" data-act="defineName" title="Definir Nome"><i data-icon="tag32" class="i32"></i><span>Definir Nome</span></button>
+          <button class="big" data-act="nameManager" title="Gerenciador de Nomes"><i data-icon="nameManager" class="i32"></i><span>Nomes</span></button>
         </div>
-        <div class="glabel">Auditoria e Cálculo</div>
+      </div>
+      <div class="group" data-name="Biblioteca de funções">
+        <div class="gbody">
+          <button class="sm lbl" data-menu="fn:Matemática e Trigonometria" title="Matemática e Trigonometria"><i data-icon="sigma"></i>Matemática<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Estatística" title="Estatística"><i data-icon="chartCol"></i>Estatística<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Lógica" title="Lógica"><i data-icon="fnLogic"></i>Lógica<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Texto" title="Texto"><i data-icon="fnText"></i>Texto<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Data e Hora" title="Data e Hora"><i data-icon="date"></i>Data e Hora<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Pesquisa e Referência" title="Pesquisa e Referência"><i data-icon="find"></i>Pesquisa<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Financeira" title="Financeira"><i data-icon="fnFin"></i>Financeira<i data-icon="chevron" class="chev"></i></button>
+          <button class="sm lbl" data-menu="fn:Informações" title="Informações"><i data-icon="info"></i>Informações<i data-icon="chevron" class="chev"></i></button>
+        </div>
       </div>
     </div>
 
     <!-- ===================== DADOS ===================== -->
     <div class="panel" data-panel="data">
-      <div class="group">
+      <div class="group" data-name="Classificar e filtrar">
         <div class="gbody">
-          <button class="big" data-act="importCsv"><i data-icon="open" class="i32"></i><span>De Texto/<br>CSV</span></button>
+          <button class="sm" data-act="sortAsc" title="Classificar de A a Z"><i data-icon="sortAZ"></i></button>
+          <button class="sm" data-act="sortDesc" title="Classificar de Z a A"><i data-icon="sortZA"></i></button>
+          <button class="big" data-act="sortDialog" title="Classificar"><i data-icon="sortFilter" class="i32"></i><span>Classificar</span></button>
+          <button class="big" data-act="filter" id="btnFilter" title="Filtro (Ctrl+Shift+L)"><i data-icon="filter32" class="i32"></i><span>Filtro</span></button>
+          <button class="sm lbl" data-act="clearFilter" title="Limpar filtro"><i data-icon="eraser"></i>Limpar</button>
+          <button class="sm lbl" data-act="reapplyFilter" title="Reaplicar filtro"><i data-icon="redo"></i>Reaplicar</button>
         </div>
-        <div class="glabel">Obter Dados</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Ferramentas de dados">
         <div class="gbody">
-          <div class="col">
-            <button class="sm" data-act="sortAsc" title="Classificar de A a Z"><i data-icon="sortAZ"></i></button>
-            <button class="sm" data-act="sortDesc" title="Classificar de Z a A"><i data-icon="sortZA"></i></button>
-          </div>
-          <button class="big" data-act="sortDialog"><i data-icon="sortFilter" class="i32"></i><span>Classificar</span></button>
-          <button class="big" data-act="filter" id="btnFilter"><i data-icon="filter32" class="i32"></i><span>Filtro</span></button>
-          <div class="col">
-            <button class="sm lbl" data-act="clearFilter"><i data-icon="eraser"></i>Limpar</button>
-            <button class="sm lbl" data-act="reapplyFilter"><i data-icon="redo"></i>Reaplicar</button>
-          </div>
+          <button class="big" data-act="textToColumns" title="Texto para Colunas"><i data-icon="columns" class="i32"></i><span>Texto em colunas</span></button>
+          <button class="big" data-act="removeDuplicates" title="Remover Duplicatas"><i data-icon="dupRemove" class="i32"></i><span>Duplicatas</span></button>
+          <button class="big" data-act="validation" title="Validação de Dados"><i data-icon="check" class="i32"></i><span>Validação</span></button>
         </div>
-        <div class="glabel">Classificar e Filtrar</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Obter dados">
         <div class="gbody">
-          <button class="big" data-act="textToColumns"><i data-icon="columns" class="i32"></i><span>Texto para<br>Colunas</span></button>
-          <button class="big" data-act="removeDuplicates"><i data-icon="dupRemove" class="i32"></i><span>Remover<br>Duplicatas</span></button>
-          <button class="big" data-act="validation"><i data-icon="check" class="i32"></i><span>Validação<br>de Dados</span></button>
+          <button class="big" data-act="importCsv" title="Importar de Texto/CSV"><i data-icon="open" class="i32"></i><span>Importar CSV</span></button>
         </div>
-        <div class="glabel">Ferramentas de Dados</div>
       </div>
     </div>
 
-    <!-- ===================== EXIBIR ===================== -->
-    <div class="panel" data-panel="view">
-      <div class="group">
+    <!-- ===================== PÁGINA ===================== -->
+    <div class="panel" data-panel="layout">
+      <div class="group" data-name="Configurar página">
+        <div class="gbody">
+          <button class="big" data-menu="margins" title="Margens"><i data-icon="margins" class="i32"></i><span>Margens<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="orientation" title="Orientação"><i data-icon="orientation" class="i32"></i><span>Orientação<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="pageSize" title="Tamanho do papel"><i data-icon="size" class="i32"></i><span>Tamanho<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="printArea" title="Área de Impressão"><i data-icon="print" class="i32"></i><span>Área de impressão<i data-icon="chevron" class="chev"></i></span></button>
+        </div>
+      </div>
+      <div class="group" data-name="Opções de impressão">
         <div class="gbody rows">
-          <label class="ck"><input type="checkbox" id="showGrid" checked> Linhas de Grade</label>
-          <label class="ck"><input type="checkbox" id="showFormulaBar" checked> Barra de Fórmulas</label>
+          <label class="ck"><input type="checkbox" id="fitWidth" checked> Ajustar à largura</label>
+          <label class="ck"><input type="checkbox" id="printGrid"> Imprimir linhas de grade</label>
+          <label class="ck"><input type="checkbox" id="printHeadings"> Imprimir títulos de linha e coluna</label>
         </div>
-        <div class="glabel">Mostrar</div>
       </div>
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-act="zoomDialog"><i data-icon="zoom" class="i32"></i><span>Zoom</span></button>
-          <button class="big" data-act="zoom100"><i data-icon="zoom100" class="i32"></i><span>100%</span></button>
-          <button class="big" data-act="zoomSel"><i data-icon="pageWidth" class="i32"></i><span>Zoom na<br>Seleção</span></button>
+    </div>
+
+    <!-- ===================== VER ===================== -->
+    <div class="panel" data-panel="view">
+      <div class="group" data-name="Mostrar">
+        <div class="gbody rows">
+          <label class="ck"><input type="checkbox" id="showGrid" checked> Linhas de grade</label>
+          <label class="ck"><input type="checkbox" id="showFormulaBar" checked> Barra de fórmulas</label>
         </div>
-        <div class="glabel">Zoom</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Janela">
         <div class="gbody">
-          <button class="big" data-menu="freeze"><i data-icon="freeze" class="i32"></i><span>Congelar<br>Painéis<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="freeze" title="Congelar Painéis"><i data-icon="freeze" class="i32"></i><span>Congelar painéis<i data-icon="chevron" class="chev"></i></span></button>
         </div>
-        <div class="glabel">Janela</div>
+      </div>
+      <div class="group" data-name="Zoom">
+        <div class="gbody">
+          <button class="big" data-act="zoomDialog" title="Zoom"><i data-icon="zoom" class="i32"></i><span>Zoom</span></button>
+          <button class="big" data-act="zoom100" title="Zoom 100%"><i data-icon="zoom100" class="i32"></i><span>100%</span></button>
+          <button class="big" data-act="zoomSel" title="Zoom na Seleção"><i data-icon="pageWidth" class="i32"></i><span>Ajustar à seleção</span></button>
+        </div>
       </div>
     </div>
 
     <!-- ===================== CLAUDE ===================== -->
     <div class="panel" data-panel="claude">
-      <div class="group">
+      <div class="group" data-name="Assistente">
         <div class="gbody">
-          <button class="big" data-act="claudeOpen"><i data-icon="claude32" class="i32"></i><span>Abrir<br>Claude</span></button>
-          <button class="big" data-act="claudeNew"><i data-icon="newDoc" class="i32"></i><span>Nova<br>Conversa</span></button>
+          <button class="big" data-act="claudeOpen" title="Abrir Claude"><i data-icon="claude32" class="i32"></i><span>Abrir Claude</span></button>
+          <button class="big" data-act="claudeNew" title="Nova Conversa"><i data-icon="newDoc" class="i32"></i><span>Nova Conversa</span></button>
         </div>
-        <div class="glabel">Assistente</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Ações rápidas">
         <div class="gbody">
-          <button class="big" data-act="claudeFixErrors"><i data-icon="fixBug" class="i32"></i><span>Corrigir<br>Erros</span></button>
-          <button class="big" data-act="claudeExplain"><i data-icon="fx" class="i32"></i><span>Explicar<br>Fórmula</span></button>
-          <button class="big" data-act="claudeFormula"><i data-icon="sigma32" class="i32"></i><span>Criar<br>Fórmula</span></button>
-          <button class="big" data-act="claudeAnalyze"><i data-icon="summarize" class="i32"></i><span>Analisar<br>Dados</span></button>
-          <button class="big" data-act="claudeChart"><i data-icon="chartCol" class="i32"></i><span>Criar<br>Gráfico</span></button>
+          <button class="big" data-act="claudeFixErrors" title="Corrigir Erros"><i data-icon="fixBug" class="i32"></i><span>Corrigir Erros</span></button>
+          <button class="big" data-act="claudeExplain" title="Explicar Fórmula"><i data-icon="fx" class="i32"></i><span>Explicar Fórmula</span></button>
+          <button class="big" data-act="claudeFormula" title="Criar Fórmula"><i data-icon="sigma32" class="i32"></i><span>Criar Fórmula</span></button>
+          <button class="big" data-act="claudeAnalyze" title="Analisar Dados"><i data-icon="summarize" class="i32"></i><span>Analisar Dados</span></button>
+          <button class="big" data-act="claudeChart" title="Criar Gráfico"><i data-icon="chartCol" class="i32"></i><span>Criar Gráfico</span></button>
         </div>
-        <div class="glabel">Ações Rápidas</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Claude">
         <div class="gbody">
-          <button class="big" data-act="claudeModel"><i data-icon="settings" class="i32"></i><span>Modelo e<br>Esforço</span></button>
-          <button class="big" data-act="claudeSettings"><i data-icon="keyboard" class="i32"></i><span>Configurações</span></button>
+          <button class="big" data-act="claudeModel" title="Modelo e Esforço"><i data-icon="settings" class="i32"></i><span>Modelo e Esforço</span></button>
+          <button class="big" data-act="claudeSettings" title="Configurações do Claude"><i data-icon="keyboard" class="i32"></i><span>Configurações</span></button>
         </div>
-        <div class="glabel">Claude</div>
       </div>
     </div>
 
     <!-- ===================== AJUDA ===================== -->
     <div class="panel" data-panel="help">
-      <div class="group">
+      <div class="group" data-name="Ajuda">
         <div class="gbody">
-          <button class="big" data-act="shortcuts"><i data-icon="keyboard" class="i32"></i><span>Atalhos de<br>Teclado</span></button>
-          <button class="big" data-act="functionsHelp"><i data-icon="fx" class="i32"></i><span>Funções<br>Disponíveis</span></button>
+          <button class="big" data-act="shortcuts" title="Atalhos de Teclado"><i data-icon="keyboard" class="i32"></i><span>Atalhos de Teclado</span></button>
+          <button class="big" data-act="functionsHelp" title="Funções Disponíveis"><i data-icon="fx" class="i32"></i><span>Funções Disponíveis</span></button>
         </div>
-        <div class="glabel">Ajuda</div>
       </div>
     </div>
 
     <!-- ===================== GRÁFICO (contextual) ===================== -->
     <div class="panel" data-panel="chart">
-      <div class="group">
+      <div class="group" data-name="Gráfico">
         <div class="gbody">
-          <button class="big" data-menu="chartType"><i data-icon="chartCol" class="i32"></i><span>Alterar Tipo<br>de Gráfico<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-act="chartData"><i data-icon="table32" class="i32"></i><span>Selecionar<br>Dados</span></button>
-          <button class="big" data-act="chartTitle"><i data-icon="cellStyles" class="i32"></i><span>Título do<br>Gráfico</span></button>
-          <button class="big" data-act="chartSwap"><i data-icon="orientation" class="i32"></i><span>Alternar<br>Linha/Coluna</span></button>
-          <button class="big" data-act="chartDelete"><i data-icon="close" class="i32 red"></i><span>Excluir<br>Gráfico</span></button>
+          <button class="big" data-menu="chartType" title="Alterar Tipo de Gráfico"><i data-icon="chartCol" class="i32"></i><span>Tipo de Gráfico<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="chartData" title="Selecionar Dados"><i data-icon="table32" class="i32"></i><span>Dados</span></button>
+          <button class="big" data-act="chartTitle" title="Título do Gráfico"><i data-icon="cellStyles" class="i32"></i><span>Título</span></button>
+          <button class="big" data-act="chartSwap" title="Alternar Linha/Coluna"><i data-icon="orientation" class="i32"></i><span>Linha/Coluna</span></button>
+          <button class="big" data-act="chartDelete" title="Excluir Gráfico"><i data-icon="close" class="i32 red"></i><span>Excluir</span></button>
         </div>
-        <div class="glabel">Gráfico</div>
       </div>
     </div>
   </section>
+
 
   <div id="fbar">
     <div class="namebox"><input id="nameBox" spellcheck="false" title="Caixa de Nome: digite uma célula ou intervalo (ex.: B3 ou A1:D10) e Enter"><button class="dd" data-menu="names" tabindex="-1"><i data-icon="chevron"></i></button></div>

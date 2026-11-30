@@ -23,6 +23,8 @@ module.exports = (win) => {
       await run(`window.addEventListener('error', (e) => console.error('PILHA ' + (e.error && e.error.stack))); window.addEventListener('unhandledrejection', (e) => console.error('PILHA ' + (e.reason && e.reason.stack))); const ce = console.error; console.error = (...a) => ce(...a.map((x) => (x && x.stack ? 'PILHA ' + x.stack : x))); true`);
       await wait(800);
       check(await run(`!document.getElementById('backstage').hidden`), 'sem projeto, a tela Arquivo deve aparecer');
+      check(await run(`document.body.classList.contains('shell') && !!document.querySelector('#tabs .rail-item') && document.querySelectorAll('#backstage .bs-tile [data-icon="latexApp"], #backstage .bs-tile svg').length > 0`), 'shell/logos na tela Arquivo');
+      check(await run(`!/TeX/.test(document.getElementById('bsContent').innerText.replace(/LaTeX/g, ''))`), 'tela Arquivo ainda mostra texto "TeX"');
       await shot('l1-arquivo');
 
       // ---------- cria e abre o projeto de exemplo ----------
@@ -54,7 +56,7 @@ module.exports = (win) => {
       await wait(400);
       if (process.env.DEBUG_COMPILE) { await wait(6000); console.log(await run(`JSON.stringify(window.__latex.compileLog) + ' | texto tem erro: ' + window.__latex.editor.text().includes('comandoQue')`)); }
       check(await run(`!document.getElementById('badgeErr').hidden && document.querySelectorAll('.cm-lintRange-error, .cm-lint-marker-error').length > 0`), 'erro não marcado no editor/insígnia');
-      await run(`document.querySelector('#pdfBar .logs-btn').click(); true`);
+      await run(`document.querySelector('#titlebar .logs-btn').click(); true`);
       await wait(200);
       check(await run(`document.querySelectorAll('#logView .log-card.error').length >= 1`), 'cartão de erro nos logs');
       await shot('l3-logs');
@@ -63,7 +65,7 @@ module.exports = (win) => {
       check(await run(`window.__latex.editor.view.state.doc.lineAt(window.__latex.editor.view.state.selection.main.head).number === 20`), 'clicar no erro não levou à linha 20');
       await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf(' \\\\comandoQueNaoExiste'); v.dispatch({ changes: { from: i, to: i + 21 } }); return true; })()`);
       check(await until(`!window.__latex.compiling && window.__latex.problems.every(p => p.type !== 'error') && document.body.classList.contains('has-pdf')`, 60000), 'não voltou a compilar sem erros');
-      await run(`document.querySelector('#pdfBar .logs-btn').classList.contains('on') && document.querySelector('#pdfBar .logs-btn').click(); true`);
+      await run(`document.querySelector('#titlebar .logs-btn').classList.contains('on') && document.querySelector('#titlebar .logs-btn').click(); true`);
 
       // ---------- autocompletar ----------
       // digita "\secti" no fim da linha 18 e pede as sugestões
@@ -101,13 +103,33 @@ module.exports = (win) => {
       await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf('Conclusão}'); v.dispatch({ selection: { anchor: i, head: i + 9 } }); return true; })()`);
       await run(`document.querySelector('#ribbon [data-act="bold"]').click(); true`);
       check(await run(`window.__latex.editor.text().includes('\\\\textbf{Conclusão}')`), 'botão Negrito não gerou \\textbf');
-      await run(`window.__latex.editor.view.dispatch({ changes: { from: 0, to: 0 } }); document.querySelector('#ribbon [data-act="undo"]') ; true`);
+      await run(`window.__latex.editor.view.dispatch({ changes: { from: 0, to: 0 } }); true; true`);
       for (const [tab, name] of [['insert', 'l6-inserir'], ['compile', 'l7-compilar'], ['github', 'l8-github'], ['view', 'l9-exibir']]) {
         await run(`document.querySelector('#tabs [data-tab="${tab}"]').click(); true`);
         await wait(250);
         await shot(name);
       }
       await run(`document.querySelector('#tabs [data-tab="home"]').click(); true`);
+      if (shots) { // paleta Tradicional (só capturas)
+        await run(`window.__pal = document.documentElement.dataset.palette; localStorage.setItem('app-palette', 'tradicional'); document.documentElement.dataset.palette = 'tradicional'; true`);
+        await wait(300); await shot('l6b-tradicional');
+        await run(`localStorage.setItem('app-palette', window.__pal || 'cereja'); document.documentElement.dataset.palette = window.__pal || 'cereja'; true`);
+      }
+
+      // paleta de comandos (Ctrl+K e Ctrl+Shift+P) acha comandos de todas as seções
+      for (const [shift, label] of [[false, 'Ctrl+K'], [true, 'Ctrl+Shift+P']]) {
+        await run(`window.__latex.editor.view.focus(); window.dispatchEvent(new KeyboardEvent('keydown', { key: ${shift ? "'P'" : "'k'"}, ctrlKey: true, shiftKey: ${shift}, bubbles: true, cancelable: true })); true`);
+        check(await until(`!!document.querySelector('.cmdk:not([hidden])')`, 3000), `${label} não abriu a paleta`);
+        if (!shift) {
+          await run(`(() => { const i = document.querySelector('.cmdk input'); i.value = 'links no pdf'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+          await wait(250);
+          check(await run(`/Links no PDF/i.test(document.querySelector('.cmdk').innerText)`), 'paleta não achou "Links no PDF"');
+          await shot('l11-paleta');
+        }
+        await run(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); true`);
+        await wait(150);
+      }
+      check(await run(`!!document.querySelector('#titlebar [data-act="compile"]') && !!document.querySelector('#titlebar #badgeErr')`), 'compilar/insígnia no cabeçalho');
 
       // diálogos
       const dlg = async (act, label) => {

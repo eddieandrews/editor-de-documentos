@@ -156,6 +156,13 @@ Aplicativo Electron (Windows e Linux) em `C:\Users\eddie\Clones\word-clone`, com
 - **Início:** só ferramentas; clicar abre a tela de projetos da ferramenta (Novo, Abrir, busca, Mostrar na pasta, Remover da lista, Excluir → Lixeira). `start/ipc.js`, `src/startTools.js`.
 - **Identidade:** logos próprias (`src/logos.js`), ícone novo (`scripts/make-icon.js`), cores por ferramenta: Documentos #0E6B73, Planilhas #4B7A2B, Apresentações #A5620B, LaTeX #4A57A6, PDF #A4133C, Quadro #7B3F8E. Pendente: tiles multicoloridos do PDF e blocos "TeX" no Arquivo do LaTeX.
 
+## 2f. Visual próprio, sem cara de Office (v2.13.0)
+
+- Casca comum `src/shell/` (`shell.js` com instruções no topo, `shell.css.js`, `palette.js`; `lite.js` para PDF e Quadro): barra lateral à esquerda com as seções, cabeçalho fino com nome, busca de comandos (Ctrl+K; no LaTeX também Ctrl+Shift+P) e ações principais, ferramentas numa linha só em cartão flutuante com "Mais", Arquivo como painel lateral, barra de status discreta.
+- Seções: Documentos (Texto, Inserir, Página, Referências, Revisar, Ver), Planilhas (Início, Inserir, Funções, Dados, Página, Ver), Apresentações (Criar, Inserir, Tema, Transições, Animações, Apresentar, Ver), LaTeX (Escrever, Inserir, Projeto, Revisar, Histórico e GitHub, Ver; árvore de arquivos recolhível), PDF (ferramentas na barra lateral), Quadro (Editar, Inserir, Organizar, Exibir, Quadros).
+- Atalho: inserir link passou para Ctrl+Shift+K (Ctrl+K é a busca de comandos).
+- Pendências: sem modo escuro na casca; nome da planilha não editável no cabeçalho; `design.js` ainda tem estilos antigos de `.tab`/`.qat`; smoke do PDF às vezes instável (tinta, prévia de fórmula).
+
 ## 3. Como trabalhar neste projeto (notas técnicas)
 
 - **Gerar e testar:**

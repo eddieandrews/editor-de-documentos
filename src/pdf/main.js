@@ -15,6 +15,7 @@ import { newObj } from './model.js';
 import { h, $, $$, baseName, blobToDataURL, normalizeImage, round } from './util.js';
 import TOOLS from './tools/index.js';
 import { initClaudePdf } from '../claude/pdf.js';
+import { initLiteShell, buildRail, collectButtons, railAnchor } from '../shell/lite.js';
 
 hydrateIcons();
 const ctx = createCore();
@@ -208,18 +209,20 @@ function docProps() {
 }
 
 // ---------- ferramentas (Todas as ferramentas) ----------
-const toolList = el('toolList');
 const toolPanel = el('toolPanel');
 let openTool = null;
 const toolMods = [];
+// ferramentas = seções do menu lateral (as mais usadas primeiro); clicar na ativa fecha o painel
+const RAIL = { edit: 'Editar', comment: 'Comentar', fillsign: 'Preencher', organize: 'Organizar', combine: 'Combinar', export: 'Exportar', protect: 'Proteger', redact: 'Redigir', watermark: 'Marca', compress: 'Compactar', print: 'Imprimir' };
+const rail = buildRail(el('tabs'), {
+  bottom: [{ menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: abrir, salvar, imprimir, propriedades' }, { act: 'home', icon: 'home', label: 'Início', title: 'Voltar à tela inicial do Editor' }],
+  onSelect: (id) => { if (ctx.currentTool() === id) ctx.closeTool(); else ctx.openTool(id); },
+});
 function drawToolList() {
-  toolList.replaceChildren();
-  for (const t of [...toolMods].sort((a, b) => a.order - b.order)) {
-    const b = h('button', { class: 'tool-row', 'data-tool-id': t.id }, h('span', { class: 'ti', style: { background: t.color } }, h('i', { 'data-icon': t.icon })), h('span', { class: 'tl' }, t.label), h('i', { 'data-icon': 'chevronR', class: 'tr' }));
-    b.addEventListener('click', () => ctx.openTool(t.id));
-    toolList.append(b);
-  }
-  hydrateIcons(toolList);
+  const main = document.querySelector('#tabs .rail-main');
+  main.replaceChildren(...[...toolMods].sort((a, b) => a.order - b.order).map((t) => h('button', { type: 'button', class: `rail-item tab${openTool?.id === t.id ? ' active' : ''}`, 'data-tab': t.id, title: t.label },
+    h('i', { 'data-icon': t.icon }), h('span', { class: 'rl' }, RAIL[t.id] || t.label))));
+  hydrateIcons(main);
 }
 ctx.registerTool = (mod) => { if (!toolMods.some((m) => m.id === mod.id)) toolMods.push(mod); drawToolList(); };
 ctx.openTool = (id) => {
@@ -227,27 +230,27 @@ ctx.openTool = (id) => {
   if (!t) return;
   ctx.closeTool();
   openTool = t;
-  toolList.hidden = true; toolPanel.hidden = false;
-  el('leftBack').hidden = false;
+  toolPanel.hidden = false;
   el('leftTitle').textContent = t.label;
   toolPanel.replaceChildren();
   el('left').hidden = false;
   try { t.open(toolPanel, ctx); } catch (e) { console.error(e); toolPanel.textContent = 'Erro ao abrir a ferramenta.'; }
   hydrateIcons(toolPanel);
+  rail.setActive(id);
   ctx.emit('toolopen', id);
 };
 ctx.closeTool = () => {
   if (openTool) { try { openTool.close?.(ctx); } catch (e) { console.error(e); } }
   openTool = null;
-  toolPanel.hidden = true; toolPanel.replaceChildren(); toolList.hidden = false;
-  el('leftBack').hidden = true;
-  el('leftTitle').textContent = 'Todas as ferramentas';
+  toolPanel.replaceChildren();
+  el('left').hidden = true;
+  rail.setActive(null);
   ctx.emit('toolopen', null);
 };
 ctx.currentTool = () => openTool?.id || null;
 TOOLS.forEach((t) => toolMods.push(t));
 drawToolList();
-el('left').hidden = ctx.prefs.leftHidden === true;
+el('left').hidden = true;
 
 // ---------- barra rápida ----------
 const A = ctx.annot;
@@ -271,7 +274,6 @@ const act = {
   zoomIn: () => ctx.zoomIn(), zoomOut: () => ctx.zoomOut(), fitWidth: () => ctx.fitTo('width'), fitPage: () => ctx.fitTo('page'),
   prevPage: () => ctx.goTo(ctx.S.cur - 1), nextPage: () => ctx.goTo(ctx.S.cur + 1),
   rotateView: () => ctx.rotateView(90), closeDoc, home: goHome, createBlank, toolsBack: () => ctx.closeTool(), print: () => ctx.print(),
-  toggleTools: () => { const l = el('left'); l.hidden = !l.hidden; ctx.prefs.leftHidden = l.hidden; ctx.savePrefs(); },
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
@@ -322,7 +324,6 @@ const MENUS = {
       { label: 'Marcadores', checked: ctx.prefs.panelTab === 'outline', run: () => ctx.showPanel(ctx.prefs.panelTab === 'outline' ? null : 'outline') },
       { label: 'Comentários', checked: ctx.prefs.panelTab === 'comments', run: () => ctx.showPanel(ctx.prefs.panelTab === 'comments' ? null : 'comments') },
       { label: 'Anexos', checked: ctx.prefs.panelTab === 'attach', run: () => ctx.showPanel(ctx.prefs.panelTab === 'attach' ? null : 'attach') },
-      { label: 'Todas as ferramentas', checked: !el('left').hidden, run: act.toggleTools },
       '-',
       { label: 'Localizar...', sub: 'Ctrl+F', icon: 'search', run: () => ctx.openFind() },
     ]);
@@ -341,14 +342,17 @@ const MENUS = {
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-menu]');
-  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b); }
+  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b.closest('.rail') ? railAnchor(b) : b); }
 });
 
 // ---------- estado da interface ----------
 function updateTitle() {
   const d = ctx.doc;
   const n = ctx.S.loaded ? d.name : '';
-  el('doctitle').textContent = n ? `${n}${ctx.S.dirty ? ' *' : ''} - Editor de PDF` : 'Editor de PDF';
+  el('doctitle').textContent = n || 'Editor de PDF';
+  const ss = el('saveState');
+  ss.hidden = !n; ss.dataset.state = ctx.S.dirty ? 'dirty' : 'saved'; ss.textContent = ctx.S.dirty ? 'Modificado' : 'Salvo';
+  el('doctitle').title = n ? (ctx.doc.path || 'Documento ainda não salvo') : 'Nome do documento';
   document.title = n ? `${n}${ctx.S.dirty ? '*' : ''} - Editor de PDF` : 'Editor de PDF';
   el('docTab').hidden = !ctx.S.loaded;
   el('docTabName').textContent = `${n}${ctx.S.dirty ? ' •' : ''}`;
@@ -391,8 +395,32 @@ ctx.on('page', updateNav); ctx.on('pages', updateNav); ctx.on('zoom', updateZoom
 el('pgInput').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { ctx.goTo((parseInt(e.target.value, 10) || 1) - 1); e.target.blur(); } });
 el('pgInput').addEventListener('focus', (e) => e.target.select());
 el('zoomRange').addEventListener('input', (e) => ctx.setZoom(+e.target.value / 100));
-el('tbsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (ctx.S.loaded) ctx.openFind(e.target.value); e.target.blur(); } });
 updateTitle(); updateNav(); updateZoom(); updateHistory(); updateEmpty(); syncTools();
+
+// ---------- paleta de comandos (Ctrl+K) ----------
+const inDoc = (fn) => () => { if (ctx.S.loaded) fn(); else ctx.toast('Abra um PDF primeiro.'); };
+initLiteShell({
+  id: 'pdf',
+  collect: () => [
+    ...[...toolMods].sort((a, b) => a.order - b.order).map((t) => ({ id: `tool|${t.id}`, label: t.label, section: 'Ferramentas', icon: t.icon, run: () => ctx.openTool(t.id) })),
+    ...collectButtons(el('quickbar'), 'Anotar', { sel: 'button[data-tool], button[data-menu=stamp], button[data-menu=sign]' }),
+    ...collectButtons(el('quickbar'), 'Exibir', { sel: 'button[data-act], button[data-layout], button[data-menu=zoom], button[data-menu=view]' }),
+    ...collectButtons(el('titlebar'), 'Geral', { sel: '.tb-actions button' }),
+    { id: 'file|open', label: 'Abrir PDF', kbd: 'Ctrl+O', section: 'Arquivo', icon: 'open', run: openDialog },
+    { id: 'file|saveAs', label: 'Salvar como', kbd: 'Ctrl+Shift+S', section: 'Arquivo', icon: 'save', run: () => save(true) },
+    { id: 'file|blank', label: 'Criar PDF em branco', section: 'Arquivo', icon: 'newDoc', run: createBlank },
+    { id: 'file|images', label: 'Criar PDF a partir de imagens', section: 'Arquivo', icon: 'image', run: createFromImages },
+    { id: 'file|print', label: 'Imprimir', kbd: 'Ctrl+P', section: 'Arquivo', icon: 'print', run: inDoc(() => ctx.print()) },
+    { id: 'file|props', label: 'Propriedades do documento', section: 'Arquivo', icon: 'info', run: inDoc(docProps) },
+    { id: 'file|close', label: 'Fechar documento', kbd: 'Ctrl+W', section: 'Arquivo', run: inDoc(closeDoc) },
+    { id: 'file|home', label: 'Voltar ao início', section: 'Arquivo', icon: 'home', run: goHome },
+    { id: 'view|find', label: 'Localizar no documento', kbd: 'Ctrl+F', section: 'Exibir', icon: 'search', run: inDoc(() => ctx.openFind()) },
+    { id: 'view|actual', label: 'Tamanho real (100%)', kbd: 'Ctrl+1', section: 'Exibir', icon: 'zoom100', run: () => ctx.fitTo('actual') },
+    ...[['thumbs', 'Miniaturas'], ['outline', 'Marcadores'], ['comments', 'Comentários'], ['attach', 'Anexos']].map(([k, l]) => ({ id: `view|panel-${k}`, label: `Painel: ${l}`, section: 'Exibir', run: () => ctx.showPanel(k) })),
+    ...[50, 75, 100, 125, 150, 200, 300, 400].map((z) => ({ id: `view|zoom-${z}`, label: `Zoom ${z}%`, section: 'Exibir', icon: 'plus', run: () => ctx.setZoom(z / 100) })),
+  ],
+  onText: (q) => { if (ctx.S.loaded) ctx.openFind(q); else ctx.toast('Abra um PDF para pesquisar.'); },
+});
 
 // ---------- teclado ----------
 const typingIn = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]');

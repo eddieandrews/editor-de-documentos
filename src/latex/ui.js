@@ -6,6 +6,7 @@ import { S, $, call, flash, ENGINE_NAMES, projectFiles, on } from './state.js';
 import { openProject, openFile, refreshTree, compile, toggleLogs, setSettings, newFile, newFolder, upload, showPane, flushSave, renderLogs, clearProject } from './project.js';
 import { esc, menu, openMenu, fillItems, dialog, alertBox, closeMenu, menuOpenFor } from '../menu.js';
 import { hydrateIcons } from '../icons.js';
+import { select as shellSelect } from '../shell/shell.js';
 
 const ed = () => S.editor;
 const needProject = () => { if (!S.root) { openBackstage('home'); return false; } return true; };
@@ -57,11 +58,10 @@ export const actions = {
   outdent: () => indentLess(ed().view),
   comment: () => { toggleComment(ed().view); ed().view.focus(); },
   fold: () => { if (!foldCode(ed().view)) unfoldCode(ed().view); },
-  galleryUp: () => { $('styleGallery').scrollTop -= 76; },
-  galleryDown: () => { $('styleGallery').scrollTop += 76; },
+  toggleSidebar: () => { const c = $('showSidebar'); c.checked = !c.checked; c.dispatchEvent(new Event('change')); },
   find: () => { ed().view.focus(); openSearchPanel(ed().view); },
   gotoLine: () => { ed().view.focus(); gotoLine(ed().view); },
-  projectSearch: () => projectSearch(),
+  projectSearch: (q) => projectSearch(typeof q === 'string' ? q : ''),
   inlineMath: W('$', '$', 'x'),
   symbols: () => symbolsDialog(),
   figure: () => figureDialog(),
@@ -740,14 +740,14 @@ export function closeBackstage() {
   ed().view.focus();
 }
 const tile = (act, title, sub, glyph) => `<button class="bs-tile" data-do="${act}"><div class="thumb" style="flex-direction:column;gap:8px">${glyph}<small style="color:#616161;padding:0 10px;text-align:center">${sub}</small></div><span>${title}</span></button>`;
-const TEX = '<span style="font:600 30px Cambria,serif;color:var(--accent,#185abd)">TeX</span>';
+const TEX = '<i data-icon="latexApp" style="width:52px;height:52px"></i>';
 async function showBs(pane) {
   document.querySelectorAll('#backstage [data-bs]').forEach((b) => b.classList.toggle('active', b.dataset.bs === pane));
   const c = $('bsContent');
   const tiles = `<div class="bs-tiles">${tile('blank', 'Projeto em branco', 'main.tex com o básico', TEX)}${tile('example', 'Projeto de exemplo', 'Equações, tabela e bibliografia', TEX)}${tile('github', 'Importar do GitHub', 'Clonar um repositório', '<i data-icon="open" style="width:48px;height:48px"></i>')}${tile('zip', 'Enviar projeto', 'A partir de um .zip', '<i data-icon="rowAbove" style="width:48px;height:48px"></i>')}${tile('folder', 'Abrir pasta', 'Projeto que já está no PC', '<i data-icon="open" style="width:48px;height:48px"></i>')}</div>`;
   const recents = async () => {
     const list = await call('latex:recent').catch(() => []);
-    return list.length ? list.map((r) => `<div class="bs-row" style="display:flex;gap:6px;align-items:center;width:min(700px,100%)"><button class="bs-big" data-root="${esc(r.root)}" style="flex:1;min-width:0"><span style="font:600 14px Cambria,serif;color:var(--accent,#185abd);width:32px">TeX</span><span><b>${esc(r.name)}</b><br><small style="color:#616161">${esc(r.root)}</small></span></button><button class="btn" data-del-root="${esc(r.root)}" data-del-name="${esc(r.name)}" title="Excluir este projeto (vai para a Lixeira)">Excluir</button></div>`).join('') : '<div style="color:#616161">Nenhum projeto recente.</div>';
+    return list.length ? list.map((r) => `<div class="bs-row" style="display:flex;gap:6px;align-items:center;width:min(700px,100%)"><button class="bs-big" data-root="${esc(r.root)}" style="flex:1;min-width:0"><i data-icon="latexApp" style="width:34px;height:34px;flex:none"></i><span><b>${esc(r.name)}</b><br><small style="color:#616161">${esc(r.root)}</small></span></button><button class="btn" data-del-root="${esc(r.root)}" data-del-name="${esc(r.name)}" title="Excluir este projeto (vai para a Lixeira)">Excluir</button></div>`).join('') : '<div style="color:#616161">Nenhum projeto recente.</div>';
   };
   const h = new Date().getHours();
   if (pane === 'home') c.innerHTML = `<h1>${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}</h1><h2>Novo projeto LaTeX</h2>${tiles}<h2>Projetos recentes</h2>${await recents()}`;
@@ -790,15 +790,11 @@ function shortcutsDialog() {
 // ---------- ligação com o DOM ----------
 export function selectTab(name) {
   if (name === 'file') { openBackstage(S.root ? 'info' : 'home'); return; }
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('#ribbon .panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === name));
+  shellSelect(name);
   if (name === 'github') refreshGit();
 }
 export function initUI() {
-  $('styleGallery').innerHTML = SECTIONS.map((s) => `<button data-section="${s.cmd}" title="\\${s.cmd}{...}"><span style="${s.css}">${s.label}</span></button>`).join('');
-  $('styleGallery').addEventListener('mousedown', (e) => e.preventDefault());
-  $('styleGallery').addEventListener('click', (e) => { const b = e.target.closest('[data-section]'); if (b && needProject()) section(b.dataset.section); });
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.addEventListener('click', () => selectTab(t.dataset.tab)));
+  document.querySelector('#tabs [data-tab="github"]')?.addEventListener('click', () => refreshGit());
   document.addEventListener('mousedown', (e) => {
     if (e.target instanceof Element && e.target.closest('#ribbon button, #titlebar button, #statusbar button, #pdfBar button, .menu button')) e.preventDefault();
   });
@@ -860,7 +856,6 @@ export function initUI() {
   $('sbGit').addEventListener('click', () => selectTab('github'));
   $('sbEngine').addEventListener('click', (e) => menus.compileOpts(e.currentTarget));
   $('zoom').addEventListener('input', (e) => S.pdf.setScale(e.target.value / 100));
-  $('tbsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') projectSearch(e.target.value); });
   on('compiled', () => { if (S.git) setTimeout(refreshGit, 300); });
   on('saved', () => { clearTimeout(refreshGit.t); refreshGit.t = setTimeout(refreshGit, 4000); });
   renderLogs();

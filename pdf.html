@@ -11,27 +11,25 @@
 <body class="pdfmode">
 <div id="app">
   <header id="titlebar">
-    <div class="tb-left">
-      <i class="app-icon" data-icon="pdfApp"></i>
-      <button class="qat" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i></button>
-      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    <i class="app-icon" data-icon="pdfApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="false" title="Nome do documento">Editor de PDF</span>
+      <span id="saveState" class="save-state" data-state="new" hidden>Novo</span>
+      <span class="doc-tab" id="docTab" hidden><span id="docTabName"></span><button data-act="closeDoc" title="Fechar documento (Ctrl+W)"><i data-icon="close"></i></button></span>
     </div>
-    <div class="tb-title" id="doctitle">Editor de PDF</div>
-    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar no documento" spellcheck="false"></label>
-    <button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button>
-    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="hd-ico" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="hd-ico" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <span class="hd-sep"></span>
+      <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+      <span class="tb-present-split"><button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button></span>
+      <button class="tb-primary" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i>Salvar</button>
+    </div>
     <div class="tb-right"></div>
   </header>
 
-  <div id="topbar">
-    <button class="tbtn menu-b" data-menu="file">Arquivo</button>
-    <button class="tbtn menu-b" data-menu="view">Exibir</button>
-    <button class="tbtn" data-act="toggleTools" id="btnTools" title="Mostrar ou ocultar Todas as ferramentas"><i data-icon="tools"></i>Ferramentas</button>
-    <span class="doc-tab" id="docTab" hidden><i data-icon="pdf"></i><span id="docTabName"></span><button data-act="closeDoc" title="Fechar (Ctrl+W)"><i data-icon="close"></i></button></span>
-    <span class="grow"></span>
-    <button class="tbtn ghost" data-act="home" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Início</button>
-  </div>
+  <nav id="tabs" aria-label="Ferramentas de PDF"></nav>
 
   <div id="quickbar">
     <div class="qg">
@@ -49,11 +47,6 @@
       <span class="qsplit"><button class="qb" data-tool="rect" id="qShape" title="Formas"><i data-icon="shapesM"></i></button><button class="qd" data-menu="shapes" title="Mais formas"><i data-icon="chevron"></i></button></span>
       <span class="qsplit"><button class="qb" data-menu="stamp" title="Carimbo"><i data-icon="stampT"></i></button><button class="qd" data-menu="stamp"><i data-icon="chevron"></i></button></span>
       <span class="qsplit"><button class="qb" data-menu="sign" title="Assinar"><i data-icon="signT"></i></button><button class="qd" data-menu="sign"><i data-icon="chevron"></i></button></span>
-    </div>
-    <span class="qsep"></span>
-    <div class="qg">
-      <button class="qb" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qb" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
     </div>
     <span class="qgrow"></span>
     <div class="qg nav">
@@ -75,14 +68,14 @@
       <button class="qb" data-layout="single" title="Página única"><i data-icon="layoutSingle"></i></button>
       <button class="qb" data-layout="cont" title="Rolagem contínua"><i data-icon="layoutCont"></i></button>
       <button class="qb" data-layout="two" title="Duas páginas"><i data-icon="layoutTwo"></i></button>
+      <button class="qb" data-menu="view" title="Exibir (painéis, layout e localizar)"><i data-icon="shView"></i></button>
     </div>
   </div>
 
   <div id="work">
     <aside id="left">
-      <div id="leftHead"><button id="leftBack" data-act="toolsBack" title="Voltar para Todas as ferramentas" hidden><i data-icon="back"></i></button><span id="leftTitle">Todas as ferramentas</span></div>
-      <div id="toolList"></div>
-      <div id="toolPanel" hidden></div>
+      <div id="leftHead"><span id="leftTitle">Ferramenta</span><button id="leftBack" data-act="toolsBack" title="Fechar a ferramenta"><i data-icon="close"></i></button></div>
+      <div id="toolPanel"></div>
     </aside>
     <main id="center">
       <div id="scroller" tabindex="-1"><div id="inner"></div></div>

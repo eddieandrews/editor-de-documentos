@@ -219,6 +219,26 @@ module.exports = (win) => {
       check(await run('!document.getElementById("acList").hidden && /PROCV/.test(document.getElementById("acList").textContent)'), 'autocompletar de funções');
       await shot('sheet-3-autocomplete');
       await run('__sheet.grid.cancelEdit()');
+      // shell: menu lateral, cabeçalho, Ctrl+K (paleta) sem conflito com o Link (Ctrl+Shift+K), estado de salvamento
+      check(await run('document.body.classList.contains("shell") && !!document.querySelector("#tabs.rail .rail-item[data-tab=\\"data\\"]") && !!document.querySelector("#titlebar .cmd-field")'), 'shell: rail e campo de comandos');
+      check(await run('["home","insert","formulas","data","layout","view","claude","help"].every((t) => !!document.querySelector(\'.rail-item[data-tab="\' + t + \'"]\'))'), 'shell: seções do menu lateral');
+      check(await run('!!document.getElementById("saveState").dataset.state && document.getElementById("doctitle").textContent.length > 0'), 'cabeçalho: nome e estado de salvamento');
+      await run('document.getElementById("grid").focus()');
+      key('k', ['control']);
+      check(await until('!document.querySelector(".cmdk").hidden'), 'Ctrl+K abre a paleta de comandos');
+      for (const ch of 'tachado') { key(ch); await wait(15); }
+      await wait(250);
+      check(await run('/Tachado/.test(document.querySelector(".cmdk-it.on")?.textContent || "")'), 'paleta encontra comandos que ficam em "Mais" ou em outras seções');
+      key('Escape');
+      check(await until('document.querySelector(".cmdk").hidden'), 'Esc fecha a paleta');
+      // todo botão com ação continua alcançável (visível ou no "Mais") em alguma seção
+      check(await run('[...document.querySelectorAll("#ribbon [data-act]")].every((b) => !!b.closest(".group"))'), 'ações dentro de grupos das seções');
+      // Link agora é Ctrl+Shift+K
+      await run('__sheet.grid.select(0, 0); document.getElementById("grid").focus()');
+      key('k', ['control', 'shift']);
+      check(await until('!!document.querySelector(".dialog")', 4000), 'Ctrl+Shift+K abre Inserir Link');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => /Cancelar/.test(b.textContent))?.click()`);
+      await wait(200);
     } catch (e) { errors.push(String(e && e.stack || e)); }
     if (errors.length) { console.error(`FALHOU:\n${errors.join('\n')}`); app.exit(1); return; }
     console.log('SMOKE PLANILHAS OK');

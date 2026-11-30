@@ -97,3 +97,37 @@ body.sheetmode .bs-nav button:hover, body.sheetmode .bs-nav button.active { back
 #sheetMain { flex: 1; display: flex; min-height: 0; }
 #sheetMain #gridwrap { flex: 1; min-width: 0; }
 #sheetMain #claudePane { border-top: 1px solid #d6d6d6; }
+
+/* ===== shell (menu lateral + cabeçalho fino + barra flutuante): disposição própria das Planilhas ===== */
+html body.shell.sheetmode #app { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
+html body.shell.sheetmode #fbar { grid-column: 2; grid-row: 3; }
+html body.shell.sheetmode #sheetMain { grid-column: 2; grid-row: 4; margin: 8px 16px 0; min-width: 0; }
+html body.shell.sheetmode #sheetbar { grid-column: 2; grid-row: 5; }
+html body.shell.sheetmode #statusbar { grid-column: 2; grid-row: 6; }
+/* barra de fórmulas: cartão fino logo abaixo da barra de ferramentas */
+html body.shell.sheetmode #fbar { margin: 10px 16px 0; padding: 5px 8px; gap: 8px; align-items: flex-start; border-radius: 12px; background: var(--card, #fff); box-shadow: 0 1px 2px rgba(40,10,20,.10), 0 0 0 1px rgba(40,10,20,.05); }
+html body.shell.sheetmode #fbar[hidden] { display: none; }
+html body.shell.sheetmode .namebox { height: 28px; width: 104px; border-color: var(--line, #e1e1e1); border-radius: 8px; background: var(--chrome, #f5f5f5); }
+html body.shell.sheetmode .namebox:focus-within { border-color: var(--accent); background: var(--card, #fff); }
+html body.shell.sheetmode .namebox input { background: transparent; font-weight: 600; }
+html body.shell.sheetmode .fb-btns { height: 28px; border-right: 0; padding: 0; gap: 0; }
+html body.shell.sheetmode .fb-btns button { width: 28px; height: 28px; border-radius: 8px; }
+html body.shell.sheetmode #fbFx { color: var(--accent-dark, var(--accent)); }
+html body.shell.sheetmode #formulaInput { min-height: 28px; border-color: transparent; background: var(--chrome, #f5f5f5); border-radius: 8px; padding: 4px 10px; }
+html body.shell.sheetmode #formulaInput:focus { background: var(--card, #fff); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft2, transparent); }
+/* grade + guias das planilhas formam um só cartão */
+html body.shell.sheetmode #gridwrap { border-top: 0; border-radius: 12px 12px 0 0; overflow: hidden; box-shadow: 0 1px 2px rgba(40,10,20,.10), 0 0 0 1px rgba(40,10,20,.05); }
+html body.shell.sheetmode #sheetbar { margin: 0 16px; height: 36px; padding: 0 6px 0 4px; align-items: center; gap: 2px; border-top: 1px solid var(--line, #e1e1e1); border-radius: 0 0 12px 12px; background: var(--card, #fff); box-shadow: 0 1px 2px rgba(40,10,20,.10), 0 0 0 1px rgba(40,10,20,.05); }
+html body.shell.sheetmode .sb-nav, html body.shell.sheetmode .sb-add { width: 26px; height: 26px; border-radius: 8px; flex: none; }
+html body.shell.sheetmode #sheetTabs { align-items: center; gap: 2px; height: 100%; }
+html body.shell.sheetmode #sheetTabs button { height: 26px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 12.5px; color: var(--muted, #616161); }
+html body.shell.sheetmode #sheetTabs button:hover { background: var(--hover); color: var(--text); }
+html body.shell.sheetmode #sheetTabs button.active { background: var(--accent-soft2); color: var(--accent-dark, var(--accent)); box-shadow: none; font-weight: 650; }
+html body.shell.sheetmode #sheetTabs button .tabcolor { left: 10px; right: 10px; bottom: 1px; height: 3px; border-radius: 2px; }
+html body.shell.sheetmode #sheetTabs input { height: 22px; margin: 0; border-radius: 6px; }
+html body.shell.sheetmode #sbStats { color: var(--muted, #616161); margin-right: 8px; }
+html body.shell.sheetmode #sbMode { min-width: 0; }
+/* opções com caixa de seleção cabem na linha da barra de ferramentas */
+html body.shell.sheetmode .group .gbody.rows { flex-direction: row; gap: 14px; }
+html body.shell.sheetmode .sm i.chev { width: 10px; height: 10px; margin-left: -2px; opacity: .7; }
+html body.shell.sheetmode .sm:has(> i.chev) { padding: 0 5px; gap: 3px; }

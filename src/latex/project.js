@@ -10,7 +10,7 @@ export async function openProject(root) {
   clearProject();
   Object.assign(S, { root: p.root, name: p.name, settings: p.settings, tree: p.tree });
   S.expanded = new Set(p.tree.filter((f) => f.type === 'dir' && f.path.split('/').length === 1).map((f) => f.path));
-  $('doctitle').textContent = `${p.name} - LaTeX`;
+  $('doctitle').textContent = p.name;
   document.title = `${p.name} - LaTeX`;
   renderTree();
   syncSettingsUI();
@@ -33,7 +33,7 @@ export function clearProject() {
   $('fileName').textContent = '';
   renderTabs();
   $('saveState').textContent = '';
-  $('doctitle').textContent = 'LaTeX - Editor';
+  $('doctitle').textContent = 'Projeto LaTeX';
   document.title = 'LaTeX - Editor';
   $('tree').innerHTML = '';
   $('outline').innerHTML = '';
@@ -237,7 +237,7 @@ export function toggleLogs(show) {
   const v = show ?? $('logView').hidden;
   $('logView').hidden = !v;
   $('pdfView').hidden = v;
-  document.querySelector('#pdfBar .logs-btn').classList.toggle('on', v);
+  document.querySelector('#titlebar .logs-btn').classList.toggle('on', v);
 }
 export function renderLogs() {
   const errs = S.problems.filter((p) => p.type === 'error');

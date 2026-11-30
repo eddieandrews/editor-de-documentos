@@ -5,14 +5,28 @@ import { menu, dialogOpen, closeMenu } from '../menu.js';
 import { S, $, call, flash, projectFiles } from './state.js';
 import { createCodeEditor } from './editor.js';
 import { createPdfView } from './pdfview.js';
-import { openProject, onEdit, flushSave, compile, initProjectUI, renderOutline } from './project.js';
+import { openProject, openFile, onEdit, flushSave, compile, initProjectUI, renderOutline } from './project.js';
 import { initClaudeLatex } from '../claude/latex.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
 import { initLatexCloud } from './cloud.js';
 import { presentMenu, enablePdfDrop } from '../presentMenu.js';
+import { initShell, openPalette } from '../shell/shell.js';
 import { initUI, actions, selectTab, openBackstage, closeBackstage, newProjectDialog, ghImportDialog, importZip, openFolder, syncFromPdf, refreshGit } from './ui.js';
 
 hydrateIcons();
+// shell visual compartilhado (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): src/shell/shell.js
+initShell({
+  id: 'latex', defaultTab: 'home',
+  onFile: (pane) => openBackstage(pane || 'home'),
+  onSearchText: (q) => actions.projectSearch(q),
+  extraCommands: () => [
+    { id: 'x|modo-codigo', label: 'Editor: modo Código', section: 'Ver', icon: 'doc', run: () => document.querySelector('#viewMode [data-mode="code"]').click() },
+    { id: 'x|modo-visual', label: 'Editor: modo Visual', section: 'Ver', icon: 'shView', run: () => document.querySelector('#viewMode [data-mode="visual"]').click() },
+    { id: 'x|arquivos', label: 'Mostrar ou ocultar Arquivos e Estrutura', section: 'Ver', icon: 'navPane', run: () => actions.toggleSidebar() },
+    ...(S.tabs || []).map((t) => ({ id: `x|aba|${t.file}`, label: `Abrir ${t.file}`, section: 'Arquivos', icon: 'doc', run: () => openFile(t.file) })),
+    ...projectFiles().filter((f) => !(S.tabs || []).some((t) => t.file === f)).map((f) => ({ id: `x|arq|${f}`, label: `Abrir ${f}`, section: 'Arquivos', icon: 'doc', run: () => openFile(f) })),
+  ],
+});
 
 // atalhos do editor (padrão do Overleaf)
 const run = (fn) => () => { fn(); return true; };
@@ -103,6 +117,7 @@ Object.assign(actions, {
 window.addEventListener('keydown', (e) => {
   if (dialogOpen()) return;
   if (e.key === 'F5') { e.preventDefault(); (e.shiftKey ? actions.presentHere : actions.presentStart)(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPalette(); return; }
   if (e.key === 'Escape') {
     if (!$('backstage').hidden) closeBackstage();
     closeMenu();

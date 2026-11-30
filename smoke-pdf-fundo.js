@@ -16,7 +16,7 @@ module.exports = (win) => {
   const shot = async (name) => { const f = path.join(shotDir, `fundo-${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
   const consoleErr = [];
   win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) consoleErr.push(msg); });
-  const btn = (t) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(t)} && x.offsetParent); if (!b) return false; b.click(); return true; })()`);
+  const btn = (t) => js(`(() => { const b = [...document.querySelectorAll('button:not(.rail-item)')].find((x) => x.textContent.trim() === ${JSON.stringify(t)} && x.offsetParent); if (!b) return false; b.click(); return true; })()`);
 
   win.webContents.once('did-finish-load', async () => {
     try {

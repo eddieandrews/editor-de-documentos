@@ -8,60 +8,49 @@
 <link rel="stylesheet" href="slides.css">
 <link rel="stylesheet" href="claude.css">
 </head>
-<body class="slidesmode">
+<body class="slidesmode shell">
 <div id="app">
   <header id="titlebar">
-    <div class="tb-left">
-      <i class="app-icon" data-icon="slidesApp"></i>
+    <i class="app-icon" data-icon="slidesApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="plaintext-only" spellcheck="false" title="Nome da apresentação (clique para renomear)">Apresentação1</span>
+      <span id="saveState" class="save-state" data-state="new">Novo</span>
+    </div>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="hd-ico" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="hd-ico" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <button class="hd-ico" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
+      <span class="hd-sep"></span>
       <div class="autosave" title="Salvamento Automático: salva o arquivo sozinho a cada alteração">
-        <span>Salvamento Automático</span>
+        <span>Salvar sozinho</span>
         <button id="autosave" class="toggle" role="switch" aria-checked="false"><span></span></button>
       </div>
-      <button class="qat" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
-      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
-      <button class="qat" data-act="showStart" title="Do Começo (F5)"><i data-icon="presentPdf"></i></button>
+      <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+      <span class="tb-present-split tb-main"><button class="tb-present" data-act="showStart" title="Apresentar do começo (F5)"><i data-icon="presentPdf"></i>Apresentar</button><button class="tb-present-dd" data-menu="showMenu" title="Mais opções de apresentação"><i data-icon="chevron"></i></button></span>
     </div>
-    <div class="tb-title" id="doctitle">Apresentação1 - Apresentações</div>
-    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar" spellcheck="false"></label>
-    <span class="tb-present-split"><button class="tb-present" data-act="showStart" title="Apresentar do começo (F5)"><i data-icon="presentPdf"></i>Apresentar</button><button class="tb-present-dd" data-menu="showMenu" title="Mais opções de apresentação"><i data-icon="chevron"></i></button></span>
-    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
     <div class="tb-right"></div>
   </header>
 
   <nav id="tabs">
-    <button class="tab" data-tab="file">Arquivo</button>
-    <button class="tab active" data-tab="home">Página Inicial</button>
-    <button class="tab" data-tab="insert">Inserir</button>
-    <button class="tab" data-tab="design">Design</button>
-    <button class="tab" data-tab="transitions">Transições</button>
-    <button class="tab" data-tab="animations">Animações</button>
-    <button class="tab" data-tab="show">Apresentação de Slides</button>
-    <button class="tab" data-tab="view">Exibir</button>
-    <button class="tab claude-tab" data-tab="claude">Claude</button>
-    <button class="tab" data-tab="help">Ajuda</button>
-    <button class="tab ctx" data-tab="shapeFormat" hidden>Formato da Forma</button>
-    <button class="tab ctx" data-tab="pictureFormat" hidden>Formato da Imagem</button>
-    <button class="tab ctx" data-tab="tableDesign" hidden>Design da Tabela</button>
+    <button class="tab" data-tab="home" data-rail-icon="shText" data-short="Criar">Criar</button>
+    <button class="tab" data-tab="insert" data-rail-icon="shInsert">Inserir</button>
+    <button class="tab" data-tab="design" data-rail-icon="palette" data-short="Tema">Tema e Design</button>
+    <button class="tab" data-tab="transitions" data-rail-icon="multiPage" data-short="Transiç.">Transições</button>
+    <button class="tab" data-tab="animations" data-rail-icon="play32" data-short="Animar">Animações</button>
+    <button class="tab" data-tab="show" data-rail-icon="presentPdf" data-short="Apresentar">Apresentar</button>
+    <button class="tab" data-tab="view" data-rail-icon="shView">Ver</button>
+    <button class="tab ctx" data-tab="shapeFormat" data-rail-icon="shapes32" data-short="Forma" hidden>Formato da Forma</button>
+    <button class="tab ctx" data-tab="pictureFormat" data-rail-icon="image" data-short="Imagem" hidden>Formato da Imagem</button>
+    <button class="tab ctx" data-tab="tableDesign" data-rail-icon="table" data-short="Tabela" hidden>Design da Tabela</button>
+    <button class="tab rail-file" data-tab="file" data-pos="bottom" data-rail-icon="shFile">Arquivo</button>
+    <button class="tab claude-tab" data-tab="claude" data-pos="bottom" data-rail-icon="claude">Claude</button>
+    <button class="tab" data-tab="help" data-pos="bottom" data-rail-icon="help">Ajuda</button>
   </nav>
 
   <section id="ribbon">
     <!-- ===================== PÁGINA INICIAL ===================== -->
     <div class="panel active" data-panel="home">
-      <div class="group">
-        <div class="gbody">
-          <div class="bigsplit">
-            <button class="big top" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste32" class="i32"></i></button>
-            <button class="big bottom" data-menu="paste">Colar<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <div class="col">
-            <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
-            <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
-            <button class="sm" data-act="duplicate" title="Duplicar (Ctrl+D)"><i data-icon="painter"></i></button>
-          </div>
-        </div>
-        <div class="glabel">Área de Transferência</div>
-      </div>
       <div class="group">
         <div class="gbody">
           <div class="bigsplit">
@@ -128,6 +117,20 @@
       </div>
       <div class="group">
         <div class="gbody">
+          <div class="bigsplit">
+            <button class="big top" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste32" class="i32"></i></button>
+            <button class="big bottom" data-menu="paste">Colar<i data-icon="chevron" class="chev"></i></button>
+          </div>
+          <div class="col">
+            <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
+            <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
+            <button class="sm" data-act="duplicate" title="Duplicar (Ctrl+D)"><i data-icon="painter"></i></button>
+          </div>
+        </div>
+        <div class="glabel">Área de Transferência</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
           <div class="col">
             <button class="sm lbl" data-act="find" title="Localizar (Ctrl+L)"><i data-icon="find"></i>Localizar</button>
             <button class="sm lbl" data-act="replace" title="Substituir (Ctrl+U)"><i data-icon="replace"></i>Substituir</button>
@@ -142,21 +145,6 @@
     <div class="panel" data-panel="insert">
       <div class="group">
         <div class="gbody">
-          <div class="bigsplit">
-            <button class="big top" data-act="newSlide"><i data-icon="newSlide32" class="i32"></i></button>
-            <button class="big bottom" data-menu="newSlide">Novo<br>Slide<i data-icon="chevron" class="chev"></i></button>
-          </div>
-        </div>
-        <div class="glabel">Slides</div>
-      </div>
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-menu="table" title="Tabela"><i data-icon="table32" class="i32"></i><span>Tabela<i data-icon="chevron" class="chev"></i></span></button>
-        </div>
-        <div class="glabel">Tabelas</div>
-      </div>
-      <div class="group">
-        <div class="gbody">
           <button class="big" data-act="insertImage" title="Imagens do computador"><i data-icon="image32" class="i32"></i><span>Imagens</span></button>
           <button class="big" data-menu="shapes" title="Formas"><i data-icon="shapes32" class="i32"></i><span>Formas<i data-icon="chevron" class="chev"></i></span></button>
           <button class="big" data-menu="icons" title="Ícones e símbolos"><i data-icon="symbol" class="i32"></i><span>Ícones<i data-icon="chevron" class="chev"></i></span></button>
@@ -168,13 +156,19 @@
           <button class="big" data-act="insertTextBox" title="Caixa de Texto"><i data-icon="textbox32" class="i32"></i><span>Caixa de<br>Texto</span></button>
           <button class="big" data-act="insertFormula" title="Fórmula (LaTeX)"><i data-icon="sigma32" class="i32"></i><span>Fórmula</span></button>
           <button class="big" data-act="insertWordArt" title="WordArt"><i data-icon="wordart32" class="i32"></i><span>WordArt</span></button>
-          <button class="big" data-act="insertLink" title="Link (Ctrl+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button>
+          <button class="big" data-act="insertLink" title="Link (Ctrl+Shift+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button>
           <div class="col">
             <button class="sm lbl" data-act="insertDate"><i data-icon="date"></i>Data e Hora</button>
             <button class="sm lbl" data-act="insertSlideNumber"><i data-icon="pageNumber"></i>Número do Slide</button>
           </div>
         </div>
         <div class="glabel">Texto</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-menu="table" title="Tabela"><i data-icon="table32" class="i32"></i><span>Tabela<i data-icon="chevron" class="chev"></i></span></button>
+        </div>
+        <div class="glabel">Tabelas</div>
       </div>
     </div>
 
@@ -212,7 +206,7 @@
       </div>
       <div class="group">
         <div class="gbody rows">
-          <span class="hint">Transições são a troca entre slides.<br>Para animar objetos e tópicos<br>do texto, use a guia Animações.</span>
+          <span class="hint">Para animar objetos, use a guia Animações.</span>
           <button class="sm lbl" data-act="goAnimations"><i data-icon="play32" class="i32" style="width:16px;height:16px"></i>Ir para Animações</button>
         </div>
         <div class="glabel">Animar Objetos</div>
@@ -237,13 +231,6 @@
         <div class="glabel">Animação Avançada</div>
       </div>
       <div class="group">
-        <div class="gbody rows">
-          <label class="ck" title="Como a animação do texto é dividida (só para caixas de texto e formas com texto)">Sequência: <select id="animSeq"><option value="object">Como um objeto</option><option value="all">Todos de uma vez</option><option value="para">Por parágrafo</option><option value="level">Por nível de tópico</option></select></label>
-          <span id="animSeqHint" class="hint"></span>
-        </div>
-        <div class="glabel">Opções de Efeito</div>
-      </div>
-      <div class="group">
         <div class="gbody">
           <div class="col">
             <label class="ck">Iniciar: <select id="animTrigger"><option value="click">Ao Clicar</option><option value="with">Com o Anterior</option><option value="after">Após o Anterior</option></select></label>
@@ -257,6 +244,13 @@
           </div>
         </div>
         <div class="glabel">Intervalo</div>
+      </div>
+      <div class="group">
+        <div class="gbody rows">
+          <label class="ck" title="Como a animação do texto é dividida (só para caixas de texto e formas com texto)">Sequência: <select id="animSeq"><option value="object">Como um objeto</option><option value="all">Todos de uma vez</option><option value="para">Por parágrafo</option><option value="level">Por nível de tópico</option></select></label>
+          <span id="animSeqHint" class="hint"></span>
+        </div>
+        <div class="glabel">Opções de Efeito</div>
       </div>
     </div>
 
@@ -422,7 +416,6 @@
 
   <footer id="statusbar">
     <span id="sbSlide">Slide 1 de 1</span>
-    <span id="sbLang">Português (Brasil)</span>
     <span id="sbMsg"></span>
     <span class="grow"></span>
     <button id="sbNotes" data-act="toggleNotes" title="Anotações">Anotações</button>

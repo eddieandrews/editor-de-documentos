@@ -10,28 +10,23 @@
 <body class="boardmode">
 <div id="app">
   <header id="titlebar">
-    <div class="tb-left">
-      <i class="app-icon" data-icon="boardApp"></i>
-      <button class="qat" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i></button>
-      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qat" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+    <i class="app-icon" data-icon="boardApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="false" title="Clique duas vezes para renomear">Quadro branco</span>
+      <span id="saveState" class="save-state" data-state="new">Novo</span>
     </div>
-    <div class="tb-title" id="doctitle" title="Clique duas vezes para renomear">Quadro branco</div>
-    <button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="hd-ico" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="hd-ico" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+      <span class="hd-sep"></span>
+      <span class="tb-present-split"><button class="tb-present" data-act="present" title="Apresentar em tela cheia (F5)"><i data-icon="presentPdf"></i>Apresentar</button></span>
+      <button class="tb-primary" data-act="save" title="Salvar (Ctrl+S)"><i data-icon="save"></i>Salvar</button>
+    </div>
     <div class="tb-right"></div>
   </header>
 
-  <div id="topbar">
-    <button class="tbtn menu-b" data-menu="file">Arquivo</button>
-    <button class="tbtn menu-b" data-menu="edit">Editar</button>
-    <button class="tbtn menu-b" data-menu="insert">Inserir</button>
-    <button class="tbtn menu-b" data-menu="arrange">Organizar</button>
-    <button class="tbtn menu-b" data-menu="view">Exibir</button>
-    <span class="grow"></span>
-    <button class="tbtn ghost" data-act="palette" title="Escolher a paleta de cores do aplicativo"><i data-icon="palette"></i>Paleta de cores</button>
-    <button class="tbtn ghost" data-menu="modes" title="Trocar para outro modo do Editor"><i data-icon="bdModes"></i>Trocar de modo</button>
-    <button class="tbtn ghost" data-act="home" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Início</button>
-  </div>
+  <nav id="tabs" aria-label="Menus do quadro"></nav>
 
   <div id="quickbar">
     <div class="qg">
@@ -57,8 +52,6 @@
     </div>
     <span class="qsep"></span>
     <div class="qg">
-      <button class="qb" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qb" data-act="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
       <button class="qb" data-menu="bg" title="Fundo do quadro"><i data-icon="bdBg"></i></button>
     </div>
     <span class="qgrow"></span>

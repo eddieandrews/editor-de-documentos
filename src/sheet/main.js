@@ -1,6 +1,7 @@
 import '../theme.js';
 // Modo Planilhas: liga a grade, a pasta de trabalho, a faixa de opções, a barra de fórmulas e os arquivos.
 import { hydrateIcons } from '../icons.js';
+import { initShell, select as shellSelect } from '../shell/shell.js';
 import { initCloud, cloudCall } from '../cloud.js';
 import { initClaudeSheet } from '../claude/sheet.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
@@ -15,6 +16,12 @@ import { parseRange, rangeText, addr, parseAddr, colName, formatValue, FORMATS, 
 
 const $ = (id) => document.getElementById(id);
 hydrateIcons();
+// shell visual (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): ver src/shell/shell.js
+initShell({
+  id: 'sheet', defaultTab: 'home',
+  onFile: (pane) => openBackstage(pane || 'home'),
+  onSearchText: (q) => { lastFind = q; findDialog('find'); },
+});
 
 // ---------- estado ----------
 const book = new Book();
@@ -539,7 +546,7 @@ function mergeSel(kind) {
 
 const actions = {
   // arquivo
-  save: () => save(false), newBook: () => newBook(), openFile: () => openFile(), print: () => openBackstage('print'),
+  save: () => save(false), newBook: () => newBook(), openFile: () => openFile(), print: () => openBackstage('print'), exportSheet: () => openBackstage('export'),
   undo, redo,
   closeBackstage: () => closeBackstage(),
   closeBook: () => newBook(),
@@ -1387,10 +1394,8 @@ let activeTab = 'home';
 function selectTab(name) {
   if (name === 'file') { openBackstage('home'); return; }
   activeTab = name;
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('#ribbon .panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === name));
+  shellSelect(name);
 }
-$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) selectTab(t.dataset.tab); });
 document.addEventListener('mousedown', (e) => {
   if (e.target instanceof Element && e.target.closest('#ribbon button, #titlebar button, #statusbar button, #sheetbar button, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
 });
@@ -1406,7 +1411,6 @@ $('fontInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.p
 $('sizeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = parseFloat(e.target.value.replace(',', '.')); if (v > 0 && v < 410) styleSel({ size: v }); $('grid').focus(); } });
 $('showGrid').addEventListener('change', (e) => act(() => { book.sheet.gridlines = e.target.checked; }));
 $('showFormulaBar').addEventListener('change', (e) => { $('fbar').hidden = !e.target.checked; });
-$('tbsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lastFind = e.target.value; findDialog('find'); } });
 // menu de contexto da grade
 window.api.onContextMenu((p) => {
   if (dialogOpen() || !$('backstage').hidden) return;
@@ -1436,7 +1440,12 @@ window.api.onContextMenu((p) => {
 function flash(msg, ms = 4000) { $('sbMsg').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(() => ($('sbMsg').textContent = ''), ms); }
 function updateTitle() {
   const t = `${S.name}${S.dirty ? '*' : ''} - Planilhas`;
-  $('doctitle').textContent = `${S.name} - Planilhas`;
+  $('doctitle').textContent = S.name;
+  $('doctitle').title = S.path || 'Pasta de trabalho ainda não salva';
+  const ss = $('saveState');
+  const state = S.dirty ? 'dirty' : S.path ? (S.autosave ? 'auto' : 'saved') : 'new';
+  ss.dataset.state = state;
+  ss.title = ss.textContent = { dirty: 'Alterações não salvas', auto: 'Salvo automaticamente', saved: 'Salvo', new: 'Novo' }[state];
   document.title = t;
 }
 let draftTimer = 0;
@@ -1549,6 +1558,7 @@ $('autosave').addEventListener('click', () => {
   if (!S.path) { save(true).then((ok) => { if (ok) { S.autosave = true; $('autosave').setAttribute('aria-checked', 'true'); } }); return; }
   S.autosave = !S.autosave;
   $('autosave').setAttribute('aria-checked', String(S.autosave));
+  updateTitle();
 });
 
 // ---------- impressão ----------

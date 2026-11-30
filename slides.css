@@ -148,3 +148,42 @@ body.slidesmode .sm.on, body.slidesmode .big.on { background: #f6dcd3; border-co
   #printArea .pg { page-break-after: always; break-after: page; overflow: hidden; position: relative; }
   #printArea .pg:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* ======= shell (menu lateral + barra única): ajustes do modo Apresentações ======= */
+html body.shell.slidesmode #work { grid-column: 2; grid-row: 3; margin-top: 10px; min-height: 0; }
+html body.shell.slidesmode #thumbs { width: 176px; margin: 0 0 0 16px; padding: 10px 6px 24px 2px; border-radius: 14px 0 0 0; background: var(--s-card); box-shadow: var(--s-sh-card); }
+html body.shell.slidesmode #stage { background: color-mix(in srgb, var(--s-chrome) 82%, var(--s-line)); }
+html body.shell.slidesmode #center { margin-right: 16px; border-radius: 0 14px 0 0; overflow: hidden; background: var(--s-card); box-shadow: var(--s-sh-card); }
+html body.shell.slidesmode #notesWrap { height: 84px; border-top: 1px solid var(--s-line); }
+html body.shell.slidesmode #notes { background: transparent; color: inherit; }
+html body.shell.slidesmode #animPaneEl { margin-right: 16px; border-radius: 14px 14px 0 0; border: 0; box-shadow: var(--s-sh-card); margin-left: 10px; background: var(--s-card); }
+html body.shell.slidesmode .th .n { color: var(--s-muted); }
+/* Apresentar: botão principal do cabeçalho */
+html body.shell .tb-present-split.tb-main .tb-present, html body.shell .tb-present-split.tb-main .tb-present-dd { background: var(--accent) !important; color: #fff; border-color: var(--accent) !important; box-shadow: 0 1px 2px rgba(40,10,20,.2); }
+html body.shell .tb-present-split.tb-main .tb-present:hover, html body.shell .tb-present-split.tb-main .tb-present-dd:hover { background: var(--accent-dark, var(--accent)) !important; }
+html body.shell .tb-present-split.tb-main .tb-present-dd { border-left: 1px solid color-mix(in srgb, #fff 35%, transparent) !important; }
+@media (max-width: 1320px) { html body.shell .tb-present-split.tb-main .tb-present { font-size: 13px; gap: 7px; padding: 0 11px 0 9px; } }
+/* galerias da faixa: uma linha só */
+html body.shell .hint { max-width: none; white-space: nowrap; padding: 0 6px; }
+html body.shell .ck { font-size: 12.5px; gap: 5px; }
+html body.shell .ck select, html body.shell .ck input[type=number] { height: 28px; border-radius: 8px; border-color: var(--s-ctl); background: var(--s-card); color: inherit; }
+html body.shell .theme-gallery { max-width: min(520px, 42vw); padding: 0 2px; gap: 5px; align-items: center; }
+html body.shell .theme-gallery button { width: 64px; height: 38px; border-radius: 8px; }
+html body.shell .theme-gallery button .ttl { left: 6px; top: 4px; font-size: 13px; }
+html body.shell .theme-gallery button .bars { left: 6px; bottom: 5px; } html body.shell .theme-gallery button .bars i { width: 8px; height: 4px; }
+html body.shell .theme-gallery button .nm { display: none; }
+html body.shell .fx-gallery { max-width: min(470px, 36vw); padding: 0; gap: 3px; align-items: center; scrollbar-width: none; }
+html body.shell .fx-gallery::-webkit-scrollbar { display: none; }
+html body.shell .fx-gallery button { width: auto; height: 32px; flex-direction: row; gap: 6px; padding: 0 9px 0 5px; border-radius: 9px; font-size: 12.5px; white-space: nowrap; }
+html body.shell .fx-gallery button .ic { width: 22px; height: 22px; border-radius: 6px; font-size: 13px; }
+html body.shell .fx-gallery .sep { height: 18px; align-self: center; margin: 0 3px; }
+html body.shell .fx-gallery .lbl { writing-mode: horizontal-tb; transform: none; font-size: 11px; padding: 0 4px; }
+/* botão dividido "Novo Slide": ícone + rótulo na mesma linha */
+html body.shell .bigsplit { display: flex; flex-direction: row; align-items: center; }
+html body.shell .bigsplit .big.top { width: auto; min-width: 32px; padding: 0 4px 0 8px; border-radius: 9px 0 0 9px; }
+html body.shell .bigsplit .big.bottom { padding: 0 8px 0 4px; border-radius: 0 9px 9px 0; }
+html body.shell .bigsplit .big.top i.i32 { width: 20px; height: 20px; }
+html body.shell [data-act="resetSlide"] .lb, html body.shell [data-act="deleteSlide"] .lb { display: none; }
+html body.shell [data-act="resetSlide"], html body.shell [data-act="deleteSlide"] { padding: 0 6px; }
+html body.shell .theme-gallery { overflow-y: hidden; scrollbar-width: none; max-height: 100%; }
+html body.shell .theme-gallery::-webkit-scrollbar { display: none; }

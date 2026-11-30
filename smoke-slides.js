@@ -169,7 +169,7 @@ module.exports = (win) => {
       // cores depois de reabrir o .pptx: cabeçalho da tabela com a cor do tema (não branco da borda) e nenhuma cor inválida
       st = await js(`(() => { const s = __slides.deck.slides[1]; return { head: s.elements[3].table?.color, colors: s.elements.map((e) => e.color || '').join() }; })()`);
       check(st.head && !/^#?f{6}$/i.test(st.head) && !/NaN/.test(st.colors), `cores reabertas do .pptx: ${JSON.stringify(st)}`);
-      check(await js('document.querySelector(\'.tab[data-tab="animations"]\') !== null') && /Animações/.test(await js('document.querySelector(\'.tab[data-tab="animations"]\').textContent')), 'guia Animações existe');
+      check(await js('document.querySelector(\'.tab[data-tab="animations"]\') !== null') && /Animações/.test(await js('document.querySelector(\'.tab[data-tab="animations"]\').title')), 'guia Animações existe');
       // A) multisseleção: tabela + imagem recebem o mesmo efeito, na ordem da seleção
       await selectIds([ids1[3], ids1[4]]);
       await gal('fade');

@@ -4,6 +4,7 @@ import '../theme.js';
 import { hydrateIcons } from '../icons.js';
 import { initCloud, cloudCall } from '../cloud.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
+import { initShell, select as shellSelect } from '../shell/shell.js';
 import { initClaudeSlides } from '../claude/slides.js';
 import { menu, openMenu, closeMenu, dialog, alertBox, esc, dialogOpen } from '../menu.js';
 import {
@@ -18,6 +19,12 @@ import { playTransition } from './fx.js';
 import { openFormulaDialog } from '../formula/editor.js';
 
 const $ = (id) => document.getElementById(id);
+// shell visual (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): ver src/shell/shell.js
+initShell({
+  id: 'slides', defaultTab: 'home',
+  onFile: (pane) => openBackstage(pane || 'home'),
+  onSearchText: (q) => { lastFind = q; if (!findNext(q, false)) flash(`"${q}" não foi encontrado.`); },
+});
 hydrateIcons();
 
 // ---------- estado ----------
@@ -1114,8 +1121,7 @@ let activeTab = 'home';
 function selectTab(name) {
   if (name === 'file') { openBackstage('home'); return; }
   activeTab = name;
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('#ribbon .panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === name));
+  shellSelect(name);
   stage.drawOverlay();
 }
 function syncUI() {
@@ -1212,7 +1218,8 @@ function setView(v) {
 }
 
 // cliques na faixa, na barra de título e na barra de status
-$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) selectTab(t.dataset.tab); });
+// as guias (menu lateral) são tratadas pelo shell; o gancho abaixo só guarda a guia ativa
+$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t && t.dataset.tab !== 'file') activeTab = t.dataset.tab; });
 document.addEventListener('mousedown', (e) => {
   // botões não tiram o foco do texto em edição
   if (e.target instanceof Element && e.target.closest('#ribbon button, #titlebar button, #statusbar button, .menu button, #themeGallery, #transGallery, #animGallery, #styleGallery') && !e.target.closest('.dialog')) e.preventDefault();
@@ -1245,8 +1252,15 @@ for (const id of ['usePresenter', 'showOther', 'loopShow']) {
   $(id).addEventListener('change', () => { prefs[id] = $(id).checked; savePrefs(); if (id === 'showOther') window.api.presentSetMonitor($(id).checked ? 'other' : 'same'); });
 }
 $('zoom').addEventListener('input', () => { stage.setZoom(+$('zoom').value / 100); $('zoomPct').textContent = `${$('zoom').value}%`; });
+// galerias de uma linha (sem barra de rolagem): a roda do mouse rola na horizontal
+for (const g of ['themeGallery', 'transGallery', 'animGallery', 'styleGallery']) $(g).addEventListener('wheel', (e) => { if (e.deltaY && !e.shiftKey && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) { e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY; } }, { passive: false });
 $('stage').addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); stage.setZoom(stage.zoom + (e.deltaY < 0 ? 0.1 : -0.1)); syncUI(); }, { passive: false });
-$('tbsearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lastFind = e.target.value; if (!findNext(lastFind, false)) flash(`"${lastFind}" não foi encontrado.`); } });
+$('doctitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { updateTitle(); e.target.blur(); } });
+$('doctitle').addEventListener('blur', () => {
+  const t = $('doctitle').textContent.replace(/\s+/g, ' ').trim();
+  if (!S.path && t && t !== S.name) { S.name = t.slice(0, 120); markDirty(); }
+  updateTitle();
+});
 // anotações: uma entrada de desfazer por edição
 let notesSnap = null;
 $('notes').addEventListener('focus', () => { notesSnap = snap(); });
@@ -1278,7 +1292,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && k === 'g' && !editing) { e.preventDefault(); (e.shiftKey ? ungroup : group)(); return; }
   if (ctrl && e.shiftKey && (e.key === '>' || e.key === '.')) { e.preventDefault(); growShrink(1); return; }
   if (ctrl && e.shiftKey && (e.key === '<' || e.key === ',')) { e.preventDefault(); growShrink(-1); return; }
-  if (ctrl && k === 'k') { e.preventDefault(); linkDialog(); return; }
+  if (ctrl && e.shiftKey && k === 'k') { e.preventDefault(); linkDialog(); return; }
   if (ctrl && k === 'l' && !editing) { e.preventDefault(); findDialog(false); return; }
   if (ctrl && k === 'u' && !editing) { e.preventDefault(); findDialog(true); return; }
   if (editing) {
@@ -1318,7 +1332,16 @@ window.addEventListener('keydown', (e) => {
 // ---------- títulos, sujo e rascunho ----------
 function flash(msg, ms = 4000) { $('sbMsg').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(() => { $('sbMsg').textContent = ''; }, ms); }
 function updateTitle() {
-  $('doctitle').textContent = `${S.name} - Apresentações`;
+  const dt = $('doctitle');
+  if (document.activeElement !== dt) dt.textContent = S.name;
+  dt.contentEditable = S.path ? 'false' : 'plaintext-only'; // com arquivo, renomear é "Salvar Como"
+  dt.title = S.path || 'Nome da apresentação (clique para renomear)';
+  const ss = $('saveState');
+  if (ss) {
+    const state = S.dirty ? 'dirty' : S.path ? (S.autosave ? 'auto' : 'saved') : 'new';
+    ss.dataset.state = state;
+    ss.title = ss.textContent = { dirty: 'Alterações não salvas', auto: 'Salvo automaticamente', saved: 'Salvo', new: 'Novo' }[state];
+  }
   document.title = `${S.name}${S.dirty ? '*' : ''} - Apresentações`;
 }
 let draftTimer = 0;
@@ -1425,6 +1448,7 @@ $('autosave').addEventListener('click', () => {
   if (!S.path) { save(true).then((ok) => { if (ok) { S.autosave = true; $('autosave').setAttribute('aria-checked', 'true'); } }); return; }
   S.autosave = !S.autosave;
   $('autosave').setAttribute('aria-checked', String(S.autosave));
+  updateTitle();
 });
 
 // ---------- PDF e impressão: um slide por página, no tamanho do slide ----------
