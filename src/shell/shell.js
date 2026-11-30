@@ -32,6 +32,7 @@
 import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
+import { homeButton, homeCss } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const CMD_SEL = 'button[data-act], button[data-menu], input[type=checkbox], .combo > input, .spin > input, select, button.stylepick';
@@ -52,7 +53,7 @@ function buildRail() {
   const ctx = document.createElement('div'); ctx.className = 'rail-ctx';
   const bottom = document.createElement('div'); bottom.className = 'rail-bottom';
   const logo = document.querySelector('#titlebar .app-icon');
-  if (logo) top.appendChild(logo);
+  if (logo) top.appendChild(homeButton(logo, () => document.querySelector('[data-act="goStart"]')?.click()));
   for (const t of tabs) {
     const full = t.textContent.trim();
     t.dataset.full = full;
@@ -231,7 +232,7 @@ export function initShell(opts = {}) {
   cfg = { fileTab: 'file', defaultTab: 'text', ...opts };
   const st = document.createElement('style');
   st.id = 'shell-style';
-  st.textContent = shellCss();
+  st.textContent = shellCss() + homeCss;
   document.head.appendChild(st);
   document.body.classList.add('shell');
   document.body.dataset.shell = cfg.id || '';

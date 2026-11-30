@@ -10,6 +10,7 @@
 import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
+import { homeButton, homeCss } from './home.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -48,7 +49,7 @@ export function buildRail(nav, { main = [], bottom = [], onSelect, palette = tru
   const m = document.createElement('div'); m.className = 'rail-main';
   const b = document.createElement('div'); b.className = 'rail-bottom';
   const logo = document.querySelector('#titlebar .app-icon');
-  if (logo) top.appendChild(logo);
+  if (logo) top.appendChild(homeButton(logo, () => (nav.querySelector('[data-act="home"]') || document.querySelector('[data-act="goStart"]'))?.click()));
   const mk = (it) => {
     const t = document.createElement('button');
     t.type = 'button';
@@ -102,7 +103,7 @@ ${B} .tb-actions .hd-ico.on { background: var(--accent-soft2); color: var(--acce
 export function initLiteShell({ id, collect, onText } = {}) {
   const st = document.createElement('style');
   st.id = 'shell-style';
-  st.textContent = shellCss() + liteCss();
+  st.textContent = shellCss() + liteCss() + homeCss;
   document.head.appendChild(st);
   document.body.classList.add('shell');
   document.body.dataset.shell = id || '';
