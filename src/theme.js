@@ -109,8 +109,6 @@ ${P} body.pdfmode { --accent-soft0:${C.pdf.soft0}; --accent-mid:${C.pdf.mid}; --
 ${sl} .tab.active::after { background: var(--accent); }
 ${sl} .btn.primary { background: var(--accent); border-color: var(--accent); }
 ${sl} .btn.primary:hover { background: var(--accent-dark); }
-${sl} .bs-nav { background: var(--accent); }
-${sl} .bs-nav button:hover, ${sl} .bs-nav button.active { background: var(--accent-dark); }
 ${sl} .sm.on, ${sl} .big.on { background: var(--accent-soft2); border-color: var(--accent-mid); }
 ${P} .th .n .star { color: var(--accent); }
 ${P} .th.sel .box { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

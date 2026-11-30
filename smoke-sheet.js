@@ -1,12 +1,14 @@
 // Teste de fumaça do modo Planilhas: digitação, fórmulas em português, formatação, preenchimento,
 // inserir linhas, classificar, mesclar, desfazer, copiar/colar, gráfico, formatação condicional e .xlsx/.csv.
-const { app } = require('electron');
+const { app, ipcMain } = require('electron');
+const JSZip = require('jszip');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readXlsx } = require('./sheet/ipc');
 
 module.exports = (win) => {
+  if (process.env.SMOKE_EXPLORE) return require(process.env.SMOKE_EXPLORE)(win);
   const errors = [];
   const check = (c, m) => { if (!c) errors.push(m); };
   setTimeout(() => { console.error('FALHOU: timeout'); app.exit(1); }, 150000);
@@ -239,6 +241,46 @@ module.exports = (win) => {
       check(await until('!!document.querySelector(".dialog")', 4000), 'Ctrl+Shift+K abre Inserir Link');
       await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => /Cancelar/.test(b.textContent))?.click()`);
       await wait(200);
+      // menu de fontes abre (listFonts devolve { system, cloud })
+      await run('document.querySelector(".rail-item[data-tab=\\"home\\"]").click(); document.querySelector("[data-menu=font]")?.click(); 0'); check(await until('document.querySelectorAll(".menu .mi").length > 5', 8000), 'menu de fontes abre');
+      await run('document.querySelectorAll(".menu").forEach((m) => m.remove()); 0');
+      // TEXTO no formato brasileiro, datas coerentes (DATA = data digitada) e formato de data automático
+      await set('P1', '=TEXTO(0,256;"0,00")'); check(await disp('P1') === '0,26', 'TEXTO 0,00: ' + await disp('P1'));
+      await set('P2', '=TEXTO(0,5;"0%")'); check(await disp('P2') === '50%', 'TEXTO %: ' + await disp('P2'));
+      await set('P3', '=TEXTO(1234,5;"#.##0,00")'); check(await disp('P3') === '1.234,50', 'TEXTO milhar: ' + await disp('P3'));
+      await set('P4', '=TEXTO(DATA(2024;12;25);"dd/mm/aaaa")'); check(await disp('P4') === '25/12/2024', 'TEXTO data: ' + await disp('P4'));
+      await set('Q1', '25/12/2024'); await set('Q2', '=DATA(2024;12;25)-Q1'); check(await run('__sheet.book.value(1, 16)') === 0, 'DATA coerente com data digitada');
+      await set('Q3', '=DATA(2024;2;29)'); check(await disp('Q3') === '29/02/2024', 'DATA ganha formato de data: ' + await disp('Q3'));
+      await set('R1', '01/01/2024'); await run('__sheet.fillRange({ r1: 0, c1: 17, r2: 0, c2: 17 }, { r1: 0, c1: 17, r2: 2, c2: 17 })');
+      check(await disp('R2') === '02/01/2024' && await disp('R3') === '03/01/2024', 'série de datas: ' + await disp('R2') + ' ' + await disp('R3'));
+      // xlsx com prefixo de namespace (Google/LibreOffice): leitor simples, sem a planilha de metadados e com formatos
+      {
+        const z = await JSZip.loadAsync(fs.readFileSync(file));
+        for (const n of Object.keys(z.files)) {
+          if (!/^xl\/(worksheets\/sheet\d+|workbook|sharedStrings|styles)\.xml$/.test(n)) continue;
+          z.file(n, (await z.file(n).async('string')).replace(/<(\/?)(?![?!])([A-Za-z]\w*)(?![\w:])/g, '<$1x:$2').replace(/xmlns="([^"]+)"/, 'xmlns:x="$1"'));
+        }
+        const odd = path.join(os.tmpdir(), 'smoke-planilha-prefixo.xlsx');
+        fs.writeFileSync(odd, await z.generateAsync({ type: 'nodebuffer' }));
+        const r2 = await readXlsx(fs.readFileSync(odd));
+        check(r2.model.sheets.length === 2, 'xlsx prefixado: sem planilha de metadados, abas = ' + r2.model.sheets.length);
+        check(r2.model.sheets[0].cells.A2?.v === 'Mochila' && /R\$/.test(r2.model.sheets[0].cells.B5?.s?.fmt || ''), 'xlsx prefixado: valores e formato ' + JSON.stringify(r2.model.sheets[0].cells.B5));
+      }
+      // logo do modo (topo do menu lateral) volta à tela inicial; pergunta se salva quando há alterações
+      {
+        const sw = []; ipcMain.removeAllListeners('switch-mode'); ipcMain.on('switch-mode', (e, p) => sw.push(p.mode));
+        const logo = 'document.querySelector(".rail-top .rail-home")';
+        await set('Z1', 'sujo'); check(await run('__sheet.S.dirty'), 'planilha suja');
+        await run(logo + '.click(); 0'); await wait(400);
+        check(await run('!!document.querySelector(".dialog")') && !sw.length, 'logo pergunta se salva quando há alterações');
+        await run('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => /Cancelar/.test(b.textContent)).click(); 0'); await wait(200);
+        check(!sw.length, 'Cancelar permanece na planilha');
+        await run(logo + '.click(); 0'); await wait(300);
+        await run('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => /Não Salvar/.test(b.textContent)).click(); 0'); await wait(300);
+        check(sw.join() === 'start', 'Não Salvar vai para a tela inicial: ' + sw);
+        sw.length = 0; await run('__sheet.S.dirty = false; ' + logo + '.click(); 0'); await wait(300);
+        check(sw.join() === 'start', 'sem alterações vai direto para a tela inicial');
+      }
     } catch (e) { errors.push(String(e && e.stack || e)); }
     if (errors.length) { console.error(`FALHOU:\n${errors.join('\n')}`); app.exit(1); return; }
     console.log('SMOKE PLANILHAS OK');

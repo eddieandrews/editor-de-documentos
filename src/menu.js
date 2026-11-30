@@ -45,6 +45,7 @@ document.addEventListener('mousedown', (e) => {
   if (current && !current.el.contains(e.target) && !(current.anchor && current.anchor.contains(e.target))) closeMenu();
 }, true);
 window.addEventListener('blur', closeMenu);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); closeMenu(); } }, true);
 window.addEventListener('resize', closeMenu);
 
 // Lista de itens: { label, sub, icon, checked, run, style, disabled } | '-' | { head }

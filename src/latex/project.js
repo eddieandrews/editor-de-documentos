@@ -443,7 +443,7 @@ export function initProjectUI() {
     ], { x: e.clientX, y: e.clientY });
   });
   tree.addEventListener('keydown', (e) => {
-    const sel = S.file;
+    const sel = e.target.closest?.('.ti')?.dataset.path || S.file; // o item com foco (pasta ou arquivo)
     if (e.key === 'F2' && sel) renameItem(sel);
     if (e.key === 'Delete' && sel) deleteItem(sel);
   });

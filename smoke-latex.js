@@ -377,6 +377,34 @@ module.exports = (win) => {
       await run(`document.querySelector('#backstage [data-act="closeProject"]').click(); true`);
       check(await until(`!window.__latex.root && document.querySelectorAll('#tree .ti').length === 0 && window.__latex.editor.text() === '' && !document.getElementById('backstage').hidden`, 8000), 'Fechar Projeto não limpou a interface');
 
+      // ---------- Ir para Linha (diálogo próprio) e Delete no item da árvore com foco ----------
+      await run(`window.__latexOpen(${JSON.stringify(root)}).then(() => true)`);
+      await until(`window.__latex.root === ${JSON.stringify(root)} && !window.__latex.compiling`, 60000);
+      await run(`window.__latexActions().gotoLine(); true`);
+      check(await until(`!!document.querySelector('.dialog #td')`, 3000), 'Ir para Linha não abriu o diálogo');
+      await run(`(() => { document.querySelector('.dialog #td').value = '5'; [...document.querySelectorAll('.dialog .btn')].find(b => b.textContent === 'OK').click(); return true; })()`);
+      check(await run(`window.__latex.editor.view.state.doc.lineAt(window.__latex.editor.view.state.selection.main.head).number === 5`), 'Ir para Linha não levou à linha 5');
+      await run(`window.api.call('latex:create-dir', { root: ${JSON.stringify(root)}, dir: 'pastaqa' }).then(() => window.__latexActions().refreshTree())`);
+      await until(`!!document.querySelector('#tree .ti[data-path="pastaqa"]')`, 5000);
+      await run(`(() => { const b = document.querySelector('#tree .ti[data-path="pastaqa"]'); b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); return true; })()`);
+      check(await run(`/pastaqa/.test(document.querySelector('.dialog')?.textContent || '')`), 'Delete na pasta com foco deveria perguntar sobre a pasta, não sobre o arquivo aberto');
+      await run(`[...document.querySelectorAll('.dialog .btn')].find(b => b.textContent === 'Cancelar').click(); true`);
+
+      // ---------- "Mais" a 1000px: sem rolagem horizontal ----------
+      win.setSize(1000, 800); await wait(500);
+      check(await run(`!!document.querySelector('.more-btn') && !document.querySelector('.more-btn').hidden && document.documentElement.scrollWidth <= innerWidth`), 'Mais deveria aparecer a 1000px sem rolagem horizontal');
+      await run(`document.querySelector('.more-btn').click(); true`);
+      check(await run(`document.querySelectorAll('.more-pop > *').length > 0 && !document.querySelector('.more-pop').hidden`), 'Mais não abriu o menu de comandos');
+      await run(`document.querySelector('.more-btn').click(); true`);
+      win.setSize(1500, 950); await wait(300);
+
+      // ---------- logo no topo do menu volta à tela inicial ----------
+      check(await run(`!!document.querySelector('#tabs .rail-home')`), 'logo do modo não virou botão no topo do menu');
+      await run(`document.querySelector('#tabs .rail-home').click(); true`);
+      let atStart = false;
+      for (let t = 0; t < 10000 && !atStart; t += 100) { atStart = /start\.html/.test(win.webContents.getURL()); if (!atStart) await wait(100); }
+      check(atStart, 'clicar no logo não voltou à tela inicial: ' + win.webContents.getURL());
+
       for (const r of [root, root2]) try { fs.rmSync(r, { recursive: true, force: true }); } catch { /* ainda em uso pelo app; fica na pasta temporária */ }
       if (errors.length) fail('\n - ' + errors.join('\n - '));
       console.log('SMOKE LATEX OK');

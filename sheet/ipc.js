@@ -221,11 +221,33 @@ async function readXlsxBasic(buf) {
   for (const r of all(await parse('xl/_rels/workbook.xml.rels'), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
   const target = (t) => { if (!t) return null; if (t.startsWith('/')) return t.slice(1); return `xl/${t}`.replace(/[^/]+\/\.\.\//g, ''); };
 
+  // estilos básicos (formato de número, fonte, preenchimento, alinhamento) para o leitor simples
+  const BUILTIN_FMT = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 11: '0.00E+00', 14: 'dd/mm/yyyy', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'hh:mm', 21: 'hh:mm:ss', 22: 'dd/mm/yyyy hh:mm', 49: '@' };
+  const stx = await parse('xl/styles.xml');
+  const customFmt = {};
+  for (const n of all(stx, 'numFmt')) customFmt[n.getAttribute('numFmtId')] = n.getAttribute('formatCode');
+  const rgb = (el) => { const a = el && el.getAttribute('rgb'); return a ? `#${a.slice(-6).toLowerCase()}` : undefined; };
+  const fontsEl = all(stx, 'fonts')[0]; const fillsEl = all(stx, 'fills')[0]; const xfsEl = all(stx, 'cellXfs')[0];
+  const fonts = kids(fontsEl, 'font').map((f) => ({ b: kids(f, 'b').length > 0 && kids(f, 'b')[0].getAttribute('val') !== '0', i: kids(f, 'i').length > 0, u: kids(f, 'u').length > 0, s: kids(f, 'strike').length > 0, color: rgb(kids(f, 'color')[0]), size: +(kids(f, 'sz')[0]?.getAttribute('val') || 0), name: kids(f, 'name')[0]?.getAttribute('val') }));
+  const fills = kids(fillsEl, 'fill').map((f) => { const p = kids(f, 'patternFill')[0]; return p && p.getAttribute('patternType') === 'solid' ? rgb(kids(p, 'fgColor')[0]) : undefined; });
+  const xfStyles = kids(xfsEl, 'xf').map((xf) => {
+    const st = {};
+    const fid = xf.getAttribute('numFmtId'); const code = customFmt[fid] || BUILTIN_FMT[fid];
+    if (code && code !== 'General') st.fmt = code;
+    const f = fonts[+xf.getAttribute('fontId')];
+    if (f) { if (f.b) st.b = true; if (f.i) st.i = true; if (f.u) st.u = true; if (f.s) st.s = true; if (f.color && f.color !== '#000000') st.color = f.color; if (f.size && f.size !== 11) st.size = f.size; }
+    const fill = fills[+xf.getAttribute('fillId')]; if (fill) st.fill = fill;
+    const al = kids(xf, 'alignment')[0];
+    if (al) { if (['left', 'center', 'right'].includes(al.getAttribute('horizontal'))) st.h = al.getAttribute('horizontal'); if (/^(1|true)$/.test(al.getAttribute('wrapText') || '')) st.wrap = true; }
+    return Object.keys(st).length ? st : null;
+  });
+
   const sheets = [];
   let i = 0;
   for (const se of all(wbx, 'sheet')) {
     i++;
     const name = se.getAttribute('name') || `Planilha${i}`;
+    if (name === META || se.getAttribute('state') === 'veryHidden') continue;
     const p = target(rels[attrR(se, 'r:id')]) || `xl/worksheets/sheet${i}.xml`;
     const doc = await parse(p);
     if (!doc) continue;
@@ -255,7 +277,9 @@ async function readXlsxBasic(buf) {
         else if (t === 'str' || t === 'e') v = vEl ? vEl.textContent : null;
         else if (t === 'b') v = vEl ? vEl.textContent === '1' : null;
         else if (vEl && vEl.textContent !== '') v = isNaN(+vEl.textContent) ? vEl.textContent : +vEl.textContent;
-        if (v !== null && v !== '') s.cells[ref] = { v };
+        const xs = xfStyles[+(c.getAttribute('s') || 0)];
+        if (v !== null && v !== '') s.cells[ref] = xs ? { v, s: { ...xs } } : { v };
+        else if (xs && (xs.fill || xs.b)) s.cells[ref] = { s: { ...xs } };
       }
     }
     s.merges = all(doc, 'mergeCell').map((m) => m.getAttribute('ref')).filter(Boolean);

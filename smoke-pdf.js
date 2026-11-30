@@ -16,13 +16,14 @@ module.exports = (win) => {
   const shotDir = process.env.SHOTS || path.join(os.tmpdir(), 'pdf-shots');
   fs.mkdirSync(shotDir, { recursive: true });
   const shot = async (name) => { const f = path.join(shotDir, `${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
+  const ready0 = (ms = 20000) => until(`(() => { const pg = document.querySelector('.pg[data-i="0"]'); if (!pg || !pg.querySelector('.textLayer span')) return false; const r = pg.getBoundingClientRect(); const c = document.getElementById('scroller').getBoundingClientRect(); return r.bottom > c.top + 100 && r.top < c.bottom - 100; })()`, ms);
   const consoleErr = [];
   win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) { consoleErr.push(msg); if (process.env.SMOKE_DEBUG) console.log('console:', msg); } });
   const mouse = (type, x, y, extra = {}) => win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, ...extra });
   const click = async (x, y) => { mouse('mouseMove', x, y); await wait(40); mouse('mouseDown', x, y); mouse('mouseUp', x, y); await wait(120); };
-  const drag = async (x0, y0, x1, y1, steps = 8) => {
+  const drag = async (x0, y0, x1, y1, steps = 8, stepMs = 16) => {
     mouse('mouseMove', x0, y0); await wait(40); mouse('mouseDown', x0, y0);
-    for (let k = 1; k <= steps; k++) { mouse('mouseMove', x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps, { modifiers: ['leftButtonDown'] }); await wait(16); }
+    for (let k = 1; k <= steps; k++) { mouse('mouseMove', x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps, { modifiers: ['leftButtonDown'] }); await wait(stepMs); }
     mouse('mouseUp', x1, y1); await wait(150);
   };
 
@@ -118,6 +119,7 @@ module.exports = (win) => {
       check(w2 > tobj.w + 30, `redimensionar pela alça: largura ${tobj.w} -> ${w2}`);
 
       // ---------- realce de uma seleção de texto ----------
+      await js('__pdf.ctx.goTo(0); true'); check(await ready0(), 'página 1 com camada de texto pronta');
       check(await js('__pdf.selectText(0, "Capitulo")'), 'seleção programática do texto');
       check(await js('__pdf.ctx.markSelection("highlight")'), 'marcar seleção como realce');
       const hl = await js('__pdf.doc.pages[0].objs.find((o) => o.type === "highlight")');
@@ -128,8 +130,10 @@ module.exports = (win) => {
       await js('__pdf.ctx.setAnnotTool("ink")');
       let a = await js('__pdf.ctx.toClient(0, 100, 400)');
       let b = await js('__pdf.ctx.toClient(0, 260, 440)');
-      await drag(a.x, a.y, b.x, b.y, 12);
-      check(await js('__pdf.doc.pages[0].objs.some((o) => o.type === "ink" && o.strokes[0].length >= 3)'), 'traço com a caneta (ink)');
+      // sob carga o renderer funde eventos de ponteiro: passos mais lentos e até 3 tentativas
+      const inkOk = 'window.__pdf.doc.pages[0].objs.some((o) => o.type === "ink" && o.strokes[0].length >= 3)';
+      for (let k = 0; k < 3 && !(await js(inkOk)); k++) { await drag(a.x, a.y + k * 6, b.x, b.y + k * 6, 14, 30 + k * 30); await until(inkOk, 1500); }
+      check(await js(inkOk), 'traço com a caneta (ink)');
       await js('__pdf.ctx.setAnnotTool(null)');
       await js('__pdf.ctx.setAnnotTool("note")');
       a = await js('__pdf.ctx.toClient(0, 450, 150)');
@@ -159,8 +163,7 @@ module.exports = (win) => {
       await js('__pdf.ctx.insertFormula(0); true');
       check(await until('!!document.querySelector("#fxSrc")'), 'diálogo de fórmula abriu');
       await js(`(() => { const t = document.querySelector('#fxSrc'); t.value = 'e^{i\\\\pi}+1=0'; t.dispatchEvent(new Event('input')); })()`);
-      await wait(250);
-      check(await js('!!document.querySelector("#fxOut .katex")'), 'prévia ao vivo da fórmula');
+      check(await until('!!document.querySelector("#fxOut .katex")', 8000), 'prévia ao vivo da fórmula');
       await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Inserir').click()`);
       check(await until('__pdf.doc.pages[0].objs.some((o) => o.formula)', 8000), 'fórmula inserida como imagem na página');
       const fo = await js('(() => { const o = __pdf.doc.pages[0].objs.find((x) => x.formula); return { t: o.type, l: o.formula.latex, png: /^data:image[/]png/.test(o.data), w: o.w, id: o.id }; })()');
@@ -172,6 +175,7 @@ module.exports = (win) => {
       await wait(200);
 
       // ---------- editar texto existente ----------
+      await js('__pdf.ctx.goTo(0); true'); check(await ready0(), 'página 1 pronta para editar');
       await js('__pdf.ctx.openTool("edit")');
       await wait(200);
       check(await js('!!document.querySelector("#toolPanel .tp-btn")'), 'painel Editar PDF aberto');
@@ -179,10 +183,12 @@ module.exports = (win) => {
       check(await js('__pdf.ctx.pointerTool()?.id === "edittext"'), 'ferramenta Editar texto ativa');
       const it = await js('__pdf.ctx.pageText(0).then((a) => a.find((i) => /Linha 2/.test(i.str)))');
       const pc = await js(`__pdf.ctx.toClient(0, ${it.x + 20}, ${it.y + it.h / 2})`);
-      mouse('mouseMove', pc.x, pc.y); await wait(250); mouse('mouseMove', pc.x + 2, pc.y); await wait(250);
-      check(await js('!!document.querySelector(".hoverbox")'), 'caixa de destaque ao passar o mouse sobre o texto');
-      await click(pc.x, pc.y);
-      check(await until('__pdf.ctx.isEditing()', 5000), 'clique no texto existente abriu a edição');
+      let hovered = false;
+      for (let k = 0; k < 4 && !hovered; k++) { mouse('mouseMove', pc.x + (k % 2), pc.y); hovered = await until('!!document.querySelector(".hoverbox")', 4000); }
+      check(hovered, 'caixa de destaque ao passar o mouse sobre o texto' + (hovered ? '' : ' ' + await js(`JSON.stringify({ pc: ${JSON.stringify(pc)}, it: ${JSON.stringify(it)}, mounted: __pdf.ctx.mountedPages(), top: (() => { const e = document.elementFromPoint(${pc.x}, ${pc.y}); return e && (e.className || e.tagName); })(), ptool: __pdf.ctx.pointerTool()?.id, pg: (() => { const r = document.querySelector('.pg').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })(), sel: !!document.querySelector('.pg[data-i="0"] .selui'), ed: __pdf.ctx.isEditing() })`)));
+      check(await js('document.querySelectorAll(".hoverbox").length') === 1, 'uma única caixa de destaque');
+      await click(pc.x, pc.y); await until('__pdf.ctx.isEditing()', 15000); // amostrar cores renderiza a página: lento sob carga
+      check(await js('__pdf.ctx.isEditing()'), 'clique no texto existente abriu a edição' + (await js('__pdf.ctx.isEditing()') ? '' : ' ' + await js(`JSON.stringify({ ptool: __pdf.ctx.pointerTool()?.id, toast: document.getElementById('toasts').innerText, texts: __pdf.doc.pages[0].objs.filter((o) => o.type === 'text').map((o) => [!!o.cover, o.text.slice(0, 20)]), active: document.activeElement && document.activeElement.className, sel: __pdf.ctx.S.sel })`)));
       const ex = await js('(() => { const o = __pdf.doc.pages[0].objs.filter((x) => x.type === "text").pop(); return { cover: o.cover, text: o.text, size: o.size, color: o.color }; })()');
       check(ex.cover && ex.cover.w > 100 && /Linha 2 da pagina 1/.test(ex.text) && Math.abs(ex.size - 12) < 1, `texto existente virou objeto com cobertura: ${JSON.stringify(ex).slice(0, 160)}`);
       win.webContents.insertText(' (editado)');
@@ -199,6 +205,7 @@ module.exports = (win) => {
       await js('__pdf.ctx.undo()');
 
       // ---------- formulário ----------
+      await js('__pdf.ctx.setPointerTool(null); true');
       check(await until('!!document.querySelector(".pg .annotationLayer input, .pg .annotationLayer textarea")', 8000), 'campo de formulário (AnnotationLayer)');
       await js(`(() => { const i = document.querySelector('.pg .annotationLayer input, .pg .annotationLayer textarea'); i.value = 'Maria'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
       check(await until('__pdf.doc.fields.nome === "Maria"', 4000), `valor do formulário vai para doc.fields: ${await js('(async () => { const p = __pdf.ctx.pdfDoc("main"); const fo = await p.getFieldObjects(); const sm = p.annotationStorage.serializable.map; return JSON.stringify({ fo: Object.fromEntries(Object.entries(fo || {}).map(([k, v]) => [k, v.map((x) => x.id)])), st: sm ? [...sm.entries()] : null, f: __pdf.doc.fields }); })()')}`);
@@ -268,6 +275,21 @@ module.exports = (win) => {
       check(ov.sw <= ov.cw + 1, `sem rolagem horizontal da janela em 1000x700: ${JSON.stringify(ov)}`);
       await shot('pdf-6-1000x700');
       win.setSize(1400, 920);
+
+      // ---------- logo do modo no topo do menu lateral volta ao início (pergunta antes se houver alterações) ----------
+      check(await js('!!document.querySelector("#tabs .rail-top .rail-home .app-icon")'), 'logo do modo é um botão no topo do menu lateral');
+      await js(`__pdf.ctx.addObj(0, { type: 'rect', x: 300, y: 500, w: 50, h: 30, stroke: '#A4133C', width: 2 }); true`);
+      check(await js('__pdf.ctx.S.dirty'), 'documento marcado como alterado');
+      await js('document.querySelector("#tabs .rail-home").click(); true');
+      check(await until('!!document.querySelector(".dlg-foot")', 4000) && /salvar as altera/i.test(await js('document.body.innerText')), 'logo com alterações pergunta se deseja salvar');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click(); true`);
+      await wait(400);
+      check(/pdf\.html/.test(win.webContents.getURL()), 'Cancelar mantém o PDF aberto');
+      await js('__pdf.ctx.undo(); true');
+      await js('__pdf.ctx.S.dirty = false; true');
+      await js('document.querySelector("#tabs .rail-home").click(); true');
+      let toStart = false; for (let k = 0; k < 40 && !toStart; k++) { await wait(250); toStart = /start\.html/.test(win.webContents.getURL()); }
+      check(toStart, 'logo sem alterações volta à tela inicial');
 
       const ignorable = consoleErr.filter((m) => !/Autofill|DevTools|Electron Security Warning/i.test(m));
       check(!ignorable.length, `sem erros no console${ignorable.length ? `: ${ignorable.slice(0, 5).join(' || ')}` : ''}`);

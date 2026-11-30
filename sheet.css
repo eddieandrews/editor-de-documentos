@@ -131,3 +131,9 @@ html body.shell.sheetmode #sbMode { min-width: 0; }
 html body.shell.sheetmode .group .gbody.rows { flex-direction: row; gap: 14px; }
 html body.shell.sheetmode .sm i.chev { width: 10px; height: 10px; margin-left: -2px; opacity: .7; }
 html body.shell.sheetmode .sm:has(> i.chev) { padding: 0 5px; gap: 3px; }
+
+/* fórmula LaTeX flutuante: a imagem preenche a caixa (sem isso ela transborda no tamanho natural do PNG) */
+.chart-box.formula-box { background: transparent; border-color: transparent; box-shadow: none; cursor: move; }
+.chart-box.formula-box:hover { border-color: #d0d0d0; }
+.chart-box.formula-box.sel { border-color: var(--accent, #217346); box-shadow: 0 0 0 1px var(--accent, #217346); }
+.chart-box.formula-box img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }

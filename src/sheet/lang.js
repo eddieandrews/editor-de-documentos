@@ -228,3 +228,24 @@ export function shiftRows(formula, dr) {
     return n < 1 ? '#REF!' : `${ca}${col}${n}`;
   }))).join('');
 }
+
+// TEXTO(valor; formato): o formato vem no padrão do Excel em português (0,00 / #.##0,00 / dd/mm/aaaa)
+export function textFn(v, fmt) {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'boolean') return v ? 'VERDADEIRO' : 'FALSO';
+  if (v === null || v === undefined) v = 0;
+  const hasAmPm = /am\/pm|a\/p/i.test(String(fmt));
+  let en = '';
+  const f = String(fmt);
+  for (let i = 0; i < f.length; i++) {
+    const ch = f[i];
+    if (ch === '"') { const j = f.indexOf('"', i + 1); const end = j < 0 ? f.length : j + 1; en += f.slice(i, end); i = end - 1; continue; }
+    if (ch === '[') { const j = f.indexOf(']', i); const end = j < 0 ? f.length : j + 1; en += f.slice(i, end); i = end - 1; continue; }
+    if (ch === '\\') { en += f.slice(i, i + 2); i++; continue; }
+    if (ch === '.') en += ',';
+    else if (ch === ',') en += '.';
+    else if ((ch === 'a' || ch === 'A') && !hasAmPm) en += 'y';
+    else en += ch;
+  }
+  return numfmt.format(en, v, LOCALE);
+}

@@ -803,7 +803,7 @@ const menus = {
   newSlide: (a) => layoutGallery(a, (l) => addSlide(l)),
   layout: (a) => layoutGallery(a, setLayout),
   font: async (a) => {
-    fontList ||= await window.api.listFonts().catch(() => FONTS_DEFAULT);
+    fontList ||= await window.api.listFonts().then((r) => (Array.isArray(r) ? r : [...new Set([...(r?.system || []), ...(r?.cloud || []).map((f) => f.family)])].sort((a, b) => a.localeCompare(b, 'pt-BR')))).catch(() => FONTS_DEFAULT);
     const t = themeOf(deck);
     const item = (f) => ({ label: f, style: `font-family:"${f}"`, run: () => setFont(f) });
     menu(a, [{ head: 'Fontes do Tema' }, { label: t.fontTitle, sub: 'Títulos', style: `font-family:"${t.fontTitle}"`, run: () => setFont(t.fontTitle) }, { label: t.fontBody, sub: 'Corpo', style: `font-family:"${t.fontBody}"`, run: () => setFont(t.fontBody) }, '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(item)]);
@@ -1253,6 +1253,8 @@ for (const id of ['usePresenter', 'showOther', 'loopShow']) {
 }
 $('zoom').addEventListener('input', () => { stage.setZoom(+$('zoom').value / 100); $('zoomPct').textContent = `${$('zoom').value}%`; });
 // galerias de uma linha (sem barra de rolagem): a roda do mouse rola na horizontal
+// galerias roláveis: esmaece a borda que ainda tem itens escondidos
+for (const g of ['themeGallery', 'transGallery', 'animGallery']) { const el = $(g); const fade = () => { el.classList.toggle('fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2); el.classList.toggle('fade-l', el.scrollLeft > 2); }; el.addEventListener('scroll', fade, { passive: true }); new ResizeObserver(fade).observe(el); new MutationObserver(fade).observe(el, { childList: true }); }
 for (const g of ['themeGallery', 'transGallery', 'animGallery', 'styleGallery']) $(g).addEventListener('wheel', (e) => { if (e.deltaY && !e.shiftKey && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) { e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY; } }, { passive: false });
 $('stage').addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); stage.setZoom(stage.zoom + (e.deltaY < 0 ? 0.1 : -0.1)); syncUI(); }, { passive: false });
 $('doctitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { updateTitle(); e.target.blur(); } });

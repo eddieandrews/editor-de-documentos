@@ -28,6 +28,17 @@ module.exports = (win) => {
       await ok(`!document.querySelector('#recDocs, #recTex, .cols') && document.getElementById('projects').hidden`, 'a tela inicial ainda mostra recentes');
       await shot('s1-ferramentas');
 
+      // 1b) cada cartão abre a tela de projetos (com Novo/Abrir/pesquisa) e o botão voltar retorna
+      for (const id of ['word', 'sheet', 'slides', 'latex', 'pdf', 'board']) {
+        await run(`document.querySelector('#modes [data-tool="${id}"]').click(); true`);
+        await wait(700);
+        await ok(`!document.getElementById('projects').hidden && document.getElementById('tools').hidden && document.getElementById('pjTitle').textContent.trim().length > 0 && !!document.getElementById('pjNew') && !!document.getElementById('pjOpen')`, `cartão ${id}: tela de projetos incompleta`);
+        await ok(`document.getElementById('pjTitle').getBoundingClientRect().width > 0 && document.getElementById('pjNew').getBoundingClientRect().width > 0`, `cartão ${id}: título/botão Novo invisíveis`);
+        await run(`document.getElementById('back').click(); true`);
+        await wait(250);
+        await ok(`document.getElementById('projects').hidden && !document.getElementById('tools').hidden`, `cartão ${id}: voltar não funcionou`);
+      }
+
       // 2) clicar numa ferramenta mostra a tela de projetos
       await run(`document.querySelector('#modes [data-tool="sheet"]').click(); true`);
       await wait(800);

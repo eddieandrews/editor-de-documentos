@@ -7,6 +7,7 @@ const { exportDocx } = require('./docx/export');
 const { importDocx } = require('./docx/import');
 
 module.exports = (win) => {
+  if (process.env.QA_DOCS) return require('./scripts/qa-docs')(win);
   const errors = [];
   const check = (c, m) => { if (!c) errors.push(m); };
   const fail = (m) => { console.error('FALHOU:', m); process.exit(1); };
@@ -487,6 +488,24 @@ module.exports = (win) => {
       check(pdf.subarray(0, 4).toString() === '%PDF', 'PDF inválido');
       check(pdfPages >= 3, `PDF com ${pdfPages} página(s)`);
       fs.writeFileSync(path.join(os.tmpdir(), 'smoke.pdf'), pdf);
+
+      // ---------- logo do trilho: volta à tela inicial (pergunta se há alterações) ----------
+      await run(`window.__editor.chain().focus('end').insertContent(' sujo').run(); true`);
+      await wait(300);
+      check(await run(`window.__app.dirty === true && !!document.querySelector('.rail-home')`), 'logo do trilho ausente / documento não sujo');
+      await run(`document.querySelector('.rail-home').click(); true`);
+      await wait(400);
+      check(await run(`/Deseja salvar/.test(document.querySelector('.dialog')?.textContent || '')`), 'logo com alterações não perguntou se deseja salvar');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find(b => b.textContent === 'Cancelar').click(); true`);
+      await wait(400);
+      check(await run(`!!window.__editor && !document.querySelector('.dialog')`), 'Cancelar deveria permanecer no documento');
+      const toStart = new Promise((r) => win.webContents.once('did-finish-load', r));
+      await run(`document.querySelector('.rail-home').click(); true`);
+      await wait(400);
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find(b => b.textContent === 'Não Salvar').click(); true`);
+      await toStart;
+      await wait(600);
+      check(await run(`!!document.getElementById('tools') && !document.getElementById('tools').hidden && !!document.querySelector('#modes [data-tool="word"]')`), 'logo não levou à tela inicial');
 
       if (errors.length) fail('\n - ' + errors.join('\n - '));
       console.log(`SMOKE OK (páginas na tela: ${pg.pages}, PDF: ${pdfPages}) -> ${out}`);

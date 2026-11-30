@@ -215,6 +215,7 @@ module.exports = (win) => {
           c = await cnt();
           check(c.step === k + 1 && c.el === [2, 1, 0, 0, 0, 0][k] && c.li === [3, 3, 3, 2, 1, 0][k], `passo ${k + 1}: ${JSON.stringify(c)}`);
         }
+        check(await js('getComputedStyle(document.body).backgroundColor', sw2) === 'rgb(0, 0, 0)', 'apresentação com fundo preto (sem herdar o tema claro)');
         const op = await js('[...document.querySelectorAll(".frame .txi li")].map((l) => getComputedStyle(l).opacity).join()', sw2);
         check(op === '1,1,1', `os 3 tópicos ficaram visíveis: ${op}`);
         await animShot('show-bullets', sw2);
@@ -317,6 +318,33 @@ module.exports = (win) => {
         for (let k = 0; k < 6; k++) { await js(`__slides.goTo(${k * 5})`); await wait(150); }
         await shot('slides-real-25');
       }
+
+      // menu de fontes abre (lista do sistema) e Esc fecha qualquer menu; gaveta Arquivo em cartão claro; logo volta à tela inicial
+      await js("document.querySelector('.tab[data-tab=\"home\"]').click()");
+      await wait(250);
+      await js("document.querySelector('[data-menu=\"font\"]').click()");
+      check(await until('document.querySelectorAll(".menu button").length > 20', 4000), 'menu de fontes abriu');
+      key(win, 'Escape'); await wait(200);
+      check(await js('document.querySelectorAll(".menu").length') === 0, 'Esc fecha o menu aberto');
+      await js("document.querySelector('.tab[data-tab=\"file\"]').click()");
+      await wait(700);
+      st = await js('(() => { const c = getComputedStyle(document.querySelector(".bs-nav")).backgroundColor.match(/[0-9]+/g).map(Number); return c[0] + c[1] + c[2]; })()');
+      check(st > 600, 'gaveta Arquivo com fundo claro: ' + st);
+      await js('__slides.actions.closeBackstage()');
+      await wait(300);
+      await js('__slides.act(() => { __slides.deck.slides[0].notes = "x"; })');
+      check(await js('__slides.S.dirty'), 'documento sujo antes do logo');
+      await js('document.querySelector(".rail-home").click()');
+      check(await until('[...document.querySelectorAll(".dialog button")].some((b) => b.textContent === "Cancelar")', 4000), 'logo do menu lateral pergunta se salva (documento sujo)');
+      await js('[...document.querySelectorAll(".dialog button")].find((b) => b.textContent === "Cancelar").click()');
+      await wait(400);
+      check(await js('!!window.__slides && location.pathname.endsWith("slides.html")'), 'Cancelar permanece no modo Apresentações');
+      const goneStart = new Promise((r) => win.webContents.once('did-navigate', (_e, url) => r(url)));
+      await js('document.querySelector(".rail-home").click()');
+      await until('[...document.querySelectorAll(".dialog button")].some((b) => b.textContent === "Não Salvar")', 4000);
+      await js('[...document.querySelectorAll(".dialog button")].find((b) => b.textContent === "Não Salvar").click()');
+      const url = await Promise.race([goneStart, wait(8000).then(() => '')]);
+      check(/start.html/.test(url), 'logo leva à tela inicial: ' + url);
       const ignorable = consoleErr.filter((m) => !/Autofill|DevTools|Electron Security Warning/i.test(m));
       check(!ignorable.length, `sem erros no console${ignorable.length ? `: ${ignorable.slice(0, 5).join(' || ')}` : ''}`);
     } catch (e) {

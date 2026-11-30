@@ -94,7 +94,8 @@ export default {
           clearHover();
           const first = b.lines[0].items[0];
           const size = Math.round(b.lines.reduce((a, l) => a + l.size, 0) / b.lines.length * 10) / 10;
-          const col = await sampleColors(ctx, page, b);
+          // se a renderização demorar (página ocupada), segue com preto sobre branco em vez de deixar o clique sem resposta
+          const col = await Promise.race([sampleColors(ctx, page, b), new Promise((r) => setTimeout(() => r({ fg: '#000000', bg: '#ffffff' }), 2500))]);
           const pad = 1;
           const n = b.lines.length;
           // entrelinha real do bloco (para o texto novo não ficar mais apertado que o original)

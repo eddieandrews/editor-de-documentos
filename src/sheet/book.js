@@ -1,5 +1,5 @@
 // Pasta de trabalho: conteúdo e cálculo no HyperFormula; estilos, larguras, mesclagens etc. aqui.
-import { HyperFormula, FunctionPlugin, FunctionArgumentType } from 'hyperformula';
+import { HyperFormula, FunctionPlugin, FunctionArgumentType, CellError, ErrorType } from 'hyperformula';
 
 // N() do HyperFormula só lê o primeiro valor de um intervalo; o Excel 365 e o Google aplicam a cada célula
 class VectorN extends FunctionPlugin {
@@ -8,8 +8,16 @@ class VectorN extends FunctionPlugin {
   }
 }
 VectorN.implementedFunctions = { N: { method: 'n', parameters: [{ argumentType: FunctionArgumentType.SCALAR }] } };
+// TEXT() do HyperFormula não entende o formato brasileiro (0,00 / #.##0,00 / aaaa) nem multiplica por 100 em %
+class PtText extends FunctionPlugin {
+  text(ast, state) {
+    return this.runFunction(ast.args, state, this.metadata('TEXT'), (v, f) => { try { return textFn(v, f); } catch { return new CellError(ErrorType.VALUE); } });
+  }
+}
+PtText.implementedFunctions = { TEXT: { method: 'text', parameters: [{ argumentType: FunctionArgumentType.SCALAR }, { argumentType: FunctionArgumentType.STRING }] } };
+try { HyperFormula.unregisterFunction('TEXT'); HyperFormula.registerFunction('TEXT', PtText, { enGB: 'TEXT', ptPT: 'TEXTO' }); } catch { /* já registrado */ }
 try { HyperFormula.unregisterFunction('N'); HyperFormula.registerFunction('N', VectorN, { enGB: 'N', ptPT: 'N' }); } catch { /* já registrado */ }
-import { parseInput, formatValue, editText, colName, parseRange, rangeText, addr, shiftRows } from './lang.js';
+import { parseInput, formatValue, textFn, editText, colName, parseRange, rangeText, addr, shiftRows } from './lang.js';
 
 export const DEFAULT_W = 72;   // largura padrão de coluna (px), como no Excel 100%
 export const DEFAULT_H = 20;   // altura padrão de linha (px)
@@ -23,7 +31,7 @@ function newSheet(name) {
 
 export class Book {
   constructor() {
-    this.hf = HyperFormula.buildEmpty({ licenseKey: 'gpl-v3', maxRows: MAX_ROWS, maxColumns: MAX_COLS, useArrayArithmetic: true, dateFormats: ['DD/MM/YYYY', 'DD/MM/YY'], nullDate: { year: 1899, month: 12, day: 30 }, leapYear1900: true, smartRounding: true });
+    this.hf = HyperFormula.buildEmpty({ licenseKey: 'gpl-v3', maxRows: MAX_ROWS, maxColumns: MAX_COLS, useArrayArithmetic: true, dateFormats: ['DD/MM/YYYY', 'DD/MM/YY'], nullDate: { year: 1899, month: 12, day: 30 }, leapYear1900: false, smartRounding: true });
     this.cver = 0; // muda sempre que o conteúdo (valores/fórmulas) muda
     for (const m of ['setCellContents', 'setSheetContent', 'paste', 'cut', 'addRows', 'removeRows', 'addColumns', 'removeColumns', 'setRowOrder', 'moveCells', 'moveRows', 'moveColumns', 'clearSheet', 'addNamedExpression', 'removeNamedExpression']) {
       const orig = this.hf[m]?.bind(this.hf);
@@ -93,6 +101,11 @@ export class Book {
     const p = st?.fmt === '@' ? { value: text === '' ? null : `'${text}` } : parseInput(text);
     this.hf.setCellContents({ sheet: this.sid(), row: r, col: c }, [[p.value]]);
     if (p.format && (!st?.fmt || st.fmt === 'General')) this.setStyle(r, c, { fmt: p.format });
+    else if (typeof p.value === 'string' && p.value[0] === '=' && (!st?.fmt || st.fmt === 'General')) {
+      // como o Excel: fórmulas que devolvem data ganham formato de data
+      const m = /^=\s*(TODAY|NOW|DATE|DATEVALUE|EDATE|EOMONTH|WORKDAY|TIME)\s*\(/i.exec(p.value);
+      if (m) this.setStyle(r, c, { fmt: /^(NOW)$/i.test(m[1]) ? 'dd/mm/yyyy hh:mm' : /^TIME$/i.test(m[1]) ? 'hh:mm' : 'dd/mm/yyyy' });
+    }
   }
   setRaw(r, c, v, i = this.active) { this.hf.setCellContents({ sheet: this.sid(i), row: r, col: c }, [[v]]); }
   // vários valores de uma vez (colar, preencher): matriz de valores brutos

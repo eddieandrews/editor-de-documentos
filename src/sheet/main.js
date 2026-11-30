@@ -459,7 +459,7 @@ function fillRange(from, to) {
       let src = raws.map((v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v));
       const fmt = styles[0]?.fmt;
       // número sozinho: copia (data: avança um dia), como o Excel
-      if (src.length === 1 && typeof src[0] === 'number') src = isDateFormat(fmt) ? [src[0], src[0] + 1] : [src[0], src[0]];
+      if (src.length === 1 && typeof src[0] === 'number') src = isDateFormat(fmt) ? (back ? [src[0], src[0] + 1] : [src[0] - 1, src[0]]) : [src[0], src[0]];
       const vals = series(src.filter((v) => v !== null && v !== undefined).length ? src : [null], n, back);
       book.batch(() => targets.forEach(([r, c], k) => book.setRaw(r, c, vals[k] ?? null)));
     }
@@ -652,7 +652,10 @@ function colorMenu(anchor, onPick, noneLabel) {
 let fontList = null;
 const menus = {
   font: async (a) => {
-    fontList ||= await window.api.listFonts().catch(() => FONTS_DEFAULT);
+    if (!fontList) {
+      const r = await window.api.listFonts().catch(() => null);
+      fontList = Array.isArray(r) ? r : [...(r?.cloud || []), ...(r?.system || [])].map((f) => (typeof f === 'string' ? f : f?.family || f?.name)).filter(Boolean);
+    }
     menu(a, [{ head: 'Fontes do Tema' }, ...['Aptos Narrow', 'Aptos'].map(fontItem), '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(fontItem)]);
   },
   size: (a) => menu(a, SIZES.map((s) => ({ label: String(s), run: () => styleSel({ size: s }) }))),

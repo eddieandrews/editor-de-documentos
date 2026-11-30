@@ -363,6 +363,17 @@ module.exports = (win) => {
       await B(`B.fit(); true`);
       await shot('board-11-final');
 
+      // logo do modo no topo do menu lateral volta ao início (pergunta antes se houver alterações)
+      check(await js(`!!document.querySelector('#tabs .rail-top .rail-home .app-icon')`), 'logo do modo é um botão no topo do menu lateral');
+      await B(`B.setDirty(true); document.querySelector('#tabs .rail-home').click(); true`);
+      check(await until(`!!document.querySelector('.dlg-foot')`, 4000) && /salvar as altera/i.test(await js('document.body.innerText')), 'logo com alterações pergunta se deseja salvar');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click(); true`);
+      await wait(400);
+      check(/board\.html/.test(win.webContents.getURL()), 'Cancelar mantém o quadro aberto');
+      await B(`B.setDirty(false); document.querySelector('#tabs .rail-home').click(); true`);
+      let toStart = false; for (let k = 0; k < 40 && !toStart; k++) { await wait(250); toStart = /start\.html/.test(win.webContents.getURL()); }
+      check(toStart, 'logo sem alterações volta à tela inicial');
+
       check(consoleErr.length === 0, `sem erros no console${consoleErr.length ? ': ' + consoleErr.slice(0, 3).join(' | ') : ''}`);
       if (errors.length) { console.error(`FALHOU: ${errors.length} verificação(ões)`); app.exit(1); return; }
       console.log('SMOKE BOARD OK');

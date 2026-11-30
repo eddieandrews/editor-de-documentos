@@ -1,5 +1,5 @@
 // Faixa de opções, menus, diálogos, GitHub, histórico, busca e tela Arquivo do modo LaTeX.
-import { gotoLine, openSearchPanel } from '@codemirror/search';
+import { openSearchPanel } from '@codemirror/search';
 import { toggleComment, indentMore, indentLess, undo, redo } from '@codemirror/commands';
 import { foldCode, unfoldCode } from '@codemirror/language';
 import { S, $, call, flash, ENGINE_NAMES, projectFiles, on } from './state.js';
@@ -60,7 +60,8 @@ export const actions = {
   fold: () => { if (!foldCode(ed().view)) unfoldCode(ed().view); },
   toggleSidebar: () => { const c = $('showSidebar'); c.checked = !c.checked; c.dispatchEvent(new Event('change')); },
   find: () => { ed().view.focus(); openSearchPanel(ed().view); },
-  gotoLine: () => { ed().view.focus(); gotoLine(ed().view); },
+  // diálogo próprio (o painel do CodeMirror quebra ao trocar de arquivo com ele aberto)
+  gotoLine: () => textDialog('Ir para a Linha', `Número da linha (1 a ${ed().view.state.doc.lines}):`, String(ed().view.state.doc.lineAt(ed().view.state.selection.main.head).number), (v) => { const n = parseInt(v, 10); if (n > 0) ed().gotoLine(n); }),
   projectSearch: (q) => projectSearch(typeof q === 'string' ? q : ''),
   inlineMath: W('$', '$', 'x'),
   symbols: () => symbolsDialog(),
