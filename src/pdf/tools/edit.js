@@ -125,6 +125,7 @@ export default {
         mk('text', 'textBox', 'Adicionar texto', 'Clique na página para escrever', () => A.setTool(A.current() === 'text' ? null : 'text')),
         mk('edittext', 'textCursor', 'Editar texto', 'Clique em um trecho existente para editá-lo', () => (A.current() === 'edittext' || ctx.pointerTool()?.id === 'edittext' ? ctx.setPointerTool(null) : startEditExisting())),
         mk('image', 'imageAdd', 'Adicionar imagem', 'Inserir imagem do computador (também dá para colar ou arrastar)', pickImage),
+        mk('formula', 'sigma', 'Fórmula LaTeX', 'Inserir uma fórmula matemática escrita em LaTeX (duplo clique reabre para editar)', () => { if (ctx.S.loaded) ctx.insertFormula(ctx.S.cur); }),
         mk('whiteout', 'whiteout', 'Tarja branca', 'Cobre uma área com um retângulo branco', () => A.setTool(A.current() === 'whiteout' ? null : 'whiteout')),
         mk('link', 'linkAdd', 'Link', 'Arraste uma área e escolha o destino', () => A.setTool(A.current() === 'link' ? null : 'link')),
       )),

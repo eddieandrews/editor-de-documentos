@@ -26,7 +26,8 @@ module.exports = function register(ipcMain, getWin) {
   });
   const settingsOf = (root) => {
     const d = load();
-    return { engine: 'pdflatex', main: null, autoCompile: true, haltOnError: false, ...(d.projects[root] || {}) };
+    // links clicáveis no PDF: ligados em projetos novos; projetos antigos (sem a opção gravada) continuam como estavam
+    return { engine: 'pdflatex', main: null, autoCompile: true, haltOnError: false, links: d.projects[root] ? 'off' : 'hidelinks', ...(d.projects[root] || {}) };
   };
 
   // ---------- projetos ----------
@@ -52,11 +53,36 @@ module.exports = function register(ipcMain, getWin) {
     const r = await dialog.showOpenDialog(getWin(), { title: 'Abrir projeto LaTeX (pasta)', defaultPath: projectsDir(), properties: ['openDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
-  handle('latex:create', ({ template, name }) => P.createProject(uniqueDir(name), template, name));
+  handle('latex:create', ({ template, name }) => {
+    const dir = P.createProject(uniqueDir(name), template, name);
+    // pasta nova: descarta configurações guardadas de um projeto antigo que tinha o mesmo caminho
+    const d = load();
+    if (d.projects[dir]) { delete d.projects[dir]; save(d); }
+    return dir;
+  });
   handle('latex:copy', ({ root, name }) => {
     const dir = uniqueDir(name || `${path.basename(root)} (cópia)`);
     fs.cpSync(root, dir, { recursive: true, filter: (src) => !src.includes(`${path.sep}${C.OUT}`) });
     return dir;
+  });
+  // Exclui um projeto: move a pasta para a Lixeira (shell.trashItem) e tira dos recentes. Chamável também pela janela de projetos.
+  // Canal: 'latex:delete-project' com { path } (ou { root }); devolve { ok: true, value: { path } }.
+  handle('latex:delete-project', async ({ path: p, root }) => {
+    const dir = path.resolve(String(p || root || ''));
+    if (!p && !root) throw new Error('Informe a pasta do projeto.');
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('Pasta do projeto não encontrada.');
+    const norm = (x) => path.resolve(x).toLowerCase();
+    const protectedDirs = [path.parse(dir).root, projectsDir(), app.getPath('home'), app.getPath('documents'), app.getPath('desktop'), app.getPath('downloads'), app.getPath('userData')].map(norm);
+    if (protectedDirs.includes(norm(dir))) throw new Error('Esta pasta não pode ser excluída por aqui.');
+    const d = load();
+    const known = d.recent.some((r) => norm(r.root) === norm(dir)) || Object.keys(d.projects).some((k) => norm(k) === norm(dir));
+    const insideProjects = norm(dir).startsWith(norm(projectsDir()) + path.sep);
+    if (!known && !insideProjects && !P.findMain(dir)) throw new Error('A pasta não parece ser um projeto LaTeX.');
+    await shell.trashItem(dir);
+    d.recent = d.recent.filter((r) => norm(r.root) !== norm(dir));
+    for (const k of Object.keys(d.projects)) if (norm(k) === norm(dir)) delete d.projects[k];
+    save(d);
+    return { path: dir };
   });
   handle('latex:import-zip', async () => {
     const r = await dialog.showOpenDialog(getWin(), { title: 'Enviar projeto (.zip)', filters: [{ name: 'Arquivo ZIP', extensions: ['zip'] }], properties: ['openFile'] });
@@ -99,10 +125,10 @@ module.exports = function register(ipcMain, getWin) {
 
   // ---------- compilação ----------
   let running = null;
-  handle('latex:compile', async ({ root, main, engine, halt }) => {
+  handle('latex:compile', async ({ root, main, engine, halt, links }) => {
     if (!main) throw new Error('Nenhum documento principal (.tex com \\documentclass) foi encontrado. Escolha um em Compilar > Documento Principal.');
     if (running) await running.catch(() => {});
-    running = C.compile(root, main, engine, { halt });
+    running = C.compile(root, main, engine, { halt, links });
     const r = await running;
     running = null;
     return { ...r, pdfData: r.pdf ? fs.readFileSync(r.pdf) : null };

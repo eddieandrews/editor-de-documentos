@@ -119,6 +119,8 @@ export const actions = {
   openExternalFile: () => call('latex:open-external', { root: S.root, file: S.file }),
   closeBackstage: () => closeBackstage(),
   copyProject: () => copyProject(),
+  deleteProject: () => needProject() && deleteProjectDialog(S.root, S.name),
+  toggleVisual: () => setViewMode(ed().visual ? 'code' : 'visual'),
   closeProject: () => { flushSave().then(() => { clearProject(); openBackstage('home'); }); },
   goStart: () => flushSave().then(() => window.api.switchMode('start')),
   goSlides: () => flushSave().then(() => window.api.switchMode('slides')),
@@ -689,6 +691,31 @@ export function newProjectDialog(template = 'blank') {
     ],
   });
 }
+// ---------- modo do editor: Código | Visual ----------
+export function setViewMode(mode) {
+  ed().setOption('visual', mode === 'visual');
+  document.querySelectorAll('#viewMode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  try { localStorage.setItem('latex-mode', mode); } catch { /* indisponível */ }
+}
+
+// ---------- excluir projeto ----------
+export function deleteProjectDialog(root, name) {
+  dialog({
+    title: 'Excluir Projeto', width: 460,
+    body: `<div style="line-height:1.5">Excluir o projeto <b>${esc(name || root)}</b> e todos os seus arquivos?<br><small style="color:#616161">${esc(root)}</small><br><br><b>Esta ação não pode ser desfeita aqui.</b> A pasta será movida para a Lixeira do sistema e o projeto sairá da lista de recentes.</div>`,
+    buttons: [
+      { label: 'Excluir projeto', primary: true, run: async () => {
+        try {
+          if (S.root === root) { await flushSave(); clearProject(); }
+          await call('latex:delete-project', { path: root });
+          flash('Projeto movido para a Lixeira');
+          if (!S.root) openBackstage('home'); else if (!$('backstage').hidden) showBs('home');
+        } catch (e) { alertBox('Excluir projeto', e.message); }
+      } },
+      { label: 'Cancelar', cancel: true },
+    ],
+  });
+}
 function copyProject() {
   if (!needProject()) return;
   textDialog('Fazer uma Cópia', 'Nome da cópia:', `${S.name} (cópia)`, (name) => flushSave().then(() => call('latex:copy', { root: S.root, name })).then((root) => { closeBackstage(); return openProject(root); }).then(refreshGit).catch(fail('Copiar projeto')));
@@ -720,7 +747,7 @@ async function showBs(pane) {
   const tiles = `<div class="bs-tiles">${tile('blank', 'Projeto em branco', 'main.tex com o básico', TEX)}${tile('example', 'Projeto de exemplo', 'Equações, tabela e bibliografia', TEX)}${tile('github', 'Importar do GitHub', 'Clonar um repositório', '<i data-icon="open" style="width:48px;height:48px"></i>')}${tile('zip', 'Enviar projeto', 'A partir de um .zip', '<i data-icon="rowAbove" style="width:48px;height:48px"></i>')}${tile('folder', 'Abrir pasta', 'Projeto que já está no PC', '<i data-icon="open" style="width:48px;height:48px"></i>')}</div>`;
   const recents = async () => {
     const list = await call('latex:recent').catch(() => []);
-    return list.length ? list.map((r) => `<button class="bs-big" data-root="${esc(r.root)}" style="width:min(640px,100%)"><span style="font:600 14px Cambria,serif;color:var(--accent,#185abd);width:32px">TeX</span><span><b>${esc(r.name)}</b><br><small style="color:#616161">${esc(r.root)}</small></span></button>`).join('') : '<div style="color:#616161">Nenhum projeto recente.</div>';
+    return list.length ? list.map((r) => `<div class="bs-row" style="display:flex;gap:6px;align-items:center;width:min(700px,100%)"><button class="bs-big" data-root="${esc(r.root)}" style="flex:1;min-width:0"><span style="font:600 14px Cambria,serif;color:var(--accent,#185abd);width:32px">TeX</span><span><b>${esc(r.name)}</b><br><small style="color:#616161">${esc(r.root)}</small></span></button><button class="btn" data-del-root="${esc(r.root)}" data-del-name="${esc(r.name)}" title="Excluir este projeto (vai para a Lixeira)">Excluir</button></div>`).join('') : '<div style="color:#616161">Nenhum projeto recente.</div>';
   };
   const h = new Date().getHours();
   if (pane === 'home') c.innerHTML = `<h1>${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}</h1><h2>Novo projeto LaTeX</h2>${tiles}<h2>Projetos recentes</h2>${await recents()}`;
@@ -735,7 +762,7 @@ async function showBs(pane) {
       <div>Arquivos</div><div>${projectFiles().length}</div><div>Páginas do PDF</div><div>${S.pdf.pageCount || '—'}</div>
       <div>Palavras</div><div>${wc ? (wc.words + wc.headers + wc.captions).toLocaleString('pt-BR') : '—'}</div>
       <div>GitHub</div><div>${S.git?.repo ? esc(S.git.github || S.git.remote || 'repositório local') : 'não vinculado'}</div></div>
-      <h2>Pasta</h2><button class="bs-big" data-do="showFolder"><i data-icon="open"></i>Abrir pasta do projeto no Explorador</button>`;
+      <h2>Pasta</h2><button class="bs-big" data-do="showFolder"><i data-icon="open"></i>Abrir pasta do projeto no Explorador</button><h2>Excluir</h2><button class="bs-big" data-do="delete-project"><i data-icon="deleteTable"></i><span><b>Excluir este projeto...</b><br><small style="color:#616161">Move a pasta para a Lixeira</small></span></button>`;
   } else if (pane === 'download') {
     c.innerHTML = '<h1>Baixar</h1><button class="bs-big" data-do="pdf"><i data-icon="pdf"></i><span><b>PDF</b><br><small style="color:#616161">O documento compilado</small></span></button><button class="bs-big" data-do="zip-out"><i data-icon="open"></i><span><b>Código-fonte (.zip)</b><br><small style="color:#616161">Todos os arquivos do projeto</small></span></button>';
   } else if (pane === 'github') {
@@ -789,6 +816,8 @@ export function initUI() {
     if (fn) { closeMenu(); fn(); }
   });
   $('bsContent').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del-root]');
+    if (del) { deleteProjectDialog(del.dataset.delRoot, del.dataset.delName); return; }
     const b = e.target.closest('[data-do], [data-root]');
     if (!b) return;
     if (b.dataset.root) { closeBackstage(); $('backstage').hidden = true; openProject(b.dataset.root).then(refreshGit).catch(fail('Abrir projeto')); return; }
@@ -797,6 +826,7 @@ export function initUI() {
       blank: () => newProjectDialog('blank'), example: () => newProjectDialog('example'), github: ghImportDialog, zip: importZip, folder: openFolder,
       pdf: actions.downloadPdf, 'zip-out': () => call('latex:save-zip', { root: S.root }).then((p) => p && flash(`ZIP salvo em ${p}`)).catch(fail('Baixar')),
       showFolder: () => call('latex:show-folder', { root: S.root }),
+      'delete-project': actions.deleteProject,
       'gh-pull': () => { closeBackstage(); ghPull(); }, 'gh-push': () => { closeBackstage(); ghPushDialog(); }, 'gh-open': actions.ghOpen,
       'gh-create': () => { closeBackstage(); ghCreateDialog(); }, 'gh-link': () => { closeBackstage(); ghLinkDialog(); }, 'gh-account': () => ghAccountDialog(),
     };
@@ -810,6 +840,8 @@ export function initUI() {
   $('autoCompile2').addEventListener('change', toggleAuto);
   $('haltOnError').addEventListener('change', (e) => setSettings({ haltOnError: e.target.checked }));
   $('engine').addEventListener('change', (e) => setSettings({ engine: e.target.value }).then(compile));
+  $('pdfLinks').addEventListener('change', (e) => setSettings({ links: e.target.value }).then(compile));
+  $('viewMode').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setViewMode(b.dataset.mode); });
   $('mainFile').addEventListener('change', (e) => setSettings({ main: e.target.value }).then(compile));
   $('showSidebar').addEventListener('change', (e) => document.body.classList.toggle('no-side', !e.target.checked));
   $('optComplete').addEventListener('change', (e) => ed().setOption('complete', e.target.checked));
@@ -822,6 +854,7 @@ export function initUI() {
   $('edTheme').addEventListener('change', (e) => { applyTheme(e.target.value); savePref('theme', e.target.value); });
   applyFont(pref('font', '14'));
   applyTheme(pref('theme', 'light'));
+  setViewMode(pref('mode', 'code'));
   $('sbPos').addEventListener('click', actions.gotoLine);
   $('sbCompile').addEventListener('click', () => toggleLogs(true));
   $('sbGit').addEventListener('click', () => selectTab('github'));

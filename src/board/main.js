@@ -92,7 +92,7 @@ const act = {
   present: () => presenter.start({ fullscreen: true }), presentHere: () => presenter.start({ fullscreen: true, from: B.fi }),
   home: () => goMode('start'),
   palette: () => import('../paletteDialog.js').then((m) => m.openPaletteDialog()),
-  insertImage: () => B.pickImages(), insertPdf: () => B.pickPdf(),
+  insertImage: () => B.pickImages(), insertFormula: () => B.insertFormula(), insertPdf: () => B.pickPdf(),
   prevFrame: () => B.gotoFrame(B.fi - 1), nextFrame: () => B.gotoFrame(B.fi + 1), addFrame: () => B.addFrame(), dupFrame: () => B.dupFrame(), delFrame: () => B.deleteFrame(),
   zoomIn: () => B.zoomBy(1.25), zoomOut: () => B.zoomBy(0.8), zoom100: () => B.zoomTo(1), fit: () => B.fit(),
   exportPng: () => B.exportPng(), exportPdf: () => B.exportPdf(),
@@ -156,6 +156,7 @@ const MENUS = {
   insert(a) {
     menu(a, [
       { label: 'Imagem...', sub: 'I', icon: 'image', run: act.insertImage },
+      { label: 'Fórmula (LaTeX)...', icon: 'sigma', run: act.insertFormula },
       { label: 'Páginas de um PDF como fundo...', icon: 'bdPdfPages', run: act.insertPdf },
       '-',
       { label: 'Nota adesiva', sub: 'N', icon: 'bdSticky', run: () => B.setTool('note') },

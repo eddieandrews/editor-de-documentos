@@ -4,6 +4,7 @@ import { newObj, getAuthor, isMarkup, NOTE_SIZE } from './model.js';
 import { h, normalizeImage, clamp } from './util.js';
 import { dialog } from '../menu.js';
 import { hydrateIcons } from '../icons.js';
+import { openFormulaDialog } from '../formula/editor.js';
 
 export const CHERRY = '#A4133C';
 export const PALETTE = ['#FFEB3B', '#FFB300', '#FF7043', '#E5322D', '#A4133C', '#D81B60', '#8E24AA', '#3949AB', '#1E88E5', '#00ACC1', '#43A047', '#9CCC65', '#000000', '#616161', '#BDBDBD', '#FFFFFF'];
@@ -272,6 +273,24 @@ export function installDraw(ctx, { layer, scroller }) {
     if (hh > pb.h * 0.8) { hh = pb.h * 0.8; ww = hh * (img.w / img.h); }
     const o = newObj('image', { x: x ?? (pb.w - ww) / 2, y: y ?? (pb.h - hh) / 3, w: ww, h: hh, data: img.data, opacity: 1, rotation: 0 });
     return ctx.addObj(page, o, { label, select });
+  };
+
+  // ---------- fórmula LaTeX (imagem com a fonte em obj.formula; duplo clique reabre) ----------
+  ctx.insertFormula = async (page = ctx.S.cur, objId) => {
+    const o0 = objId ? ctx.getObj(page, objId) : null;
+    const r = await openFormulaDialog(o0?.formula || {});
+    if (!r) return null;
+    const formula = { latex: r.latex, display: r.display, color: r.color, size: r.size };
+    const pw = r.width * 0.75; const ph = r.height * 0.75;
+    if (o0) {
+      const k = o0.fw ? o0.w / o0.fw : 1;
+      const cx = o0.x + o0.w / 2; const cy = o0.y + o0.h / 2;
+      const w = pw * k; const hh = ph * k;
+      return ctx.updateObj(page, o0.id, { data: r.png, formula, fw: pw, w, h: hh, x: cx - w / 2, y: cy - hh / 2 }, 'Editar fórmula');
+    }
+    const pb = ctx.pageBase(page);
+    const w = Math.min(pw, pb.w * 0.8); const hh = ph * (w / pw);
+    return ctx.addObj(page, newObj('image', { x: (pb.w - w) / 2, y: (pb.h - hh) / 3, w, h: hh, data: r.png, opacity: 1, rotation: 0, formula, fw: pw }), { label: 'Inserir fórmula' });
   };
 
   // ---------- mini barra ao selecionar texto ----------

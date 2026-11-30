@@ -15,6 +15,7 @@ import { createStage } from './stage.js';
 import { initAnimUI, normalizeAnims } from './animui.js';
 import { htmlToParas, mapRuns, mapParas, toHex } from './text.js';
 import { playTransition } from './fx.js';
+import { openFormulaDialog } from '../formula/editor.js';
 
 const $ = (id) => document.getElementById(id);
 hydrateIcons();
@@ -44,6 +45,7 @@ const stage = createStage({
   dropUndo: () => { undoStack.pop(); },
   commit: () => commit(),
   selChanged: () => { stage.drawOverlay(); syncUI(); },
+  editFormula: (id) => insertFormula(id),
   textInput: () => { markDirty(); clearTimeout(textInput.t); textInput.t = setTimeout(() => { updateThumb(cur); syncUI(); }, 250); },
   contextMenu: (x, y) => stageMenu(x, y),
   guides: () => $('showGuides').checked,
@@ -320,6 +322,22 @@ async function addImage(data, at) {
   const w = Math.round(nat.w * s); const h = Math.round(nat.h * s);
   const box = at ? { x: at.x, y: at.y, w, h } : center(w, h);
   addElement({ id: uid(), type: 'image', image: id, ...box, rot: 0, natW: nat.w, natH: nat.h });
+}
+// fórmula LaTeX: imagem com a fonte guardada em el.formula (reabre no editor com duplo clique)
+async function insertFormula(id) {
+  const el = id ? slide().elements.find((e) => e.id === id) : null;
+  const r = await openFormulaDialog(el?.formula || {});
+  if (!r) return;
+  const mid = uid('m');
+  deck.media[mid] = r.png;
+  const formula = { latex: r.latex, display: r.display, color: r.color, size: r.size, w: r.width };
+  if (el) {
+    const k = el.formula?.w ? el.w / el.formula.w : 1;
+    act(() => { const cx = el.x + el.w / 2; const cy = el.y + el.h / 2; el.image = mid; el.natW = r.png ? r.width * 3 : el.natW; el.natH = r.height * 3; el.w = Math.round(r.width * k); el.h = Math.round(r.height * k); el.x = Math.round(cx - el.w / 2); el.y = Math.round(cy - el.h / 2); el.formula = formula; });
+    return;
+  }
+  const w = Math.min(r.width, deck.size.w * 0.9); const h = Math.round(r.height * (w / r.width));
+  addElement({ id: uid(), type: 'image', image: mid, ...center(Math.round(w), h), rot: 0, natW: r.width * 3, natH: r.height * 3, formula });
 }
 const imgSize = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res({ w: i.naturalWidth || 400, h: i.naturalHeight || 300 }); i.onerror = () => res({ w: 400, h: 300 }); i.src = src; });
 function insertTable(rows, cols) {
@@ -1165,7 +1183,7 @@ const actions = {
   shapeFill: () => setElProp((e) => { if (e.type === 'shape' || e.type === 'text') e.fill = lastFill; }),
   shapeLine: () => menus.shapeLine(document.querySelector('[data-menu="shapeLine"]')),
   find: () => findDialog(false), replace: () => findDialog(true), selectAll,
-  insertImage: () => insertImages(false), insertTextBox: () => insertTextBox(), insertWordArt, insertLink: linkDialog,
+  insertImage: () => insertImages(false), insertFormula: () => insertFormula(), insertTextBox: () => insertTextBox(), insertWordArt, insertLink: linkDialog,
   insertDate: () => insertTextHere(new Date().toLocaleDateString('pt-BR')), insertSlideNumber: () => insertTextHere(String(cur + 1)),
   formatBackground: backgroundDialog,
   previewTransition, transitionAll: () => { const t = slide().transition; act(() => deck.slides.forEach((s) => { s.transition = t ? clone(t) : null; })); flash('Transição aplicada a todos os slides.'); },
@@ -1515,7 +1533,7 @@ Object.assign(actions, {
 });
 initClaudeRibbon(claude);
 window.__claude = claude;
-window.__slides = { anim, get deck() { return deck; }, get cur() { return cur; }, sel, stage, actions, S, save, openFile, loadDeck, deckForSave, addSlide, insertShape, insertTable, insertTextBox, addImage, goTo, act, startShow, buildPrint, setLayout, undo, redo, exec, setView, previewAnimations };
+window.__slides = { anim, get deck() { return deck; }, get cur() { return cur; }, sel, stage, actions, S, save, openFile, loadDeck, deckForSave, addSlide, insertShape, insertTable, insertTextBox, addImage, insertFormula, goTo, act, startShow, buildPrint, setLayout, undo, redo, exec, setView, previewAnimations };
 // rascunho recuperável de uma sessão anterior
 loadDeck(deck, S.name, null);
 window.api.getLaunch().then((l) => {

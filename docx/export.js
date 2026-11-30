@@ -2,6 +2,7 @@
 const JSZip = require('jszip');
 const P = require('./parts');
 const { DEFAULT_PAGE, HIGHLIGHTS, cmToTw, hex } = require('./common');
+const { latexToOmml, encodeMeta } = require('./formula');
 
 const esc = (s) =>
   String(s)
@@ -44,6 +45,9 @@ class Ctx {
     this.media = [];
     this.nums = [{ id: 1, ordered: false }];
     this.docPr = 1;
+    this.commentDefs = Array.isArray(page.comments) ? page.comments : [];
+    this.commentMap = new Map(); // id do editor -> id no .docx
+    this.commentUsed = [];
     const w = page.orientation === 'landscape' ? page.height : page.width;
     this.contentTw = cmToTw(w) - cmToTw(page.margins.left) - cmToTw(page.margins.right);
   }
@@ -51,6 +55,16 @@ class Ctx {
     const id = `rId${this.rels.length + 10}`;
     this.rels.push({ id, type, target, external });
     return id;
+  }
+  commentId(id) {
+    if (id == null) return null;
+    if (this.commentMap.has(id)) return this.commentMap.get(id);
+    const def = this.commentDefs.find((c) => String(c.id) === String(id));
+    if (!def) return null;
+    const n = this.commentUsed.length;
+    this.commentMap.set(id, n);
+    this.commentUsed.push(def);
+    return n;
   }
   orderedNum(start) {
     const id = this.nums.length + 1;
@@ -112,14 +126,40 @@ function imageRun(node, ctx, marks) {
   return `<w:r>${rPr(marks)}<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${id}" name="Imagem ${id}" descr="${alt}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 }
 
+// Fórmula: equação nativa do Word (OMML) dentro de um controle de conteúdo que guarda a fonte LaTeX;
+// se a conversão falhar, vira imagem PNG com o LaTeX no texto alternativo.
+function formulaXml(attrs, ctx, display) {
+  const meta = encodeMeta({ ...attrs, display });
+  try {
+    const omml = latexToOmml(attrs.latex, { display, color: attrs.color, size: attrs.size });
+    return `<w:sdt><w:sdtPr><w:alias w:val="Fórmula LaTeX"/><w:tag w:val="${esc(meta)}"/></w:sdtPr><w:sdtContent>${omml}</w:sdtContent></w:sdt>`;
+  } catch {
+    if (attrs.png) return imageRun({ attrs: { src: attrs.png, width: attrs.w || null, alt: meta } }, ctx, []);
+    return textRun(attrs.latex, []);
+  }
+}
+
 function inlines(nodes = [], ctx, extra = {}) {
   let out = '';
+  let open = null;
+  const closeComment = () => {
+    if (open == null) return;
+    out += `<w:commentRangeEnd w:id="${open}"/><w:r><w:commentReference w:id="${open}"/></w:r>`;
+    open = null;
+  };
   for (const n of nodes) {
     const marks = n.marks || [];
+    const cm = marks.find((m) => m.type === 'comment');
+    const cid = cm ? ctx.commentId(cm.attrs && cm.attrs.id) : null;
+    if (cid !== open) {
+      closeComment();
+      if (cid != null) { out += `<w:commentRangeStart w:id="${cid}"/>`; open = cid; }
+    }
     let run = '';
     if (n.type === 'text') run = textRun(n.text, marks, extra);
     else if (n.type === 'hardBreak') run = '<w:r><w:br/></w:r>';
     else if (n.type === 'image') run = imageRun(n, ctx, marks);
+    else if (n.type === 'formula') run = formulaXml(n.attrs || {}, ctx, false);
     const link = marks.find((m) => m.type === 'link');
     if (link && link.attrs && link.attrs.href && run) {
       const rid = ctx.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', link.attrs.href, true);
@@ -127,6 +167,7 @@ function inlines(nodes = [], ctx, extra = {}) {
     }
     out += run;
   }
+  closeComment();
   return out;
 }
 
@@ -233,6 +274,19 @@ function table(node, ctx) {
   return out + '</w:tbl>';
 }
 
+// Sumário: título + uma linha por entrada (texto, tabulação com pontilhado, página); as entradas
+// também ficam no w:tag para o Editor recriar o bloco atualizável.
+function tocXml(node, ctx) {
+  const entries = (node.attrs && node.attrs.entries) || [];
+  const tag = 'toc:' + JSON.stringify(entries.map((e) => ({ t: e.text, l: e.level, p: e.page })));
+  const title = textRun('Sumário', [{ type: 'bold' }, { type: 'textStyle', attrs: { fontSize: '16pt' } }]);
+  let body = `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${title}</w:p>`;
+  for (const e of entries) {
+    body += `<w:p><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${ctx.contentTw}"/></w:tabs><w:spacing w:after="60"/><w:ind w:left="${Math.max(0, (e.level || 1) - 1) * 220}"/></w:pPr>${textRun(e.text || '', [])}<w:r><w:tab/></w:r>${textRun(String(e.page || ''), [])}</w:p>`;
+  }
+  return `<w:sdt><w:sdtPr><w:alias w:val="Sumário"/><w:tag w:val="${esc(tag)}"/></w:sdtPr><w:sdtContent>${body}</w:sdtContent></w:sdt>`;
+}
+
 function blocks(nodes = [], ctx, o = {}) {
   let out = '';
   for (const n of nodes) {
@@ -249,6 +303,8 @@ function blocks(nodes = [], ctx, o = {}) {
       case 'horizontalRule': out += `<w:p>${pPr({}, { border: true })}</w:p>`; break;
       case 'pageBreak': out += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'; break;
       case 'table': out += table(n, ctx); break;
+      case 'formulaBlock': out += `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${formulaXml(n.attrs || {}, ctx, true)}</w:p>`; break;
+      case 'toc': out += tocXml(n, ctx); break;
       default: if (n.content) out += blocks(n.content, ctx, o);
     }
   }
@@ -276,8 +332,10 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   const [w, h] = land ? [page.height, page.width] : [page.width, page.height];
   const m = page.margins;
   const sect = `<w:sectPr>${hdrId ? `<w:headerReference w:type="default" r:id="${hdrId}"/>` : ''}${ftrId ? `<w:footerReference w:type="default" r:id="${ftrId}"/>` : ''}<w:pgSz w:w="${cmToTw(w)}" w:h="${cmToTw(h)}"${land ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${cmToTw(m.top)}" w:right="${cmToTw(m.right)}" w:bottom="${cmToTw(m.bottom)}" w:left="${cmToTw(m.left)}" w:header="${cmToTw(page.headerDist)}" w:footer="${cmToTw(page.footerDist)}" w:gutter="0"/><w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr>`;
-  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${P.W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect}</w:body></w:document>`;
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${P.W_NS} xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect}</w:body></w:document>`;
 
+  const hasComments = ctx.commentUsed.length > 0;
+  if (hasComments) ctx.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments', 'comments.xml');
   const rels = [
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
     '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>',
@@ -286,7 +344,7 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   ];
 
   const zip = new JSZip();
-  zip.file('[Content_Types].xml', P.contentTypes([...new Set(ctx.media.map((x) => x.ext))], hasHeader, hasFooter));
+  zip.file('[Content_Types].xml', P.contentTypes([...new Set(ctx.media.map((x) => x.ext))], hasHeader, hasFooter, hasComments));
   zip.file('_rels/.rels', P.ROOT_RELS);
   zip.file('docProps/core.xml', P.core(esc(title)));
   zip.file('docProps/app.xml', P.APP);
@@ -297,6 +355,7 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
   if (hasHeader) zip.file('word/header1.xml', hdrFtr('hdr', page.header, false));
   if (hasFooter) zip.file('word/footer1.xml', hdrFtr('ftr', page.footer, page.pageNumbers));
+  if (hasComments) zip.file('word/comments.xml', P.comments(ctx.commentUsed, esc));
   for (const md of ctx.media) zip.file(`word/media/${md.name}`, md.buf);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }

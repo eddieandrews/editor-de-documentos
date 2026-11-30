@@ -6,6 +6,21 @@ const root = path.join(__dirname, '..');
 // dados do pdf.js (mapas de caracteres, fontes padrão, decodificadores wasm de JPEG 2000/JBIG2 e perfis ICC)
 const fs = require('fs');
 for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) fs.cpSync(path.join(root, 'node_modules/pdfjs-dist', d), path.join(root, 'pdfjs', d), { recursive: true });
+// editor de fórmulas: CSS do KaTeX com as fontes woff2 embutidas (data URL) para funcionar offline/empacotado
+{
+  const kd = path.join(root, 'node_modules/katex/dist');
+  let css = fs.readFileSync(path.join(kd, 'katex.min.css'), 'utf8');
+  css = css.replace(/src:\s*url\(([^)]*?\.woff2)\)\s*format\("woff2"\)[^;}]*/g, (_m, u) => `src:url(data:font/woff2;base64,${fs.readFileSync(path.join(kd, u.replace(/['"]/g, ''))).toString('base64')}) format("woff2")`);
+  fs.writeFileSync(path.join(root, 'src/formula/assets.generated.js'), `// gerado por scripts/build.js\nexport const katexCss = ${JSON.stringify(css)};\nexport const formulaCss = ${JSON.stringify(fs.readFileSync(path.join(root, 'src/formula/formula.css'), 'utf8'))};\n`);
+}
+// modo LaTeX (visual e pré-visualização de fórmulas): katex/katex.min.css com as fontes woff2 embutidas, carregado por latex.html
+{
+  const kd = path.join(root, 'node_modules/katex/dist');
+  const css = fs.readFileSync(path.join(kd, 'katex.min.css'), 'utf8')
+    .replace(/src:\s*url\(([^)]*?\.woff2)\)\s*format\("woff2"\)[^;}]*/g, (_m, u) => `src:url(data:font/woff2;base64,${fs.readFileSync(path.join(kd, u.replace(/['"]/g, ''))).toString('base64')}) format("woff2")`);
+  fs.mkdirSync(path.join(root, 'katex'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'katex/katex.min.css'), css);
+}
 const common = { bundle: true, target: 'chrome130', logLevel: 'warning', absWorkingDir: root, legalComments: 'none' };
 Promise.all([
   esbuild.build({ ...common, entryPoints: ['src/renderer.js'], outfile: 'renderer.bundle.js' }),

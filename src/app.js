@@ -18,6 +18,7 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { FontSize, ParagraphFormat, TabKey, PageBreak, Cell, HeaderCell, ResizableImage, Search } from './extensions.js';
 import { pagination } from './pagination.js';
+import { Formula, FormulaBlock, Toc, Comment } from './docExtras.js';
 import { alertBox, dialog, esc } from './menu.js';
 import { DEFAULT_PAGE, PAGE_SIZES } from '../docx/common.js';
 
@@ -60,6 +61,7 @@ export function createEditor() {
       Table.configure({ resizable: true, cellMinWidth: 24 }), TableRow, Cell, HeaderCell,
       TaskList, TaskItem.configure({ nested: true }),
       CharacterCount,
+      Formula, FormulaBlock, Toc, Comment,
     ],
     content: '<p></p>',
     editorProps: { attributes: { spellcheck: 'true', lang: 'pt-BR' } },

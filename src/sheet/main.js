@@ -8,6 +8,7 @@ import { menu, openMenu, closeMenu, dialog, alertBox, esc, dialogOpen } from '..
 import { Book, MAX_ROWS, MAX_COLS, DEFAULT_W, DEFAULT_H } from './book.js';
 import { createGrid } from './grid.js';
 import { createCharts, CHART_TYPES } from './charts.js';
+import { openFormulaDialog } from '../formula/editor.js';
 import { cfContext, cfStyle, applyFilter, currentRegion, CF_PRESETS } from './rules.js';
 import { series } from './fill.js';
 import { parseRange, rangeText, addr, parseAddr, colName, formatValue, FORMATS, FN_CATS, FN_HINTS, ptName, allFunctions, toEN, isDateFormat, generalNumber } from './lang.js';
@@ -51,6 +52,7 @@ const charts = createCharts($('charts'), book, grid, {
   onSelect: (def) => { document.querySelector('.tab[data-tab="chart"]').hidden = !def; if (!def && activeTab === 'chart') selectTab('home'); else if (def) selectTab('chart'); },
   beforeChange: () => pushUndo(),
   afterChange: () => markDirty(),
+  onEdit: (def) => insertFormula(def),
 });
 
 // ---------- desfazer/refazer ----------
@@ -570,7 +572,7 @@ const actions = {
   find: () => findDialog('find'), replace: () => findDialog('replace'), goto: () => gotoDialog(),
   // inserir
   formatAsTable: () => tableFormat(TABLE_STYLES[0]),
-  chartColumn: () => addChart('column'), chartBar: () => addChart('bar'), chartLine: () => addChart('line'), chartPie: () => addChart('pie'),
+  insertFormula: () => insertFormula(), chartColumn: () => addChart('column'), chartBar: () => addChart('bar'), chartLine: () => addChart('line'), chartPie: () => addChart('pie'),
   chartArea: () => addChart('area'), chartScatter: () => addChart('scatter'), chartDoughnut: () => addChart('doughnut'),
   insertFunction: () => functionDialog(), insertLink: () => linkDialog(), insertSymbol: () => symbolMenu(document.querySelector('[data-act="insertSymbol"]')),
   // fórmulas
@@ -1282,6 +1284,18 @@ function addChart(type) {
   if (g.r1 === g.r2 && g.c1 === g.c2 && book.isEmpty(g.r1, g.c1)) { alertBox('Gráfico', 'Selecione os dados (com os títulos) antes de inserir um gráfico.'); return; }
   pushUndo();
   charts.add(type, rangeText(g));
+  changed();
+}
+// fórmula LaTeX: imagem flutuante na camada dos gráficos, com o LaTeX guardado junto (duplo clique reabre)
+async function insertFormula(def) {
+  const r = await openFormulaDialog(def?.formula || {});
+  if (!r) return;
+  pushUndo();
+  if (def) {
+    const k = def.fw ? def.w / def.fw : 1;
+    Object.assign(def, { png: r.png, formula: { latex: r.latex, display: r.display, color: r.color, size: r.size }, w: r.width * k, h: r.height * k, fw: r.width });
+    charts.render();
+  } else charts.addFormula(r);
   changed();
 }
 function chartDataDialog() {

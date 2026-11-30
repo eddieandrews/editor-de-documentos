@@ -8,126 +8,69 @@
 <style>
   body { background: var(--chrome); }
   #start { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; }
-  .st-nav { width: 220px; background: var(--accent); color: #fff; padding: 18px 0; display: flex; flex-direction: column; }
-  .st-nav .brand { display: flex; align-items: center; gap: 10px; padding: 0 22px 22px; font-size: 18px; font-weight: 600; }
-  .st-nav .brand i { width: 30px; height: 30px; }
-  .st-nav button { text-align: left; padding: 10px 22px; font-size: 14px; border-radius: 0; color: #fff; display: flex; gap: 12px; align-items: center; }
-  .st-nav button i { width: 18px; height: 18px; }
-  .st-nav button:hover { background: rgba(255,255,255,.15); }
   .st-main { flex: 1; overflow: auto; background: #fff; padding: 30px 48px; user-select: none; }
   .st-main h1 { font-weight: 400; font-size: 34px; margin: 0 0 6px; }
   .st-main .sub { color: #616161; margin-bottom: 26px; font-size: 14px; }
-  .st-main h2 { font-weight: 400; font-size: 20px; margin: 26px 0 12px; }
+  .st-top { display: flex; align-items: flex-start; gap: 16px; }
+  .st-top > div { flex: 1; }
+  .st-top .st-logo { width: 56px; height: 56px; flex: none; filter: drop-shadow(0 3px 6px rgba(60,10,25,.22)); }
+  .st-top .btn { align-self: center; }
   .modes { display: flex; gap: 22px; flex-wrap: wrap; }
-  .mode { width: 330px; border: 1px solid #d6d6d6; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 12px; background: #fff; }
-  .mode:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .mode { width: 330px; border: 1px solid #d6d6d6; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 12px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+  .mode:hover, .mode:focus-visible { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
   .mode .head { display: flex; align-items: center; gap: 12px; font-size: 18px; }
-  .mode .head i { width: 40px; height: 40px; }
+  .mode .head i { width: 44px; height: 44px; filter: drop-shadow(0 2px 4px rgba(60,10,25,.18)); }
   .mode p { margin: 0; color: #424242; line-height: 1.45; font-size: 13px; min-height: 56px; }
-  .mode .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-  .mode.board-mode:hover { border-color: #d48806; box-shadow: 0 0 0 1px #d48806; }
-  .mode.board-mode .btn.primary { background: #d48806; border-color: #d48806; } .mode.board-mode .btn.primary:hover { background: #ad6f00; }
-  .mode.pdf-mode:hover { border-color: #A4133C; box-shadow: 0 0 0 1px #A4133C; }
-  .mode.pdf-mode .btn.primary { background: #A4133C; border-color: #A4133C; } .mode.pdf-mode .btn.primary:hover { background: #800F2F; }
-  .rec .pdfs-h { padding: 0 10px 6px; }
-  .tex-logo { font: 600 20px "Cambria Math", Cambria, Georgia, serif; color: var(--accent); width: 40px; text-align: center; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  .rec { display: flex; flex-direction: column; }
-  .rec button { display: flex; gap: 12px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 4px; }
-  .rec button:hover { background: var(--hover); }
-  .rec button i { width: 24px; height: 24px; flex: none; }
-  .rec small { color: #616161; display: block; font-size: 12px; }
-  .rec .empty { color: #616161; padding: 6px 10px; }
-  .rec .tx { width: 24px; text-align: center; font: 600 13px Cambria, serif; color: var(--accent); flex: none; }
+  .tex-logo { font: 600 20px "Cambria Math", Cambria, Georgia, serif; color: var(--accent); width: 40px; text-align: center; flex: none; }
+  /* tela de projetos */
+  .pj-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .pj-head h1 { margin: 0; font-size: 28px; display: flex; align-items: center; gap: 12px; }
+  .pj-head h1 i { width: 38px; height: 38px; }
+  .pj-head .sp { flex: 1; }
+  .pj-head input[type=search] { height: 32px; width: 240px; padding: 0 10px; border: 1px solid #c6c6c6; border-radius: 4px; font: inherit; user-select: text; }
+  .pj-head .btn.primary { background: var(--tc); border-color: var(--tc); }
+  .pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .pj { position: relative; border: 1px solid #d6d6d6; border-radius: 8px; padding: 14px 40px 14px 14px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; background: #fff; min-width: 0; }
+  .pj:hover { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
+  .pj > i, .pj > .tex-logo { width: 34px; height: 34px; flex: none; }
+  .pj > .tex-logo { font-size: 15px; line-height: 32px; }
+  .pj .tx { min-width: 0; flex: 1; }
+  .pj .nm { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pj small { display: block; color: #616161; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .pj .mn { position: absolute; top: 8px; right: 6px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 4px; }
+  .pj .mn:hover { background: var(--hover); }
+  .pj .mn i { width: 16px; height: 16px; }
+  .pj.rec { background: #fff8e6; }
+  .pj-empty { color: #616161; padding: 20px 4px; }
 </style>
 </head>
 <body>
 <header id="titlebar">
-  <div class="tb-left"><i class="app-icon" data-icon="doc"></i></div>
+  <div class="tb-left"><i class="app-icon" data-icon="appLogo"></i></div>
   <div class="tb-title">Editor</div>
   <div class="tb-right"></div>
 </header>
 <div id="start">
-  <nav class="st-nav">
-    <div class="brand"><i data-icon="doc"></i>Editor</div>
-    <button data-go="word-new"><i data-icon="newDoc"></i>Novo documento</button>
-    <button data-go="latex-blank"><i data-icon="newDoc"></i>Novo projeto LaTeX</button>
-    <button data-go="word-open"><i data-icon="open"></i>Abrir documento</button>
-    <button data-go="latex-open"><i data-icon="open"></i>Abrir projeto LaTeX</button>
-    <button data-go="sheet-new"><i data-icon="sheetApp"></i>Nova planilha</button>
-    <button data-go="sheet-open"><i data-icon="open"></i>Abrir planilha</button>
-    <button data-go="slides-new"><i data-icon="slidesApp"></i>Nova apresentação</button>
-    <button data-go="slides-open"><i data-icon="open"></i>Abrir apresentação</button>
-    <button data-go="pdf-open"><i data-icon="pdfApp"></i>Abrir PDF</button>
-    <button data-go="pdf-create"><i data-icon="pdfApp"></i>Criar PDF</button>
-    <button data-go="board-new"><i data-icon="boardApp"></i>Novo quadro branco</button>
-    <button data-go="board-open"><i data-icon="open"></i>Abrir quadro</button>
-    <span style="flex:1"></span>
-    <button data-go="palette" title="Escolher a paleta de cores do aplicativo"><i data-icon="palette"></i>Paleta de cores</button>
-  </nav>
   <main class="st-main">
-    <h1 id="greet">Bem-vindo</h1>
-    <div class="sub">O que você quer criar hoje?</div>
-    <div class="modes">
-      <div class="mode app-word">
-        <div class="head"><i data-icon="doc"></i>Documentos</div>
-        <p>Editor de texto no estilo do Word: formatação visual, páginas, tabelas e imagens. Abre e salva arquivos .docx.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="word-new">Documento em branco</button>
-          <button class="btn" data-go="word-open">Abrir .docx...</button>
-        </div>
+    <section id="tools">
+      <div class="st-top">
+        <i class="st-logo" data-icon="appLogo"></i>
+        <div><h1 id="greet">Bem-vindo</h1><div class="sub">O que você quer criar hoje?</div></div>
+        <button class="btn" data-go="palette" title="Escolher a paleta de cores do aplicativo"><i data-icon="palette"></i> Paleta de cores</button>
       </div>
-      <div class="mode app-sheet">
-        <div class="head"><i data-icon="sheetApp"></i>Planilhas</div>
-        <p>Planilhas no estilo do Excel: fórmulas em português (SOMA, SE, PROCV...), formatação, gráficos, filtros e formatação condicional. Abre e salva .xlsx e .csv.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="sheet-new">Pasta de trabalho em branco</button>
-          <button class="btn" data-go="sheet-open">Abrir .xlsx / .csv...</button>
-        </div>
+      <div class="modes" id="modes"></div>
+    </section>
+    <section id="projects" hidden>
+      <div class="pj-head">
+        <button class="btn" id="back" title="Voltar às ferramentas"><i data-icon="back"></i> Voltar</button>
+        <h1 id="pjTitle"></h1>
+        <span class="sp"></span>
+        <input type="search" id="pjSearch" placeholder="Pesquisar" aria-label="Pesquisar">
+        <button class="btn primary" id="pjNew">Novo</button>
+        <button class="btn" id="pjOpen">Abrir…</button>
       </div>
-      <div class="mode slides-mode app-slides">
-        <div class="head"><i data-icon="slidesApp"></i>Apresentações</div>
-        <p>Slides no estilo do PowerPoint: temas, layouts, formas, imagens, tabelas, transições, animações, anotações e modo do apresentador. Abre e salva .pptx.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="slides-new">Apresentação em branco</button>
-          <button class="btn" data-go="slides-open">Abrir .pptx...</button>
-        </div>
-      </div>
-      <div class="mode pdf-mode">
-        <div class="head"><i data-icon="pdfApp"></i>Editor de PDF</div>
-        <p>Editor de PDF — abra, edite, comente, preencha, assine, organize, combine e proteja PDFs no estilo do Acrobat.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="pdf-open">Abrir PDF...</button>
-          <button class="btn" data-go="pdf-create">Criar PDF</button>
-        </div>
-      </div>
-      <div class="mode board-mode">
-        <div class="head"><i data-icon="boardApp"></i>Quadro branco</div>
-        <p>Área infinita para desenhar, escrever e organizar ideias: caneta, notas adesivas, formas, imagens, vários quadros e modo de apresentação. Salva arquivos .quadro.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="board-new">Quadro em branco</button>
-          <button class="btn" data-go="board-open">Abrir .quadro...</button>
-        </div>
-      </div>
-      <div class="mode app-latex">
-        <div class="head"><span class="tex-logo">TeX</span>LaTeX</div>
-        <p>Projetos LaTeX com código e PDF lado a lado, compilação automática, SyncTeX, bibliografia e integração com o GitHub.</p>
-        <div class="acts">
-          <button class="btn primary" data-go="latex-blank">Projeto em branco</button>
-          <button class="btn" data-go="latex-example">Projeto de exemplo</button>
-          <button class="btn" data-go="latex-github">Importar do GitHub</button>
-          <button class="btn" data-go="latex-zip">Enviar .zip</button>
-          <button class="btn" data-go="latex-open">Abrir pasta...</button>
-        </div>
-      </div>
-    </div>
-    <h2>Recentes</h2>
-    <div class="cols">
-      <div class="rec" id="recDocs"><b style="padding:0 10px 6px">Documentos</b></div>
-      <div class="rec" id="recTex"><b style="padding:0 10px 6px">Projetos LaTeX</b></div>
-      <div class="rec" id="recPdf" hidden><b style="padding:0 10px 6px">PDFs</b></div>
-      <div class="rec" id="recBoard" hidden><b style="padding:0 10px 6px">Quadros brancos</b></div>
-    </div>
+      <div class="pj-grid" id="pjGrid"></div>
+    </section>
   </main>
 </div>
 <div id="layer"></div>

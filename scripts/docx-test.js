@@ -119,6 +119,47 @@ const PAGE = { size: 'A4', width: 21, height: 29.7, orientation: 'portrait', mar
   const warned = await importDocx(await z.generateAsync({ type: 'nodebuffer' }));
   check(warned.warnings.some((w) => /equações/.test(w)) && warned.warnings.some((w) => /notas de rodapé/.test(w)), `avisos: ${warned.warnings}`);
 
+  // fórmulas (OMML + fonte LaTeX), sumário e comentários
+  {
+    const JSZip2 = require('jszip');
+    const LATEX = [
+      String.raw`\frac{-b \pm \sqrt{b^2-4ac}}{2a}`, String.raw`\sum_{i=1}^{n} i^2`, String.raw`\int_{0}^{\infty} e^{-x}\,dx`,
+      String.raw`\begin{pmatrix} a & b \\ c & d \end{pmatrix}`, String.raw`\left( \frac{x}{y} \right)`, String.raw`\hat{x}+\overline{y}+\vec{v}`,
+      String.raw`\lim_{x \to 0} \frac{\sin x}{x} = \alpha`, String.raw`\begin{cases} x & x \geq 0 \\ -x & x < 0 \end{cases}`, String.raw`\sqrt[3]{x_1^2}`,
+    ];
+    const png1 = 'data:image/png;base64,' + png(30, 10).toString('base64');
+    const fx = (latex, display, extra = {}) => ({ latex, display, color: '#000000', size: 18, png: png1, w: 30, ...extra });
+    const BAD = String.raw`\notamacro{x}`;
+    const fdoc = { type: 'doc', content: [
+      { type: 'heading', attrs: { level: 1 }, content: [t('Cap 1')] },
+      { type: 'toc', attrs: { entries: [{ text: 'Cap 1', level: 1, page: 1, idx: 0 }] } },
+      p([t('Texto '), { type: 'formula', attrs: fx(LATEX[1], false) }, t(' fim '), { type: 'formula', attrs: fx(BAD, false) }]),
+      ...LATEX.map((l) => ({ type: 'formulaBlock', attrs: fx(l, true) })),
+      { type: 'formulaBlock', attrs: fx('x^2', true, { color: '#FF0000' }) },
+      p([t('comentado', { type: 'comment', attrs: { id: '1' } }), t(' normal')]),
+    ] };
+    const fbuf = await exportDocx(fdoc, { ...PAGE, comments: [{ id: '1', author: 'Maria Silva', date: '2026-01-02T03:04:05Z', text: 'Revisar\nisto' }] });
+    const fz = await JSZip2.loadAsync(fbuf);
+    const fxml = await fz.file('word/document.xml').async('string');
+    check(/<m:f>/.test(fxml) && /<m:nary>/.test(fxml) && /<m:rad>/.test(fxml) && /<m:m>/.test(fxml) && /<m:d>/.test(fxml) && /<m:acc>/.test(fxml) && /<m:limLow>/.test(fxml) && /<m:sSup>/.test(fxml), 'OMML: faltam estruturas');
+    check((fxml.match(/<m:oMathPara>/g) || []).length === LATEX.length + 1, 'OMML: um oMathPara por fórmula exibida');
+    check(/<w:drawing>/.test(fxml) && /descr="latex:/.test(fxml), 'fórmula inválida deveria virar imagem com LaTeX no texto alternativo');
+    check(fz.file('word/comments.xml') && /commentRangeStart/.test(fxml), 'comentários no .docx');
+    const back = await importDocx(fbuf);
+    const fs2 = JSON.stringify(back.doc);
+    for (const l of [...LATEX, BAD, 'x^2']) check(fs2.includes(JSON.stringify(l).slice(1, -1)), 'fórmula perdeu o LaTeX: ' + l);
+    const ft = (n, acc = []) => { acc.push(n); (n.content || []).forEach((c) => ft(c, acc)); return acc; };
+    const nodes = ft(back.doc);
+    check(nodes.filter((n) => n.type === 'formulaBlock').length === LATEX.length + 1, 'blocos de fórmula na volta');
+    check(nodes.filter((n) => n.type === 'formula').length === 2, 'fórmulas em linha na volta');
+    check(nodes.some((n) => n.type === 'formula' && n.attrs.latex === BAD && n.attrs.png), 'fallback PNG volta como fórmula com imagem');
+    check(nodes.some((n) => n.type === 'formulaBlock' && n.attrs.color === '#FF0000'), 'cor da fórmula');
+    check(nodes.some((n) => n.type === 'toc' && n.attrs.entries[0].text === 'Cap 1'), 'sumário volta como bloco');
+    check(back.page.comments && back.page.comments[0].text === 'Revisar\nisto' &&back.page.comments[0].author === 'Maria Silva', 'comentário volta na página');
+    check(nodes.some((n) => n.marks && n.marks.some((m) => m.type === 'comment')), 'marca de comentário volta no texto');
+    check(!back.warnings.some((w) => /equações|comentários/.test(w)), 'fórmulas/comentários do Editor não geram aviso: ' + back.warnings);
+  }
+
   if (errors.length) { console.error('FALHOU:\n - ' + errors.join('\n - ')); process.exit(1); }
   console.log(`DOCX OK -> ${out}`);
 })().catch((e) => { console.error(e); process.exit(1); });

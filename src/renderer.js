@@ -6,6 +6,7 @@ import { app, $, createEditor, applyPage, updateTitle, restoreDraft, newDoc, ope
 import { initRibbon, actions, applyStyle, selectTab, stopPainter, painterActive, imageToDataUrl, updateImage } from './ribbon.js';
 import { initPanels, loadFonts, openBackstage, closeBackstage, drawRuler, setZoom } from './panels.js';
 import * as D from './dialogs.js';
+import { selectedFormulaPos } from './docExtras.js';
 import { menu, closeMenu, dialogOpen, alertBox } from './menu.js';
 import { initClaudeWord } from './claude/word.js';
 import { initClaudeRibbon } from './claude/ribbon.js';
@@ -149,6 +150,7 @@ window.api.onContextMenu((p) => {
         { label: 'Claude: Explicar', icon: 'claude', run: () => claude.ask('Explique o trecho selecionado de forma simples (só responda, não edite).') },
         { label: 'Perguntar ao Claude sobre a seleção...', icon: 'claude', run: () => claude.prefill('Sobre o trecho selecionado: ') });
     } else items.push('-', { label: 'Perguntar ao Claude...', icon: 'claude', run: () => claude.open() });
+    if (selectedFormulaPos(e) != null) items.push('-', { label: 'Editar Fórmula...', icon: 'formula', run: actions.formulaEdit });
     items.push('-', { label: 'Fonte...', run: D.fontDialog }, { label: 'Parágrafo...', run: D.paragraphDialog });
     if (e.isActive('link')) {
       const href = e.getAttributes('link').href;

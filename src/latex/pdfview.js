@@ -46,10 +46,64 @@ export function createPdfView(scroller, host, { onDblClick, onPage, onScale }) {
       p.canvas?.remove();
       p.canvas = canvas;
       p.el.prepend(canvas);
+      try { await buildLinks(p, page, want); } catch { /* links são opcionais: o texto do PDF já está na tela */ }
     } catch (e) {
       if (e?.name !== 'RenderingCancelledException') p.rendered = 0;
     }
   }
+
+  // ---------- links do PDF (hyperref): internos pulam para o destino; externos abrem no navegador ----------
+  async function buildLinks(p, page, want) {
+    let anns = [];
+    try { anns = await page.getAnnotations({ intent: 'display' }); } catch { return; }
+    if (p.rendered !== want || !doc) return;
+    const vp = page.getViewport({ scale: want * CSS });
+    const layer = document.createElement('div');
+    layer.className = 'pdflinks';
+    for (const a of anns) {
+      if (a.subtype !== 'Link' || !a.rect) continue;
+      const url = a.url || a.unsafeUrl;
+      if (!url && !a.dest) continue;
+      // retângulo do PDF (pontos, origem embaixo) -> pixels da página, pela matriz do viewport
+      const [ma, mb, mc, md, me, mf] = vp.transform;
+      const px = (x, y) => [ma * x + mc * y + me, mb * x + md * y + mf];
+      const [x1, y1] = px(a.rect[0], a.rect[1]);
+      const [x2, y2] = px(a.rect[2], a.rect[3]);
+      const el = document.createElement('a');
+      el.className = 'pdflink';
+      el.href = '#';
+      if (url) { el.dataset.url = url; el.title = url; }
+      else el.dataset.dest = JSON.stringify(a.dest);
+      Object.assign(el.style, { left: `${Math.min(x1, x2)}px`, top: `${Math.min(y1, y2)}px`, width: `${Math.abs(x2 - x1)}px`, height: `${Math.abs(y2 - y1)}px` });
+      layer.appendChild(el);
+    }
+    p.links?.remove();
+    p.links = layer;
+    p.el.appendChild(layer);
+  }
+  async function gotoDest(dest) {
+    if (!doc) return;
+    try {
+      let d = dest;
+      if (typeof d === 'string') d = await doc.getDestination(d);
+      if (!Array.isArray(d)) return;
+      const idx = d[0] && typeof d[0] === 'object' ? await doc.getPageIndex(d[0]) : d[0];
+      const p = pages[idx];
+      if (!p) return;
+      const kind = d[1] && d[1].name;
+      const top = kind === 'XYZ' ? d[3] : kind === 'FitH' || kind === 'FitBH' ? d[2] : kind === 'FitR' ? d[5] : null;
+      const y = top == null ? 0 : Math.max(0, (p.h - top) * CSS * scale);
+      scroller.scrollTop = Math.max(0, p.el.offsetTop + y - 24);
+    } catch { /* destino inválido */ }
+  }
+  host.addEventListener('click', (e) => {
+    const a = e.target.closest('.pdflink');
+    if (!a) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (a.dataset.url) window.api.openExternal(a.dataset.url);
+    else if (a.dataset.dest) gotoDest(JSON.parse(a.dataset.dest));
+  });
 
   function layout() {
     for (const p of pages) {
@@ -170,6 +224,8 @@ export function createPdfView(scroller, host, { onDblClick, onPage, onScale }) {
     get scale() { return scale; },
     get mode() { return mode; },
     get pageCount() { return pages.length; },
+    gotoDest,
+    linkCount: () => host.querySelectorAll('.pdflink').length,
     // mostra no PDF o ponto vindo do SyncTeX (código -> PDF)
     show({ page, box }) {
       const p = pages[page - 1];

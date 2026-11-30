@@ -85,6 +85,26 @@ module.exports = (win) => {
       check(st.theme === 'laranja' && st.title === '#c43e1c', `tema Laranja: ${JSON.stringify(st)}`);
       await shot('slides-tema');
 
+      // fórmula LaTeX: abre o diálogo, digita, insere; duplo clique reabre com o LaTeX
+      const LX = 'x^2 + \\frac{a}{b}';
+      const setSrc = (v) => js(`(() => { const t = document.querySelector('#fxSrc'); t.value = ${JSON.stringify(v)}; t.dispatchEvent(new Event('input')); })()`);
+      await js('__slides.goTo(1); __slides.insertFormula(); true');
+      check(await until('!!document.querySelector("#fxSrc")'), 'diálogo de fórmula abriu');
+      await setSrc(LX);
+      check(await until('!!document.querySelector("#fxOut .katex") && !document.querySelector("#fxErr").textContent', 5000), 'prévia ao vivo da fórmula');
+      await setSrc('\\frac{');
+      check(await until('!!document.querySelector("#fxErr").textContent', 5000), 'erro de LaTeX exibido sem quebrar');
+      await setSrc(LX);
+      await wait(200);
+      await js('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => b.textContent === "Inserir").click()');
+      check(await until('__slides.deck.slides[1].elements.some((e) => e.formula)', 8000), 'fórmula inserida como imagem');
+      st = await js('(() => { const e = __slides.deck.slides[1].elements.find((x) => x.formula); return { t: e.type, l: e.formula.latex, png: __slides.deck.media[e.image].slice(0, 22), w: e.w, h: e.h, id: e.id }; })()');
+      check(st.t === 'image' && st.l === LX && /image\/png/.test(st.png) && st.w > 10, `elemento de fórmula: ${JSON.stringify(st)}`);
+      await js(`(() => { __slides.sel.clear(); __slides.sel.add('${st.id}'); document.querySelector('#canvas .el[data-id="${st.id}"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 5, clientY: 5 })); })()`);
+      check(await until('!!document.querySelector("#fxSrc") && document.querySelector("#fxSrc").value.includes("frac")'), 'duplo clique reabre o editor com o LaTeX');
+      await js('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => b.textContent === "Cancelar").click()');
+      await wait(200);
+
       // salvar e reabrir
       const out = process.env.SMOKE_SAVE_SLIDES;
       try { fs.unlinkSync(out); } catch { /* não existia */ }
@@ -99,6 +119,9 @@ module.exports = (win) => {
       check(st.tr?.type === 'push' && st.anim?.type === 'flyIn', `transição/animação reabertas: ${JSON.stringify({ tr: st.tr, anim: st.anim })}`);
       check(st.notes === 'Falar dos objetivos.', `anotações reabertas: ${st.notes}`);
       check(st.types.includes('image') && st.types.includes('table') && st.types.includes('shape'), `elementos reabertos: ${st.types}`);
+
+      st = await js('(() => { const e = __slides.deck.slides[1].elements.find((x) => x.formula); return e ? { l: e.formula.latex, t: e.type } : null; })()');
+      check(st && st.t === 'image' && st.l === LX, `fórmula reaberta do .pptx com LaTeX: ${JSON.stringify(st)}`);
 
       // PDF: um slide por página
       await js('__slides.buildPrint()');

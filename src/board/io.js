@@ -1,6 +1,7 @@
 // Entrada e saída do Quadro branco: arquivos .quadro, imagens, colar, arrastar e soltar, PDF e exportações.
 import * as M from './model.js';
 import { dialog, alertBox, esc } from '../menu.js';
+import { openFormulaDialog } from '../formula/editor.js';
 import { renderFramePng, textBoxHeight } from './render.js';
 
 const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
@@ -52,6 +53,27 @@ export function installIO(B, { toast, stage }) {
     const r = await call('board:pick-image', { multi: true });
     if (!r.ok) { alertBox('Inserir imagem', r.error); return; }
     if (r.value.length) await B.insertImages(r.value.map((f) => f.data));
+  };
+
+  // ---------- fórmula LaTeX (imagem com a fonte em item.latex; duplo clique reabre) ----------
+  B.insertFormula = async (item) => {
+    const r = await openFormulaDialog(item?.latex || {});
+    if (!r) return null;
+    const asset = B.addAsset(r.png);
+    const latex = { latex: r.latex, display: r.display, color: r.color, size: r.size };
+    if (item) {
+      const k = item.latexW ? item.w / item.latexW : 1;
+      const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
+      Object.assign(item, { asset, w: r.width * k, h: r.height * k, latex, latexW: r.width });
+      item.x = cx - item.w / 2; item.y = cy - item.h / 2;
+      B.commit('Editar fórmula'); B.invalidate();
+      return item;
+    }
+    const [cx, cy] = B.viewCenter();
+    const it = { ...M.makeImage(cx - r.width / 2, cy - r.height / 2, r.width, r.height, asset, 'Fórmula'), latex, latexW: r.width };
+    B.addItems([it], { label: 'Inserir fórmula' });
+    if (B.tool !== 'select') B.setTool('select');
+    return it;
   };
 
   // ---------- texto ----------

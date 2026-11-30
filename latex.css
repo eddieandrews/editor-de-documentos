@@ -160,3 +160,58 @@ body.ed-dark .cm-editor .cm-activeLineGutter { background: #2a2d2e; color: #ccc;
 body.ed-dark .cm-editor .cm-selectionBackground, body.ed-dark .cm-editor.cm-focused .cm-selectionBackground { background: #264f78 !important; }
 body.ed-dark .cm-editor .cm-cursor { border-left-color: #fff; }
 body.ed-dark .cm-editor .cm-sync-line { background: #5a4e00; }
+
+/* ---------- abas de arquivos (pré-visualização em itálico, como no VS Code) ---------- */
+#fileBar { gap: 8px; padding: 0 8px 0 0; }
+#fileTabs { flex: 1; min-width: 0; height: 100%; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+#fileTabs::-webkit-scrollbar { display: none; }
+.ftab { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; max-width: 190px; flex: none; cursor: pointer; border-right: 1px solid #ececec; border-bottom: 2px solid transparent; color: #616161; white-space: nowrap; }
+.ftab:hover { background: var(--hover, #f0f0f0); }
+.ftab.active { color: #202020; border-bottom-color: var(--accent, #185abd); background: var(--accent-soft, #f5f9ff); }
+.ftab.preview .nm { font-style: italic; }
+.ftab .nm { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ftab .x { width: 18px; height: 18px; line-height: 16px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font-size: 15px; cursor: pointer; opacity: .55; }
+.ftab .x:hover { background: rgba(0,0,0,.12); opacity: 1; }
+.fb-right { display: flex; align-items: center; gap: 10px; flex: none; }
+.seg { display: inline-flex; border: 1px solid #c8c8c8; border-radius: 4px; overflow: hidden; }
+.seg button { padding: 2px 10px; border: 0; background: #fff; font-size: 12px; cursor: pointer; color: #424242; }
+.seg button + button { border-left: 1px solid #c8c8c8; }
+.seg button.on { background: var(--accent, #185abd); color: #fff; }
+body.ed-dark .ftab { border-color: #333; color: #aaa; }
+body.ed-dark .ftab.active { color: #fff; background: #2a2d2e; }
+body.ed-dark .seg { border-color: #555; }
+body.ed-dark .seg button { background: #2b2b2b; color: #ccc; }
+body.ed-dark .seg button + button { border-color: #555; }
+body.ed-dark .seg button.on { background: var(--accent, #185abd); color: #fff; }
+
+/* ---------- links do PDF ---------- */
+.pdflinks { position: absolute; inset: 0; pointer-events: none; }
+.pdflink { position: absolute; display: block; pointer-events: auto; cursor: pointer; border-radius: 2px; }
+.pdflink:hover { background: rgba(24, 90, 189, .14); outline: 1px solid rgba(24, 90, 189, .45); }
+
+/* ---------- modo Visual e fórmulas (KaTeX) ---------- */
+.cm-math-widget { display: inline-block; vertical-align: middle; cursor: text; padding: 0 2px; }
+.cm-math-widget.display { display: block; text-align: center; padding: 6px 0; }
+.cm-math-widget .katex-display { margin: 0; }
+.cm-math-err, .cm-math-preview .cm-math-err { color: #c42b1c; font: 12px Consolas, monospace; white-space: pre-wrap; }
+.cm-math-src { background: rgba(24, 90, 189, .07); border-radius: 3px; }
+.cm-math-preview { position: absolute; z-index: 20; max-width: min(90%, 720px); max-height: 40%; overflow: auto; padding: 6px 12px; background: #fff; color: #202020; border: 1px solid #c8c8c8; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none; font-size: 1.15em; }
+.cm-visual .cm-content { font-family: "Cambria", "Georgia", "Liberation Serif", "DejaVu Serif", serif; line-height: 1.6; }
+.cm-visual .cm-vis-sec { font-weight: 700; color: #0f4761; }
+.cm-visual .cm-vis-sec-0 { font-size: 1.9em; text-align: center; }
+.cm-visual .cm-vis-sec-1 { font-size: 1.7em; }
+.cm-visual .cm-vis-sec-2 { font-size: 1.45em; }
+.cm-visual .cm-vis-sec-3 { font-size: 1.22em; }
+.cm-visual .cm-vis-sec-4 { font-size: 1.08em; }
+.cm-visual .cm-vis-sec-5 { font-size: 1em; font-style: italic; }
+.cm-visual .cm-vis-bold { font-weight: 700; }
+.cm-visual .cm-vis-italic { font-style: italic; }
+.cm-visual .cm-vis-underline { text-decoration: underline; }
+.cm-visual .cm-vis-mono { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: .92em; }
+.cm-visual .cm-vis-caps { font-variant: small-caps; }
+.cm-visual .cm-vis-dim { opacity: .45; }
+.cm-visual .cm-vis-item { padding-left: 1.6em; text-indent: -.9em; }
+.cm-visual .cm-vis-bullet { display: inline-block; width: .9em; text-indent: 0; font-weight: 700; }
+body.ed-dark .cm-math-preview { background: #252526; color: #d4d4d4; border-color: #555; }
+body.ed-dark .cm-visual .cm-vis-sec { color: #7cc0e6; }
+body.ed-dark .cm-math-err { color: #f48771; }

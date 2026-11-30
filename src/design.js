@@ -33,7 +33,8 @@ export function designCss(P) {
   return `
 /* ===== sistema de design Cereja: superfícies, estados e foco comuns a todos os modos ===== */
 ${P} body { color: var(--text); background: var(--chrome); }
-${P} #titlebar { background: transparent; }
+${P} #titlebar { background: linear-gradient(90deg, var(--accent-soft2) 0, var(--chrome) 46%); }
+${P} .app-icon { width: 26px !important; height: 26px !important; margin-right: 10px; filter: drop-shadow(0 1px 2px rgba(60,10,25,.25)); }
 ${P} .tb-title, ${P} .autosave { color: var(--muted); }
 ${P} .tb-search { border-radius: 18px; background: #fff; border-color: #ddd4d7; }
 ${P} .tb-search:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
@@ -44,11 +45,12 @@ ${P} .toggle span { background: #7d6e73; }
 ${P} .toggle[aria-checked="true"] span { background: #fff; }
 
 /* guias */
-${P} .tab { color: #3a3235; border-radius: var(--r-sm) var(--r-sm) 0 0; transition: background .12s; }
+/* guia ativa: pílula tingida com a cor da ferramenta (sem o sublinhado reto) */
+${P} .tab { color: #3a3235; border-radius: 999px; transition: background .12s; height: 30px; margin: 3px 1px; padding: 0 14px; }
 ${P} .tab:hover { background: var(--hover); }
-${P} .tab.active { color: var(--text); }
+${P} .tab.active { color: var(--accent-dark); background: var(--accent-soft2); box-shadow: inset 0 0 0 1px var(--accent-mid); }
 ${P} .tab.ctx { color: var(--accent); }
-${P} .tab.active::after { background: var(--accent); }
+${P} .tab.active::after, ${P} body.slidesmode .tab.active::after { display: none; }
 
 /* faixa de opções = cartão */
 ${P} #ribbon { margin: 2px 12px 0; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--sh-card); }

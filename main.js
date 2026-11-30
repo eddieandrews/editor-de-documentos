@@ -199,6 +199,7 @@ ipcMain.on('clipboard', (_e, op) => {
 });
 ipcMain.on('replace-misspelling', (_e, w) => win.webContents.replaceMisspelling(w));
 ipcMain.on('add-to-dictionary', (_e, w) => session.defaultSession.addWordToSpellCheckerDictionary(w));
+ipcMain.on('set-spell-lang', (_e, l) => { if (/^[a-z]{2}(-[A-Z]{2})?$/.test(l)) { try { session.defaultSession.setSpellCheckerLanguages([l]); } catch { /* dicionário indisponível */ } } });
 ipcMain.on('open-external', (_e, url) => { if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url); });
 
 // ---------- fontes ----------
@@ -293,6 +294,7 @@ require('./sheet/ipc')(ipcMain, () => win, {});
 require('./slides/ipc')(ipcMain, () => win);
 require('./pdfedit/ipc')(ipcMain, () => win);
 require('./board/ipc')(ipcMain, () => win);
+require('./start/ipc')(ipcMain, () => win);
 const presenter = require('./present/ipc')(ipcMain, () => win, pdfOptions);
 require('./cloud/ipc')(ipcMain, () => win, { pdfOptions });
 

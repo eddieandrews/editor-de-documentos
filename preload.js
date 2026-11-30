@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   replaceMisspelling: (w) => ipcRenderer.send('replace-misspelling', w),
   addToDictionary: (w) => ipcRenderer.send('add-to-dictionary', w),
   openExternal: (url) => ipcRenderer.send('open-external', url),
+  setSpellLang: (l) => ipcRenderer.send('set-spell-lang', l),
   setDirty: (v) => ipcRenderer.send('dirty', v),
   closeNow: () => ipcRenderer.send('close-now'),
   pathForFile: (f) => webUtils.getPathForFile(f),
@@ -38,5 +39,5 @@ contextBridge.exposeInMainWorld('api', {
   getLaunch: () => ipcRenderer.invoke('get-launch'),
   switchMode: (mode, payload = {}) => ipcRenderer.send('switch-mode', { mode, ...payload }),
   // canais "latex:*", "git:*" e "claude:*" (respostas { ok, value | error })
-  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
+  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board|start):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
 });

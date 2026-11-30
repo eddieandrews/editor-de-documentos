@@ -1,33 +1,102 @@
-// Teste de fumaça da tela inicial: escolher LaTeX troca a interface inteira, e "Trocar" volta.
+// Teste de fumaça da tela inicial: grade de ferramentas, tela de projetos, voltar, remover da lista, excluir (Lixeira),
+// e a entrada nos modos LaTeX e Documentos.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 module.exports = (win) => {
   const fail = (m) => { console.error('FALHOU:', m); process.exit(1); };
-  setTimeout(() => fail('timeout'), 60000);
-  const run = (js) => win.webContents.executeJavaScript(js);
+  setTimeout(() => fail('timeout'), 90000);
+  const run = (js) => win.webContents.executeJavaScript(js).catch((e) => { console.error('JS:', js.slice(0, 200)); throw e; });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = async (name) => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
+  const reloaded = () => new Promise((r) => win.webContents.once('did-finish-load', r));
+  const ok = async (js, msg) => { if (!(await run(js))) fail(msg); };
   win.webContents.once('did-finish-load', async () => {
     try {
       win.setSize(1500, 950);
       await wait(600);
-      if (!(await run(`!!document.querySelector('[data-go="latex-blank"]')`))) fail('tela inicial sem as opções');
-      if (await run(`!!document.querySelector('.app-present, [data-go="present-file"], [data-go="present-pdf"]')`)) fail('o card/modo Apresentar deveria ter sido removido');
-      if (!(await run(`!!document.querySelector('.mode.board-mode [data-go="board-new"]') && !!document.querySelector('.st-nav [data-go="board-open"]')`))) fail('tela inicial sem o Quadro branco');
-      await shot('s1-inicio');
-      await run(`document.querySelector('.mode [data-go="latex-example"]').click(); true`);
-      await new Promise((r) => win.webContents.once('did-finish-load', r));
+      // arquivos temporários (nunca arquivos reais do usuário)
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'start-smoke-'));
+      const fDel = path.join(tmp, 'apagar-me.xlsx');
+      const fKeep = path.join(tmp, 'tirar-da-lista.xlsx');
+      fs.writeFileSync(fDel, 'x'); fs.writeFileSync(fKeep, 'y');
+      await run(`localStorage.setItem('sheet-recent', ${JSON.stringify(JSON.stringify([fDel, fKeep]))}); true`);
+
+      // 1) grade de ferramentas, sem listas de recentes
+      await ok(`document.querySelectorAll('#modes .mode').length >= 6 && ['word','sheet','slides','latex','pdf','board'].every((id) => !!document.querySelector('#modes [data-tool="'+id+'"]'))`, 'grade de ferramentas incompleta');
+      await ok(`!document.querySelector('#recDocs, #recTex, .cols') && document.getElementById('projects').hidden`, 'a tela inicial ainda mostra recentes');
+      await shot('s1-ferramentas');
+
+      // 2) clicar numa ferramenta mostra a tela de projetos
+      await run(`document.querySelector('#modes [data-tool="sheet"]').click(); true`);
       await wait(800);
-      if (!(await run(`document.body.classList.contains('latex') && !!document.querySelector('.dialog')`))) fail('não abriu o modo LaTeX com o diálogo de novo projeto');
-      await shot('s2-latex');
+      await ok(`!document.getElementById('projects').hidden && document.getElementById('tools').hidden && /Planilhas/.test(document.getElementById('pjTitle').textContent)`, 'não abriu a tela de projetos');
+      await ok(`document.querySelectorAll('#pjGrid .pj[data-path]').length === 2 && !!document.getElementById('pjNew') && !!document.getElementById('pjOpen') && !!document.getElementById('pjSearch')`, 'projetos recentes não listados');
+      await run(`{ const s = document.getElementById('pjSearch'); s.value = 'apagar'; s.dispatchEvent(new Event('input')); } true`);
+      await ok(`document.querySelectorAll('#pjGrid .pj[data-path]').length === 1`, 'a pesquisa não filtrou');
+      await run(`{ const s = document.getElementById('pjSearch'); s.value = ''; s.dispatchEvent(new Event('input')); } true`);
+      await shot('s2-projetos');
+
+      // 3) voltar
+      await run(`document.getElementById('back').click(); true`);
+      await wait(300);
+      await ok(`document.getElementById('projects').hidden && !document.getElementById('tools').hidden`, 'voltar não funcionou');
+      await run(`document.querySelector('#modes [data-tool="sheet"]').click(); true`);
+      await wait(800);
+
+      // 4) remover da lista (o arquivo continua no disco)
+      const item = (name) => `[...document.querySelectorAll('#pjGrid .pj[data-path]')].find((e) => e.dataset.path.endsWith(${JSON.stringify(name)}))`;
+      const clickMenu = (label) => run(`[...document.querySelectorAll('.menu .mi')].find((b) => b.textContent.includes(${JSON.stringify(label)})).click(); true`);
+      await run(`${item('tirar-da-lista.xlsx')}.querySelector('[data-menu]').click(); true`);
+      await wait(200);
+      await clickMenu('Remover da lista');
+      await wait(300);
+      await ok(`!${item('tirar-da-lista.xlsx')} && !!${item('apagar-me.xlsx')} && !JSON.parse(localStorage.getItem('sheet-recent')).some((p) => p.endsWith('tirar-da-lista.xlsx'))`, 'remover da lista falhou');
+      if (!fs.existsSync(fKeep)) fail('remover da lista apagou o arquivo');
+
+      // 5) excluir: confirmação e o arquivo sai do lugar (Lixeira)
+      await run(`${item('apagar-me.xlsx')}.querySelector('[data-menu]').click(); true`);
+      await wait(200);
+      await clickMenu('Excluir');
+      await wait(300);
+      await ok(`/Lixeira/.test(document.querySelector('.dialog')?.textContent || '')`, 'sem diálogo de confirmação com menção à Lixeira');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Excluir').click(); true`);
+      for (let i = 0; i < 30 && fs.existsSync(fDel); i++) await wait(200);
+      if (fs.existsSync(fDel)) fail('excluir não moveu o arquivo para fora da pasta');
+      await wait(300);
+      await ok(`!${item('apagar-me.xlsx')}`, 'o item excluído continua na lista');
+      await shot('s3-apos-excluir');
+      fs.rmSync(tmp, { recursive: true, force: true });
+
+      // 6) LaTeX lista também a pasta Projetos LaTeX
+      const proj = path.join(process.env.SMOKE_LATEX_DIR, 'Smoke Lista');
+      fs.mkdirSync(proj, { recursive: true });
+      fs.writeFileSync(path.join(proj, 'main.tex'), '\\documentclass{article}\\begin{document}x\\end{document}');
+      await run(`document.getElementById('back').click(); true`);
+      await wait(200);
+      await run(`document.querySelector('#modes [data-tool="latex"]').click(); true`);
+      await wait(800);
+      await ok(`[...document.querySelectorAll('#pjGrid .pj[data-path]')].some((e) => e.dataset.path.endsWith('Smoke Lista'))`, 'LaTeX não listou a pasta Projetos LaTeX');
+      fs.rmSync(proj, { recursive: true, force: true });
+
+      // 7) entrada nos modos: LaTeX (novo projeto de exemplo) e volta para a tela inicial (ferramentas)
+      await run(`document.getElementById('pjNew').click(); true`);
+      await wait(200);
+      await run(`[...document.querySelectorAll('.menu .mi')].find((b) => b.textContent.includes('exemplo')).click(); true`);
+      await reloaded();
+      await wait(800);
+      await ok(`document.body.classList.contains('latex') && !!document.querySelector('.dialog')`, 'não abriu o modo LaTeX com o diálogo de novo projeto');
       await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); document.querySelector('#backstage [data-act="goStart"]').click(); true`);
-      await new Promise((r) => win.webContents.once('did-finish-load', r));
+      await reloaded();
       await wait(400);
-      await run(`document.querySelector('[data-go="word-new"]').click(); true`);
-      await new Promise((r) => win.webContents.once('did-finish-load', r));
+      await ok(`!document.getElementById('tools').hidden && document.getElementById('projects').hidden`, 'voltar do modo não caiu na tela de ferramentas');
+      await run(`document.querySelector('#modes [data-tool="word"]').click(); true`);
+      await wait(500);
+      await run(`document.getElementById('pjNew').click(); true`);
+      await reloaded();
       await wait(800);
-      if (!(await run(`!!window.__editor && !document.body.classList.contains('latex')`))) fail('não abriu o modo Documentos');
+      await ok(`!!window.__editor && !document.body.classList.contains('latex')`, 'não abriu o modo Documentos');
       console.log('SMOKE INICIO OK');
       process.exit(0);
     } catch (e) { fail(e.stack || e); }

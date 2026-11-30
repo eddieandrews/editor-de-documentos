@@ -147,6 +147,15 @@ Aplicativo Electron (Windows e Linux) em `C:\Users\eddie\Clones\word-clone`, com
 
 ---
 
+## 2e. Fórmulas LaTeX em tudo, projetos por ferramenta e identidade própria (v2.12.0)
+
+- **Planilhas:** leitor reserva para .xlsx que o ExcelJS recusa (Google Planilhas, LibreOffice, sistemas) e mensagens claras para senha, .xls renomeado, HTML e arquivo incompleto (`sheet/ipc.js`).
+- **Fórmulas:** componente único `src/formula/editor.js` (KaTeX offline, prévia ao vivo, paleta de símbolos; API no topo do arquivo). Em Documentos (nó TipTap; .docx com OMML + LaTeX num content control; `docx/formula.js`), Apresentações (imagem com `latex:` no descr do .pptx), Quadro, Planilhas (só na planilha oculta de metadados) e PDF (não reedita após salvar).
+- **Documentos:** Sumário com links, Comentários (comments.xml), Idioma da revisão, Ler em voz alta, Novidades, Enviar feedback, Sobre com versão (`src/docExtras.js`, `src/extras.js`). Sem colunas; sumário não se divide entre páginas.
+- **LaTeX:** hyperref injetado na linha de comando (opção "Links no PDF"), visualizador segue links; excluir projeto (`latex:delete-project`); abas de pré-visualização; modo Código | Visual (`src/latex/visual.js`) com prévia flutuante de fórmulas.
+- **Início:** só ferramentas; clicar abre a tela de projetos da ferramenta (Novo, Abrir, busca, Mostrar na pasta, Remover da lista, Excluir → Lixeira). `start/ipc.js`, `src/startTools.js`.
+- **Identidade:** logos próprias (`src/logos.js`), ícone novo (`scripts/make-icon.js`), cores por ferramenta: Documentos #0E6B73, Planilhas #4B7A2B, Apresentações #A5620B, LaTeX #4A57A6, PDF #A4133C, Quadro #7B3F8E. Pendente: tiles multicoloridos do PDF e blocos "TeX" no Arquivo do LaTeX.
+
 ## 3. Como trabalhar neste projeto (notas técnicas)
 
 - **Gerar e testar:**

@@ -2,9 +2,11 @@
 const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
 const { PAGE_SIZES, DEFAULT_PAGE, HIGHLIGHTS, twToCm } = require('./common');
+const { decodeMeta } = require('./formula');
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const M = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 
 const kids = (el, name) => {
   const out = [];
@@ -34,6 +36,21 @@ async function importDocx(buffer) {
   const docXml = zip.file('word/document.xml');
   if (!docXml) throw new Error('Arquivo .docx inválido (sem word/document.xml).');
   const rels = await loadRels(zip, 'word/_rels/document.xml.rels');
+  let foreignMath = 0; // equações do Word (OMML) que não vieram do Editor: importadas como texto simples
+  const sdtTag = (el) => attr(kid(kid(el, 'sdtPr'), 'tag'), 'val');
+  const formulaNode = (m, png) => ({ type: 'formula', attrs: { latex: m.latex, display: !!m.display, color: m.color, size: m.size, png: png || null, w: null } });
+  // comentários (word/comments.xml): id -> { id, author, date, text }
+  const commentDefs = {};
+  const commentsF = zip.file('word/comments.xml');
+  if (commentsF) {
+    const cx = parse(await commentsF.async('string'));
+    for (const c of deep(cx.documentElement, 'comment')) {
+      const id = attr(c, 'id');
+      const text = deep(c, 'p').map((p) => deep(p, 't').map((t) => t.textContent).join('')).join('\n');
+      commentDefs[id] = { id: String(id), author: attr(c, 'author') || 'Autor', date: attr(c, 'date') || '', text };
+    }
+  }
+  const activeComments = new Set();
   let droppedImages = 0; // imagens em formatos que o editor não mostra (EMF, WMF, TIFF...)
 
   // ---------- tema (fontes) ----------
@@ -172,6 +189,7 @@ async function importDocx(buffer) {
         if (state.field === 'code') continue;
         let marks = marksOf(kid(el, 'rPr'));
         if (link) marks = [...marks, { type: 'link', attrs: { href: link, target: '_blank' } }];
+        if (activeComments.size) marks = [...marks, { type: 'comment', attrs: { id: [...activeComments][0] } }];
         for (const c of kids(el)) {
           const cn = c.localName;
           if (cn === 't' && c.textContent) out.push({ type: 'text', text: c.textContent, marks });
@@ -191,7 +209,11 @@ async function importDocx(buffer) {
             const id = blip && (blip.getAttributeNS(R, 'embed') || blip.getAttribute('r:embed') || blip.getAttribute('r:id'));
             if (id) {
               const img = await imageNode(id, c.getElementsByTagName('wp:extent')[0]);
-              if (img) out.push(img);
+              if (img) {
+                const pr = c.getElementsByTagName('wp:docPr')[0];
+                const fm = pr && decodeMeta(pr.getAttribute('descr'));
+                out.push(fm ? formulaNode({ ...fm, display: false }, img.attrs.src) : img);
+              }
             }
           }
         }
@@ -202,7 +224,18 @@ async function importDocx(buffer) {
       } else if (['ins', 'smartTag', 'customXml', 'fldSimple', 'sdtContent', 'bdo', 'dir'].includes(ln)) {
         out.push(...(await runsOf(el, link, state)));
       } else if (ln === 'sdt') {
-        out.push(...(await runsOf(kid(el, 'sdtContent'), link, state)));
+        const fm = decodeMeta(sdtTag(el));
+        if (fm) out.push(formulaNode(fm, null));
+        else out.push(...(await runsOf(kid(el, 'sdtContent'), link, state)));
+      } else if (ln === 'oMath' || ln === 'oMathPara') {
+        // equação do Word que não é do Editor: mantém só o texto (sem a estrutura)
+        foreignMath++;
+        const t = Array.from(el.getElementsByTagNameNS(M, 't')).map((x) => x.textContent).join('');
+        if (t) out.push({ type: 'text', text: t, marks: [{ type: 'italic' }] });
+      } else if (ln === 'commentRangeStart') {
+        if (commentDefs[attr(el, 'id')]) activeComments.add(attr(el, 'id'));
+      } else if (ln === 'commentRangeEnd') {
+        activeComments.delete(attr(el, 'id'));
       }
       // del, commentRangeStart, bookmarkStart etc. são ignorados
     }
@@ -281,6 +314,12 @@ async function importDocx(buffer) {
     const listInfo = numId && numId !== '0' && numFmt[numId]
       ? { numId, ilvl, ordered: ((numFmt[numId][ilvl] || {}).fmt || 'bullet') !== 'bullet' && ((numFmt[numId][ilvl] || {}).fmt !== 'none') }
       : null;
+    if (!listInfo) {
+      out.forEach((n, i) => {
+        if (n.type === 'paragraph' && n.content && n.content.length === 1 && n.content[0].type === 'formula' && n.content[0].attrs.display) out[i] = { type: 'formulaBlock', attrs: n.content[0].attrs };
+      });
+    }
+    for (const n of out) if (n.content) for (const c of n.content) if (c.type === 'formula') c.attrs.display = false;
     return { blocks: out, list: listInfo, code: cls.code, text: pieces.map((x) => x.text || '').join('') };
   }
 
@@ -342,7 +381,13 @@ async function importDocx(buffer) {
     const elements = [];
     const collect = (el) => {
       for (const c of kids(el)) {
-        if (c.localName === 'sdt') collect(kid(c, 'sdtContent'));
+        if (c.localName === 'sdt') {
+          const tag = sdtTag(c);
+          if (tag && tag.startsWith('toc:')) {
+            try { elements.push({ toc: JSON.parse(tag.slice(4)) }); continue; } catch { /* segue como texto comum */ }
+          }
+          collect(kid(c, 'sdtContent'));
+        }
         else if (['customXml', 'ins'].includes(c.localName)) collect(c);
         else elements.push(c);
       }
@@ -350,7 +395,10 @@ async function importDocx(buffer) {
     collect(container);
 
     for (const el of elements) {
-      if (el.localName === 'p') {
+      if (el.toc) {
+        flushList(); flushCode();
+        out.push({ type: 'toc', attrs: { entries: el.toc.map((e, i) => ({ text: e.t, level: e.l || 1, page: e.p || 1, idx: i })) } });
+      } else if (el.localName === 'p') {
         const p = await paragraph(el);
         if (p.code) { flushList(); code = code || []; code.push(p.text); continue; }
         flushCode();
@@ -451,17 +499,20 @@ async function importDocx(buffer) {
     page.pageNumbers = hdr.pageNumbers || ftr.pageNumbers;
   }
 
-  return { doc: { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }, page, warnings: detectUnsupported(docXmlText, droppedImages) };
+  const used = new Set();
+  JSON.stringify(content, (k, v) => { if (v && v.type === 'comment') used.add(v.attrs.id); return v; });
+  const list = Object.values(commentDefs).filter((c) => used.has(c.id));
+  if (list.length) page.comments = list;
+  return { doc: { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }, page, warnings: detectUnsupported(docXmlText, droppedImages, foreignMath) };
 }
 
 // Recursos do Word que o Editor ainda não reproduz: o usuário é avisado ao abrir,
 // porque salvar por cima do arquivo original faria esses itens se perderem.
-function detectUnsupported(xml, droppedImages) {
+function detectUnsupported(xml, droppedImages, foreignMath) {
   const w = [];
   const has = (re) => re.test(xml);
-  if (has(/<m:oMath/)) w.push('equações do Word (o texto das equações não aparece)');
+  if (foreignMath) w.push('equações do Word (viram apenas texto simples, sem a estrutura)');
   if (has(/<w:footnoteReference|<w:endnoteReference/)) w.push('notas de rodapé e notas de fim');
-  if (has(/<w:commentReference|<w:commentRangeStart/)) w.push('comentários');
   if (has(/<w:ins\s|<w:del\s/)) w.push('alterações controladas (as inserções foram aceitas e as exclusões descartadas)');
   if (has(/<w:txbxContent/)) w.push('caixas de texto e formas');
   if (has(/<c:chart|<dgm:/)) w.push('gráficos e SmartArt');

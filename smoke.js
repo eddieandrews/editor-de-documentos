@@ -206,7 +206,7 @@ module.exports = (win) => {
       await click('#ribbon [data-act="paragraphDialog"]');
       await wait(150);
       await shot('09-dialogo-paragrafo');
-      await run(`document.querySelector('.dialog .x').click(); true`);
+      await run(`document.querySelector('.dialog .x')?.click(); true`);
       await click('#tabs [data-tab="file"]');
       await wait(200);
       await shot('10-arquivo');
@@ -242,7 +242,7 @@ module.exports = (win) => {
         await wait(150);
         const title = await run(`(document.querySelector('.dialog .dlg-title span') || {}).textContent || ''`);
         check(title, `diálogo ${label} não abriu`);
-        await run(`document.querySelector('.dialog .x') && document.querySelector('.dialog .x').click(); true`);
+        await run(`document.querySelector('.dialog .x') && document.querySelector('.dialog .x')?.click(); true`);
         await wait(60);
       };
       await click('#tabs [data-tab="home"]');
@@ -278,6 +278,107 @@ module.exports = (win) => {
         check(opened === 1, `menu ${m}: ${opened}`);
       }
       await click('#tabs [data-tab="home"]');
+
+      // ---------- Contar Palavras: números reais ----------
+      await click('#tabs [data-tab="review"]');
+      await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
+      await click('#ribbon [data-act="wordCount"]');
+      await wait(150);
+      const wc = await run(`(() => { const rows = [...document.querySelectorAll('.dialog table.stats tr')].map(r => [...r.children].map(c => c.textContent)); return Object.fromEntries(rows); })()`);
+      check(parseInt(String(wc['Palavras']).replace(/[^0-9]/g, ''), 10) > 100 && parseInt(wc['Páginas'], 10) >= 1 && parseInt(String(wc['Parágrafos']).replace(/[^0-9]/g, ''), 10) > 50 && wc['Caracteres (com espaços)'] && wc['Caracteres (sem espaços)'], `Contar Palavras: ${JSON.stringify(wc)}`);
+      await run(`document.querySelector('.dialog .x')?.click(); true`);
+      await wait(60);
+
+      // ---------- Inserir > Fórmula (LaTeX): diálogo real, nó no editor, KaTeX ao vivo ----------
+      const BS = String.fromCharCode(92);
+      const LX1 = `${BS}frac{-b ${BS}pm ${BS}sqrt{b^2-4ac}}{2a}`;
+      const LX2 = `${BS}sum_{i=1}^{n} i^2`;
+      const insertFormulaUi = async (latex, mode) => {
+        await click('#tabs [data-tab="insert"]');
+        await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
+        await click('#ribbon [data-act="formula"]');
+        await wait(200);
+        await run(`(() => { const s = document.getElementById('fxSrc'); s.value = ${JSON.stringify(latex)}; s.dispatchEvent(new Event('input')); const r = document.querySelector('input[name=fxMode][value=${mode}]'); r.checked = true; r.dispatchEvent(new Event('change')); return true; })()`);
+        await wait(250);
+        await run(`[...document.querySelectorAll('.dialog .dlg-foot .btn')].find(b => b.textContent === 'Inserir')?.click(); true`);
+        for (let t = 0; t < 40 && await run(`!!document.querySelector('.dialog')`); t++) await wait(150);
+      };
+      await run(`window.__editor.chain().focus('end').insertContent('<p>Fórmulas: </p>').run(); true`);
+      await insertFormulaUi(LX2, 'i');
+      await insertFormulaUi(LX1, 'd');
+      await wait(400);
+      const fx = await run(`(() => { const out = []; window.__editor.state.doc.descendants((n) => { if (/^formula/.test(n.type.name)) out.push({ t: n.type.name, l: n.attrs.latex, png: !!n.attrs.png, d: n.attrs.display }); }); return { out, inl: document.querySelectorAll('.ProseMirror .fx-inline .katex').length, blk: document.querySelectorAll('.ProseMirror .fx-block .katex').length }; })()`);
+      check(fx.out.length === 2 && fx.out[0].t === 'formula' && fx.out[0].l === LX2 && fx.out[0].png && fx.out[1].t === 'formulaBlock' && fx.out[1].l === LX1 && fx.out[1].png, `nós de fórmula: ${JSON.stringify(fx)}`);
+      check(fx.inl === 1 && fx.blk === 1, `KaTeX ao vivo no documento: ${JSON.stringify(fx)}`);
+      // duplo clique reabre o diálogo com o LaTeX
+      await run(`document.querySelector('.ProseMirror .fx-block').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); true`);
+      await wait(250);
+      check(await run(`(document.getElementById('fxSrc') || {}).value`) === LX1, 'duplo clique na fórmula não reabriu o diálogo');
+      await run(`document.querySelector('.dialog .x')?.click(); true`);
+      await wait(100);
+      // paginação continua coerente com fórmulas
+      check(await run(`window.__app.pages.length >= 1 && document.querySelectorAll('.pg-gap').length >= 0`), 'paginação com fórmulas');
+      // .docx: equação do Word (OMML) + LaTeX reimportado
+      {
+        const JSZipS = require('jszip');
+        const d1 = await run('window.__editor.getJSON()');
+        const b1 = await exportDocx(d1, await run('window.__app.page'), 'Smoke');
+        const x1 = await (await JSZipS.loadAsync(b1)).file('word/document.xml').async('string');
+        check(x1.includes('<m:oMathPara>') && x1.includes('<m:nary>') && x1.includes('<m:rad>') && x1.includes('latex:'), 'docx sem OMML/LaTeX da fórmula');
+        const r1 = await importDocx(b1);
+        const s1 = JSON.stringify(r1.doc);
+        check(s1.includes(JSON.stringify(LX1).slice(1, -1)) && s1.includes(JSON.stringify(LX2).slice(1, -1)) && s1.includes('"formulaBlock"') && s1.includes('"formula"'), 'ida e volta do .docx perdeu o LaTeX');
+      }
+
+      // ---------- Inserir > Sumário ----------
+      await click('#tabs [data-tab="insert"]');
+      await run(`document.querySelector('[data-menu="toc"]').click(); true`);
+      await wait(80);
+      await run(`[...document.querySelectorAll('.menu .mi')].find(b => b.textContent.includes('Inserir Sumário')).click(); true`);
+      await wait(1500);
+      const toc = await run(`(() => { const rows = [...document.querySelectorAll('.ProseMirror .toc-block .toc-row')]; return { n: rows.length, first: rows[0] && rows[0].querySelector('.toc-t').textContent, page: rows[0] && rows[0].querySelector('.toc-p').textContent }; })()`);
+      check(toc.n >= 1 && toc.first === 'Introdução' && parseInt(toc.page, 10) >= 1, `sumário: ${JSON.stringify(toc)}`);
+      await run(`document.querySelector('.ProseMirror .toc-row')?.click(); true`);
+      await wait(150);
+      check(await run(`window.__editor.state.selection.$from.parent.type.name === 'heading'`), 'link do sumário não levou ao título');
+      {
+        const d2 = await run('window.__editor.getJSON()');
+        const r2 = await importDocx(await exportDocx(d2, await run('window.__app.page'), 'Smoke'));
+        check(JSON.stringify(r2.doc).includes('"type":"toc"'), 'sumário perdido na ida e volta do .docx');
+      }
+
+      // ---------- Revisão > Comentários ----------
+      await run(`window.__editor.commands.setTextSelection({ from: 2, to: 8 }); true`);
+      await click('#tabs [data-tab="review"]');
+      await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
+      await click('#ribbon [data-act="commentNew"]');
+      await wait(150);
+      await run(`document.getElementById('cmText').value = 'Comentario de teste'; [...document.querySelectorAll('.dialog .dlg-foot .btn')].find(b => b.textContent === 'Adicionar')?.click(); true`);
+      await wait(200);
+      check(await run(`(window.__app.page.comments || []).length === 1 && !!document.querySelector('.ProseMirror .cmt')`), 'novo comentário');
+      {
+        const d3 = await run('window.__editor.getJSON()');
+        const r3 = await importDocx(await exportDocx(d3, await run('window.__app.page'), 'Smoke'));
+        check(r3.page.comments && r3.page.comments.length === 1 && r3.page.comments[0].text === 'Comentario de teste', 'comentário perdido na ida e volta do .docx');
+      }
+      await click('#ribbon [data-act="commentList"]');
+      await wait(150);
+      check(await run(`document.querySelectorAll('.dialog .cm-item').length === 1`), 'painel de comentários');
+      await run(`document.querySelector('.dialog [data-do="del"]')?.click(); true`);
+      await wait(150);
+      check(await run(`(window.__app.page.comments || []).length === 0 && !document.querySelector('.ProseMirror .cmt')`), 'excluir comentário');
+      await run(`document.querySelector('.dialog .x')?.click(); true`);
+      await wait(60);
+      // Ajuda: Sobre mostra a versão do package.json
+      await click('#tabs [data-tab="help"]');
+      await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
+      await click('#ribbon [data-act="about"]');
+      await wait(150);
+      check((await run(`document.querySelector('.dialog .dlg-body').textContent`)).includes(require('./package.json').version), 'Sobre sem a versão');
+      await run(`document.querySelector('.dialog .x')?.click(); true`);
+      for (const act of ['news', 'feedback']) await dialogOk(() => click(`#ribbon [data-act="${act}"]`), act);
+      await click('#tabs [data-tab="home"]');
+      await wait(300);
 
       // ---------- cabeçalho e rodapé (edição na página) ----------
       await run(`document.querySelector('[data-menu="header"]').click(); true`);
@@ -358,7 +459,7 @@ module.exports = (win) => {
       console.log(`SMOKE OK (páginas na tela: ${pg.pages}, PDF: ${pdfPages}) -> ${out}`);
       process.exit(0);
     } catch (e) {
-      fail(e.stack || e);
+      fail((e.stack || e) + (errors.length ? '\n - ' + errors.join('\n - ') : ''));
     }
   });
 };

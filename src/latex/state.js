@@ -4,7 +4,7 @@ export const $ = (id) => document.getElementById(id);
 export const S = {
   root: null,          // pasta do projeto
   name: '',
-  settings: { engine: 'pdflatex', main: null, autoCompile: true, haltOnError: false },
+  settings: { engine: 'pdflatex', main: null, autoCompile: true, haltOnError: false, links: 'hidelinks' },
   tree: [],            // [{ path, type, text }]
   expanded: new Set(), // pastas abertas na árvore
   symbols: { labels: [], cites: [] },
@@ -15,6 +15,7 @@ export const S = {
   editor: null,        // editor de código
   pdf: null,           // visualizador de PDF
   file: null,          // arquivo aberto
+  tabs: [],            // abas de arquivos: [{ file, preview }] (a aba de pré-visualização é reaproveitada)
 };
 
 // Chama o processo principal e transforma { ok, error } em exceção.

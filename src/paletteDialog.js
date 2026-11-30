@@ -5,8 +5,8 @@ import { hydrateIcons } from './icons.js';
 import { APPS, CEREJA, TRADICIONAL, getPalette, setPalette } from './theme.js';
 
 const OPCOES = [
-  { id: 'cereja', titulo: 'Cereja', sub: 'padrão do app', desc: 'Tons profundos de joia, no caráter do Editor de PDF: cada app mantém o seu matiz, com a mesma riqueza da cereja.', cores: CEREJA, marca: CEREJA.pdf.accent },
-  { id: 'tradicional', titulo: 'Tradicional', sub: 'cores do Office', desc: 'As cores clássicas: azul do Word, verde do Excel, laranja do PowerPoint e vermelho do PDF.', cores: TRADICIONAL, marca: TRADICIONAL.word.accent },
+  { id: 'cereja', titulo: 'Cereja', sub: 'padrão do app', desc: 'Identidade própria: a cereja do PDF como base e matizes complementares em cada ferramenta (verde-azulado, sálvia, âmbar, ardósia, ameixa), com superfícies quentes.', cores: CEREJA, marca: CEREJA.pdf.accent },
+  { id: 'tradicional', titulo: 'Tradicional', sub: 'cinzas clássicos', desc: 'Os mesmos matizes de cada ferramenta, um pouco mais vivos, sobre as superfícies cinzas clássicas e neutras.', cores: TRADICIONAL, marca: TRADICIONAL.word.accent },
 ];
 
 const CSS = `

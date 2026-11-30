@@ -6,6 +6,7 @@ import { openMenu, closeMenu, menu, fillItems, menuOpenFor, esc } from './menu.j
 import { HIGHLIGHTS } from '../docx/common.js';
 import * as D from './dialogs.js';
 import * as P from './panels.js';
+import { extraActions, extraMenus, initExtras } from './extras.js';
 
 const ed = () => app.editor;
 const chain = () => ed().chain().focus();
@@ -338,7 +339,7 @@ export const actions = {
   closeNav: () => P.closeNav(),
   // ajuda
   shortcuts: () => D.shortcutsDialog(),
-  about: () => D.aboutDialog(),
+  ...extraActions,
   // tabela
   rowAbove: can((c) => c.addRowBefore()),
   rowBelow: can((c) => c.addRowAfter()),
@@ -405,6 +406,7 @@ const fmt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const sameMargins = (a, b) => ['top', 'bottom', 'left', 'right'].every((k) => Math.abs(a[k] - b[k]) < 0.01);
 
 export const menus = {
+  ...extraMenus,
   paste: (a) => menu(a, [
     { head: 'Opções de Colagem:' },
     { label: 'Manter Formatação Original', icon: 'paste', run: actions.paste },
@@ -669,6 +671,7 @@ export function initRibbon() {
   num('hfTop', (v) => setPage({ headerDist: v }));
   num('hfBottom', (v) => setPage({ footerDist: v }));
 
+  initExtras();
   app.on('change', sync);
   app.on('selection', sync);
   app.on('hf', sync);

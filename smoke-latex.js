@@ -7,7 +7,7 @@ module.exports = (win) => {
   const errors = [];
   const check = (c, m) => { if (!c) errors.push(m); };
   const fail = (m) => { console.error('FALHOU:', m); require('electron').app.exit(1); throw new Error('encerrado'); };
-  setTimeout(() => fail(`timeout\n - ${errors.join('\n - ')}`), 240000);
+  setTimeout(() => fail(`timeout\n - ${errors.join('\n - ')}`), 480000);
   const run = (js) => win.webContents.executeJavaScript(js).catch((e) => { throw new Error(`${e.message}\n   em: ${js.replace(/\s+/g, ' ').slice(0, 160)}`); });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (js, ms = 30000) => { for (let t = 0; t < ms; t += 150) { if (await run(js)) return true; await wait(150); } return false; };
@@ -18,6 +18,8 @@ module.exports = (win) => {
   win.webContents.once('did-finish-load', async () => {
     try {
       win.setSize(1500, 950);
+      win.webContents.setBackgroundThrottling(false); // janela em segundo plano não pode travar o pdf.js (usa requestAnimationFrame)
+      win.showInactive();
       await run(`window.addEventListener('error', (e) => console.error('PILHA ' + (e.error && e.error.stack))); window.addEventListener('unhandledrejection', (e) => console.error('PILHA ' + (e.reason && e.reason.stack))); const ce = console.error; console.error = (...a) => ce(...a.map((x) => (x && x.stack ? 'PILHA ' + x.stack : x))); true`);
       await wait(800);
       check(await run(`!document.getElementById('backstage').hidden`), 'sem projeto, a tela Arquivo deve aparecer');
@@ -28,7 +30,7 @@ module.exports = (win) => {
       check(root && fs.existsSync(path.join(root, 'main.tex')), 'projeto não criado');
       await run(`window.__latexOpen(${JSON.stringify(root)}).then(() => document.getElementById('backstage').hidden = true)`);
       const compiled = await until(`document.body.classList.contains('has-pdf') && !window.__latex.compiling && document.querySelectorAll('#pdfPages canvas').length > 0`, 90000);
-      check(compiled, 'PDF não apareceu após compilar');
+      check(compiled, 'PDF não apareceu após compilar: ' + await run(`JSON.stringify({ c: window.__latex.compiling, root: window.__latex.root, probs: window.__latex.problems.slice(0, 3), log: ((window.__latex.lastCompile || {}).log || '').slice(-400), classes: document.body.className, canv: document.querySelectorAll('#pdfPages canvas').length, pages: window.__latex.pdf.pageCount })`));
       await wait(500);
       const st = await run(`(() => { const S = window.__latex; return {
         errors: S.problems.filter(p => p.type === 'error').map(p => p.message), main: S.settings.main, file: S.file,
@@ -239,6 +241,101 @@ module.exports = (win) => {
         await run(`document.body.classList.remove('pdf-stale'); true`);
         try { fs.rmSync(rootL, { recursive: true, force: true }); } catch { /* em uso */ }
       }
+
+      // ---------- abas: clique abre em aba de pré-visualização (reaproveitada); editar ou duplo clique fixa ----------
+      await run(`window.__latexOpen(${JSON.stringify(root)}).then(() => true)`);
+      await until(`window.__latex.root === ${JSON.stringify(root)} && !window.__latex.compiling`, 60000);
+      await run(`window.__latexActions().refreshTree(); true`);
+      await until(`!!document.querySelector('#tree .ti[data-path="referencias.bib"]') && !!document.querySelector('#tree .ti[data-path="capitulos/extra.tex"]')`, 8000);
+      const tabsNow = () => run(`window.__latex.tabs.map(t => t.file + (t.preview ? '~' : ''))`);
+      const clickTree = async (p) => { await run(`document.querySelector('#tree .ti[data-path="${p}"]').click(); true`); await until(`window.__latex.file === '${p}'`, 5000); await wait(150); };
+      await clickTree('referencias.bib');
+      let tabs = await tabsNow();
+      check(tabs.includes('referencias.bib~'), `clique deveria abrir aba de pré-visualização: ${tabs}`);
+      check(await run(`!!document.querySelector('#fileTabs .ftab.preview.active')`) && await run(`getComputedStyle(document.querySelector('#fileTabs .ftab.preview .nm')).fontStyle === 'italic'`), 'aba de pré-visualização sem itálico');
+      const n1 = tabs.length;
+      await clickTree('capitulos/extra.tex');
+      tabs = await tabsNow();
+      check(tabs.includes('capitulos/extra.tex~') && !tabs.some((t) => t.startsWith('referencias.bib')) && tabs.length === n1, `a pré-visualização deveria ser substituída: ${tabs}`);
+      await run(`(() => { const v = window.__latex.editor.view; v.dispatch({ changes: { from: v.state.doc.length, insert: '\\n% editado' } }); return true; })()`);
+      tabs = await tabsNow();
+      check(tabs.includes('capitulos/extra.tex') && !tabs.includes('capitulos/extra.tex~'), `editar deveria fixar a aba: ${tabs}`);
+      await clickTree('referencias.bib');
+      tabs = await tabsNow();
+      check(tabs.includes('capitulos/extra.tex') && tabs.includes('referencias.bib~'), `nova pré-visualização ao lado da aba fixa: ${tabs}`);
+      await run(`document.querySelector('#tree .ti[data-path="referencias.bib"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); true`);
+      await until(`window.__latex.tabs.some(t => t.file === 'referencias.bib' && !t.preview)`, 4000);
+      check((await tabsNow()).includes('referencias.bib'), 'duplo clique deveria fixar a aba');
+      await clickTree('capitulos/extra.tex');
+      await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf('\\n% editado'); if (i >= 0) v.dispatch({ changes: { from: i, to: i + 10 } }); return true; })()`);
+      await clickTree('main.tex');
+
+      // ---------- modo Visual: títulos e fórmulas renderizados (KaTeX); prévia flutuante no modo Código ----------
+      await run(`(() => { const v = window.__latex.editor.view; const i = v.state.doc.toString().indexOf('\\\\begin{document}') + 16; v.dispatch({ changes: { from: i, insert: '\\n$a^2+b^2=c^2$ e \\\\[ \\\\int_0^1 x\\\\,dx \\\\] e $\\\\eqref{zz}$\\n' }, selection: { anchor: 0 } }); return true; })()`);
+      await run(`document.querySelector('#viewMode [data-mode="visual"]').click(); true`);
+      await run(`(() => { window.__latex.editor.view.scrollDOM.scrollTop = 0; return true; })()`);
+      check(await until(`document.querySelectorAll('.cm-content .cm-math-widget .katex').length >= 2`, 6000), 'modo Visual não renderizou fórmulas com KaTeX: ' + await run(`JSON.stringify({ vis: window.__latex.editor.visual, w: document.querySelectorAll('.cm-math-widget').length, cls: document.querySelector('.cm-editor').className, sel: window.__latex.editor.view.state.selection.main.head, doc: window.__latex.editor.text().slice(-120) })`));
+      check(await run(`document.querySelectorAll('.cm-content .cm-vis-sec').length >= 1 && !!document.querySelector('.cm-editor.cm-visual')`), 'modo Visual não estilizou os títulos');
+      check(await run(`document.querySelectorAll('.cm-content .cm-math-err').length >= 1`), 'fórmula inválida deveria mostrar o erro em vermelho no modo Visual');
+      await shot('l15-visual');
+      // cursor dentro da fórmula revela o código e mostra a prévia
+      const inside = await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf('$a^2'); v.dispatch({ selection: { anchor: i + 3 }, scrollIntoView: true }); return i; })()`);
+      await wait(250);
+      check(inside > 0 && await run(`document.querySelector('.cm-content .cm-math-src') !== null`), 'a fórmula sob o cursor deveria mostrar o código');
+      check(await run(`(() => { const p = document.querySelector('.cm-math-preview'); return !!p && !p.hidden && !!p.querySelector('.katex'); })()`), 'prévia flutuante da fórmula não apareceu');
+      await run(`document.querySelector('#viewMode [data-mode="code"]').click(); true`);
+      await wait(250);
+      check(await run(`document.querySelectorAll('.cm-math-widget').length === 0 && !document.querySelector('.cm-editor.cm-visual')`), 'modo Código não deveria renderizar widgets');
+      check(await run(`(() => { const p = document.querySelector('.cm-math-preview'); return !!p && !p.hidden && !!p.querySelector('.katex'); })()`), 'prévia da fórmula some no modo Código');
+      // digitar atualiza a prévia; erro vira mensagem vermelha
+      await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf('$a^2') + 1; v.dispatch({ changes: { from: i, insert: '\\\\zzz ' }, selection: { anchor: i + 3 } }); return true; })()`);
+      await wait(250);
+      check(await run(`!!document.querySelector('.cm-math-preview:not([hidden]) .cm-math-err')`), 'prévia com erro deveria mostrar mensagem vermelha');
+      await shot('l16-previa-formula');
+      await run(`(() => { const v = window.__latex.editor.view; const t = v.state.doc.toString(); const i = t.indexOf('\\\\begin{document}') + 16; const j = t.indexOf('{zz}$') + 6; v.dispatch({ changes: { from: i, to: j } }); return true; })()`);
+      await until(`!window.__latex.compiling`, 60000);
+
+      // ---------- links clicáveis no PDF (hyperref injetado sem alterar o .tex) ----------
+      const rootK = await run(`window.api.call('latex:create', { template: 'blank', name: 'Links' }).then(r => r.value)`);
+      const mainK = '\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\\tableofcontents\n\\section{Primeira}\\label{s:a}\nVeja a Seção~\\ref{s:b}. \\url{https://example.com}\n\\newpage\n\\section{Segunda}\\label{s:b}\nTexto.\n\\end{document}\n';
+      fs.writeFileSync(path.join(rootK, 'main.tex'), mainK);
+      await run(`window.__latexOpen(${JSON.stringify(rootK)}).then(() => true)`);
+      check(await run(`window.__latex.settings.links === 'hidelinks'`), 'projeto novo deveria vir com links clicáveis ligados');
+      check(await until(`window.__latex.root === ${JSON.stringify(rootK)} && !window.__latex.compiling && document.body.classList.contains('has-pdf') && window.__latex.problems.every(p => p.type !== 'error') && window.__latex.pdf.pageCount === 2`, 90000), 'projeto de links não compilou');
+      check(fs.readFileSync(path.join(rootK, 'main.tex'), 'utf8') === mainK, 'o .tex do usuário não pode ser alterado');
+      check(/section\.1/.test(fs.readFileSync(path.join(rootK, '.saida-latex', 'main.toc'), 'latin1')), 'hyperref não foi carregado (sumário sem âncoras)');
+      check(await until(`document.querySelectorAll('#pdfPages .pdflink[data-dest]').length >= 2 && document.querySelectorAll('#pdfPages .pdflink[data-url]').length >= 1`, 20000), 'links do PDF não aparecem no visualizador: ' + await run(`JSON.stringify({ eng: window.__latex.settings.engine, c: window.__latex.compiling, canv: document.querySelectorAll('#pdfPages canvas').length, pages: window.__latex.pdf.pageCount, hid: document.getElementById('pdfView').hidden, ch: document.getElementById('pdfView').clientHeight, shown: window.__latex.shownPdf, probs: window.__latex.problems.slice(0, 3) })`));
+      await shot('l17-links');
+      // clique num link interno pula para a página/posição do destino
+      await wait(2500); await until(`!window.__latex.compiling`, 60000);
+      check(await until(`document.querySelectorAll('#pdfPages .pdflink[data-dest]').length >= 2`, 20000), 'links sumiram depois de recompilar');
+      await run(`document.getElementById('pdfView').scrollTop = 0; true`);
+      const jumped = await run(`(async () => { let links = []; for (let t = 0; t < 100 && links.length < 2; t++) { links = [...document.querySelectorAll('#pdfPages .pdflink[data-dest]')]; if (links.length < 2) await new Promise(r => setTimeout(r, 150)); } const sc = document.getElementById('pdfView'); const before = sc.scrollTop; const a = links.find(l => /section\\.2/.test(l.dataset.dest)) || links[links.length - 1]; if (!a) return 'SEM LINKS ' + JSON.stringify({ c: window.__latex.compiling, hid: document.getElementById('pdfView').hidden, lv: document.getElementById('logView').hidden, pg: [...document.querySelectorAll('#pdfPages .pdfpage')].map(p => [p.offsetHeight, ...[...p.children].map(c => c.className || c.tagName)]), probs: window.__latex.problems.map(p => p.type + ':' + p.message).slice(0, 4), n: window.__latex.pdf.pageCount, root: window.__latex.root }); a.click(); await new Promise(r => setTimeout(r, 400)); return sc.scrollTop - before; })()`);
+      check(typeof jumped === 'number' && jumped > 100, `clicar no link do sumário não levou à Seção 2 (rolou ${jumped}px)`);
+      // desligar remove os links
+      await run(`(() => { const s = document.getElementById('pdfLinks'); s.value = 'off'; s.dispatchEvent(new Event('change')); return true; })()`);
+      await wait(500);
+      check(await until(`!window.__latex.compiling && window.__latex.settings.links === 'off' && document.body.classList.contains('has-pdf')`, 90000), 'recompilação sem links');
+      await wait(800);
+      check(await until(`document.querySelectorAll('#pdfPages canvas').length > 0 && document.querySelectorAll('#pdfPages .pdflink').length === 0`, 20000), 'com links desligados o PDF não deveria ter links');
+
+      // ---------- excluir projeto: diálogo e canal latex:delete-project ----------
+      await run(`window.__latexActions().deleteProject(); true`);
+      check(await until(`/não pode ser desfeita/.test(document.querySelector('.dialog')?.textContent || '')`, 3000), 'diálogo de excluir projeto sem o aviso');
+      await run(`[...document.querySelectorAll('.dialog .btn')].find(b => b.textContent === 'Cancelar').click(); true`);
+      check(fs.existsSync(rootK), 'cancelar não pode excluir o projeto');
+      const rootD = await run(`window.api.call('latex:create', { template: 'blank', name: 'Apagar' }).then(r => r.value)`);
+      await run(`window.api.call('latex:open', { root: ${JSON.stringify(rootD)} }).then(() => true)`);
+      check(await run(`window.api.call('latex:recent').then(r => r.value.some(x => x.root === ${JSON.stringify(rootD)}))`), 'projeto novo deveria estar nos recentes');
+      const del = await run(`window.api.call('latex:delete-project', { path: ${JSON.stringify(rootD)} })`);
+      check(del.ok && !fs.existsSync(rootD), `latex:delete-project não removeu a pasta: ${JSON.stringify(del)}`);
+      check(await run(`window.api.call('latex:recent').then(r => !r.value.some(x => x.root === ${JSON.stringify(rootD)}))`), 'projeto excluído continua nos recentes');
+      const bad = await run(`window.api.call('latex:delete-project', { path: ${JSON.stringify(path.dirname(rootD))} })`);
+      check(!bad.ok, 'não pode excluir a pasta que guarda todos os projetos');
+      // volta ao projeto de exemplo para os próximos testes
+      await run(`window.__latexOpen(${JSON.stringify(root)}).then(() => true)`);
+      await until(`window.__latex.root === ${JSON.stringify(root)} && !window.__latex.compiling`, 60000);
+      try { fs.rmSync(rootK, { recursive: true, force: true }); } catch { /* em uso */ }
 
       // ---------- Parar ----------
       await run(`window.__latexActions().compile(); true`);

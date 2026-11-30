@@ -155,6 +155,22 @@ module.exports = (win) => {
       check(await until('document.querySelectorAll(".pc-card").length >= 3'), 'painel de comentários lista as anotações');
       await shot('pdf-3-editado');
 
+      // ---------- fórmula LaTeX (carimba como imagem; duplo clique reabre) ----------
+      await js('__pdf.ctx.insertFormula(0); true');
+      check(await until('!!document.querySelector("#fxSrc")'), 'diálogo de fórmula abriu');
+      await js(`(() => { const t = document.querySelector('#fxSrc'); t.value = 'e^{i\\\\pi}+1=0'; t.dispatchEvent(new Event('input')); })()`);
+      await wait(250);
+      check(await js('!!document.querySelector("#fxOut .katex")'), 'prévia ao vivo da fórmula');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Inserir').click()`);
+      check(await until('__pdf.doc.pages[0].objs.some((o) => o.formula)', 8000), 'fórmula inserida como imagem na página');
+      const fo = await js('(() => { const o = __pdf.doc.pages[0].objs.find((x) => x.formula); return { t: o.type, l: o.formula.latex, png: /^data:image[/]png/.test(o.data), w: o.w, id: o.id }; })()');
+      check(fo.t === 'image' && fo.l === 'e^{i\\pi}+1=0' && fo.png && fo.w > 10, `objeto de fórmula: ${JSON.stringify(fo)}`);
+      await js(`(() => { const el = document.querySelector('.ob[data-id="${fo.id}"]'); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); })()`);
+      check(await until('!!document.querySelector("#fxSrc") && document.querySelector("#fxSrc").value.includes("pi")'), 'duplo clique reabre o editor com o LaTeX');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click()`);
+      await js(`__pdf.ctx.removeObj(0, ${JSON.stringify(fo.id)}); true`);
+      await wait(200);
+
       // ---------- editar texto existente ----------
       await js('__pdf.ctx.openTool("edit")');
       await wait(200);

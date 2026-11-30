@@ -60,7 +60,7 @@ async function writePptx(deck) {
         if (el.type === 'image') {
           const src = deck.media[el.image] || el.src;
           if (!src) continue;
-          slide.addImage({ ...box(el), data: dataOf(src), ...(el.crop ? { sizing: { type: 'cover', w: el.w / IN, h: el.h / IN } } : {}) });
+          slide.addImage({ ...box(el), data: dataOf(src), ...(el.formula ? { altText: 'latex:' + JSON.stringify({ l: el.formula.latex, d: el.formula.display ? 1 : 0, c: el.formula.color, s: el.formula.size }) } : {}), ...(el.crop ? { sizing: { type: 'cover', w: el.w / IN, h: el.h / IN } } : {}) });
         } else if (el.type === 'line') {
           slide.addShape('line', { ...box(el), line: { ...(lineOpts(el.line) || { color: '000000', width: 1 }), ...(el.line?.head === 'arrow' ? { endArrowType: 'triangle' } : {}), ...(el.line?.tail === 'arrow' ? { beginArrowType: 'triangle' } : {}) } });
         } else if (el.type === 'table') {

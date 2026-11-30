@@ -191,6 +191,7 @@ export function createStage(host) {
     const n = e.target instanceof Element && e.target.closest('#canvas .el');
     if (!n || editing) return;
     const el = byId(n.dataset.id);
+    if (el && el.type === 'image' && el.formula) { host.editFormula(el.id); return; }
     if (el && (el.type === 'text' || el.type === 'shape' || el.type === 'table')) startEdit(el.id, { x: e.clientX, y: e.clientY });
   });
   stage.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); host.contextMenu(e.clientX, e.clientY); });

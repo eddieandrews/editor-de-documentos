@@ -1,5 +1,6 @@
 // Gráficos flutuantes sobre a grade (Chart.js): colunas, barras, linhas, pizza, rosca, área e dispersão.
 // Ficam guardados na planilha: { id, type, range, title, x, y, w, h, byRow } (x/y/w/h em px lógicos, sem zoom).
+// Fórmulas LaTeX usam a mesma camada flutuante: { id, kind: 'formula', png, formula: { latex, display, color, size }, x, y, w, h }.
 import { Chart, registerables } from 'chart.js';
 import { parseRange } from './lang.js';
 
@@ -75,9 +76,26 @@ export function createCharts(layer, book, grid, hooks) {
   function render() {
     const defs = book.sheet.charts;
     const ids = new Set(defs.map((d) => d.id));
-    for (const [id, l] of live) if (!ids.has(id) || l.sheet !== book.active) { l.chart.destroy(); l.el.remove(); live.delete(id); }
+    for (const [id, l] of live) if (!ids.has(id) || l.sheet !== book.active) { l.chart?.destroy(); l.el.remove(); live.delete(id); }
     for (const def of defs) {
       let l = live.get(def.id);
+      if (!l && def.kind === 'formula') {
+        const el = document.createElement('div');
+        el.className = 'chart-box formula-box';
+        el.innerHTML = '<img draggable="false" alt=""><span class="h se"></span>';
+        layer.appendChild(el);
+        l = { el, chart: null, key: '', sheet: book.active };
+        live.set(def.id, l);
+        bindDrag(def, el);
+        el.addEventListener('dblclick', () => hooks.onEdit?.(book.sheet.charts.find((d) => d.id === def.id)));
+      }
+      if (def.kind === 'formula') {
+        const im = l.el.querySelector('img');
+        if (im.getAttribute('src') !== def.png) im.src = def.png;
+        l.el.classList.toggle('sel', selected === def.id);
+        place(def, l.el);
+        continue;
+      }
       if (!l) {
         const el = document.createElement('div');
         el.className = 'chart-box';
@@ -94,7 +112,7 @@ export function createCharts(layer, book, grid, hooks) {
     }
   }
   // dados mudaram: recalcula todos
-  function refreshData() { for (const [id, l] of live) { const def = book.sheet.charts.find((d) => d.id === id); if (def) { l.chart.data = config(def).data; l.chart.update('none'); } } render(); }
+  function refreshData() { for (const [id, l] of live) { if (!l.chart) continue; const def = book.sheet.charts.find((d) => d.id === id); if (def) { l.chart.data = config(def).data; l.chart.update('none'); } } render(); }
   function reposition() { for (const [id, l] of live) { const def = book.sheet.charts.find((d) => d.id === id); if (def) place(def, l.el); } }
 
   function bindDrag(def0, el) {
@@ -112,10 +130,10 @@ export function createCharts(layer, book, grid, hooks) {
       const move = (ev) => {
         const dx = (ev.clientX - sx) / zm; const dy = (ev.clientY - sy) / zm;
         if (!handle) { def.x = Math.max(0, orig.x + dx); def.y = Math.max(0, orig.y + dy); }
-        else { if (handle.includes('e')) def.w = Math.max(120, orig.w + dx); if (handle.includes('s')) def.h = Math.max(90, orig.h + dy); }
+        else { if (def.kind === 'formula') { const w = Math.max(20, orig.w + dx); def.h = orig.h * (w / orig.w); def.w = w; } else { if (handle.includes('e')) def.w = Math.max(120, orig.w + dx); if (handle.includes('s')) def.h = Math.max(90, orig.h + dy); } }
         place(def, el);
       };
-      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); hooks.afterChange?.(); live.get(def.id)?.chart.resize(); };
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); hooks.afterChange?.(); live.get(def.id)?.chart?.resize(); };
       el.addEventListener('pointermove', move);
       el.addEventListener('pointerup', up);
     });
@@ -123,7 +141,8 @@ export function createCharts(layer, book, grid, hooks) {
   function select(id) {
     selected = id;
     for (const [k, l] of live) l.el.classList.toggle('sel', k === id);
-    hooks.onSelect?.(id ? book.sheet.charts.find((d) => d.id === id) : null);
+    const d = id ? book.sheet.charts.find((x) => x.id === id) : null;
+    hooks.onSelect?.(d && d.kind === 'formula' ? null : d);
   }
 
   function add(type, range) {
@@ -137,7 +156,14 @@ export function createCharts(layer, book, grid, hooks) {
     return def;
   }
   // imagem de cada gráfico (para imprimir/PDF)
-  function images() { return [...live.values()].map((l) => l.chart.toBase64Image('image/png', 1)); }
+  function images() { return [...live.values()].map((l) => (l.chart ? l.chart.toBase64Image('image/png', 1) : l.el.querySelector('img').src)); }
 
-  return { render, refreshData, reposition, add, select, get selected() { return selected && book.sheet.charts.find((d) => d.id === selected); }, images };
+  function addFormula(r) {
+    const def = { id: `fx${Date.now().toString(36)}`, kind: 'formula', png: r.png, formula: { latex: r.latex, display: r.display, color: r.color, size: r.size }, x: 40, y: 40, w: r.width, h: r.height, fw: r.width };
+    book.sheet.charts.push(def);
+    render();
+    select(def.id);
+    return def;
+  }
+  return { render, addFormula, refreshData, reposition, add, select, get selected() { return selected && book.sheet.charts.find((d) => d.id === selected); }, images };
 }

@@ -114,13 +114,15 @@ export function pagination(getLayout, onLayout) {
     const linesOf = (u) => {
       if (u.lines) return u.lines;
       const frags = [];
-      const tw = document.createTreeWalker(u.el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('.pg-gap') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const tw = document.createTreeWalker(u.el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('.pg-gap, .fx-inline') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
       const range = document.createRange();
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) if (r.width > 0.1) frags.push(r);
       }
       for (const img of u.el.querySelectorAll('img')) frags.push(img.getBoundingClientRect());
+      // fórmula em linha (KaTeX): uma caixa só; o texto interno tem vários níveis (frações, índices) e não são linhas
+      for (const fx of u.el.querySelectorAll('.fx-inline')) frags.push(fx.getBoundingClientRect());
       frags.sort((a, b) => a.top - b.top || a.left - b.left);
       const lines = [];
       for (const r of frags) {

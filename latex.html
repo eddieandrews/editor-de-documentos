@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; font-src 'self' data:; worker-src 'self' blob:">
 <title>LaTeX - Editor</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
 <link rel="stylesheet" href="latex.css">
 <link rel="stylesheet" href="claude.css">
 </head>
@@ -12,7 +13,7 @@
 <div id="app">
   <header id="titlebar">
     <div class="tb-left">
-      <span class="app-tex">TeX</span>
+      <i class="app-icon" data-icon="latexApp"></i>
       <div class="autosave" title="Compila sozinho alguns segundos depois que você para de digitar">
         <span>Compilação Automática</span>
         <button id="autoCompile" class="toggle" role="switch" aria-checked="true"><span></span></button>
@@ -176,6 +177,7 @@
           <div class="fields">
             <label>Compilador: <select id="engine"><option value="pdflatex">pdfLaTeX</option><option value="xelatex">XeLaTeX</option><option value="lualatex">LuaLaTeX</option></select></label>
             <label>Documento principal: <select id="mainFile"></select></label>
+            <label title="Torna clicáveis no PDF o sumário, referências, citações e endereços (carrega o hyperref sem alterar seu .tex)">Links no PDF: <select id="pdfLinks"><option value="hidelinks">Clicáveis (sem destaque)</option><option value="color">Clicáveis (coloridos)</option><option value="off">Desligados</option></select></label>
           </div>
         </div>
         <div class="glabel">Configurações</div>
@@ -351,7 +353,8 @@
     </aside>
     <div class="resizer" data-resize="sidebar"></div>
     <section id="editorPane">
-      <div id="fileBar"><span id="fileName"></span><span id="saveState"></span></div>
+      <div id="fileBar"><span id="fileName" hidden></span><div id="fileTabs" role="tablist"></div>
+        <span class="fb-right"><span id="viewMode" class="seg" role="group" aria-label="Modo do editor"><button type="button" data-mode="code" class="on" title="Editar o código LaTeX">Código</button><button type="button" data-mode="visual" title="Mostrar títulos, formatação e fórmulas renderizados">Visual</button></span><span id="saveState"></span></span></div>
       <div id="cm"></div>
       <div id="preview" hidden></div>
       <div id="historyView" hidden></div>
@@ -409,7 +412,7 @@
     <button data-act="closeProject">Fechar Projeto</button>
     <span style="flex:1"></span>
     <button data-act="goStart" title="Voltar à tela inicial do Editor"><i data-icon="home"></i>Tela Inicial</button>
-    <button data-act="goWord" title="Abrir o modo Documentos"><i data-icon="doc"></i>Trocar para Documentos</button>
+    <button data-act="goWord" title="Abrir o modo Documentos"><i data-icon="docApp"></i>Trocar para Documentos</button>
     <button data-act="goSheet" title="Abrir o modo Planilhas"><i data-icon="sheetApp"></i>Trocar para Planilhas</button>
     <button data-act="goSlides" title="Abrir o modo Apresentações"><i data-icon="slidesApp"></i>Trocar para Apresentações</button>
     <button data-act="goPdf" title="Abrir o Editor de PDF"><i data-icon="pdfApp"></i>Trocar para Editor de PDF</button>

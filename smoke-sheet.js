@@ -193,6 +193,19 @@ module.exports = (win) => {
       await wait(800);
       check(await disp('B5') === 'R$ 105,40' && await disp('A2') === 'Mochila', `reabrir: ${await disp('B5')} ${await disp('A2')}`);
       check(await until('document.querySelectorAll(".chart-box").length === 1'), 'gráfico depois de reabrir');
+      // fórmula LaTeX flutuante (camada dos gráficos), com o LaTeX guardado e reabertura por duplo clique
+      await run('__sheet.actions.insertFormula(); true');
+      check(await until('!!document.querySelector("#fxSrc")'), 'diálogo de fórmula abriu');
+      await run(`(() => { const t = document.querySelector('#fxSrc'); t.value = 'a^2+b^2=c^2'; t.dispatchEvent(new Event('input')); })()`);
+      await wait(250);
+      check(await run('!!document.querySelector("#fxOut .katex")'), 'prévia ao vivo da fórmula');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Inserir').click()`);
+      check(await until('document.querySelectorAll(".formula-box").length === 1'), 'fórmula flutuante inserida');
+      check(await run('__sheet.book.sheet.charts.some((c) => c.kind === "formula" && c.formula.latex === "a^2+b^2=c^2" && /^data:image[/]png/.test(c.png))'), 'fórmula guarda LaTeX e imagem');
+      await run('document.querySelector(".formula-box").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))');
+      check(await until('!!document.querySelector("#fxSrc") && document.querySelector("#fxSrc").value === "a^2+b^2=c^2"'), 'duplo clique reabre o editor com o LaTeX');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click()`);
+      await wait(200);
       // CSV
       await run("__sheet.save(true, false, 'csv')");
       const csv = fs.readFileSync(file.replace(/\.xlsx$/, '.csv'), 'utf8');

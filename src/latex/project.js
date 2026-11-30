@@ -24,13 +24,14 @@ export async function openProject(root) {
 // limpa toda a interface (fechar projeto / antes de abrir outro)
 export function clearProject() {
   clearTimeout(compileTimer);
-  Object.assign(S, { root: null, name: '', tree: [], problems: [], lastCompile: null, shownPdf: null, file: null, git: null, symbols: { labels: [], cites: [] } });
+  Object.assign(S, { root: null, name: '', tree: [], problems: [], lastCompile: null, shownPdf: null, file: null, tabs: [], git: null, symbols: { labels: [], cites: [] } });
   S.editor.reset();
   S.pdf.clear();
   showPane('cm');
   document.body.classList.remove('has-pdf', 'pdf-stale');
   toggleLogs(false);
   $('fileName').textContent = '';
+  renderTabs();
   $('saveState').textContent = '';
   $('doctitle').textContent = 'LaTeX - Editor';
   document.title = 'LaTeX - Editor';
@@ -79,11 +80,45 @@ export async function refreshTree() {
 export function showPane(which) {
   for (const id of ['preview', 'historyView', 'searchView']) $(id).hidden = id !== which;
 }
-export async function openFile(file, line) {
+// Abas no estilo do VS Code: um clique na árvore abre numa aba de pré-visualização (título em itálico) que é
+// reaproveitada pelo próximo arquivo; editar ou dar duplo clique a fixa como aba permanente.
+function placeTab(file, preview) {
+  const tab = S.tabs.find((t) => t.file === file);
+  if (tab) { if (!preview) tab.preview = false; return; }
+  const slot = preview ? S.tabs.findIndex((t) => t.preview) : -1;
+  if (slot >= 0) S.tabs[slot] = { file, preview: true };
+  else S.tabs.push({ file, preview });
+}
+export function pinTab(file) {
+  const t = S.tabs.find((x) => x.file === file);
+  if (t && t.preview) { t.preview = false; renderTabs(); }
+}
+export function dropTabs(path) {
+  const n = S.tabs.length;
+  S.tabs = S.tabs.filter((t) => t.file !== path && !t.file.startsWith(`${path}/`));
+  if (S.tabs.length !== n) renderTabs();
+}
+export function renderTabs() {
+  const el = $('fileTabs');
+  if (!el) return;
+  el.innerHTML = S.tabs.map((t) => `<div class="ftab${t.file === S.file ? ' active' : ''}${t.preview ? ' preview' : ''}" role="tab" data-file="${esc(t.file)}" title="${esc(t.file)}${t.preview ? ' (pré-visualização: clique duas vezes para fixar)' : ''}"><span class="nm">${esc(t.file.split('/').pop())}</span><button type="button" class="x" data-close-tab="${esc(t.file)}" title="Fechar aba" aria-label="Fechar aba">×</button></div>`).join('');
+  el.querySelector('.ftab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+export function closeTab(file) {
+  const i = S.tabs.findIndex((t) => t.file === file);
+  if (i < 0) return;
+  S.tabs.splice(i, 1);
+  if (file !== S.file) { renderTabs(); return; }
+  const next = S.tabs[Math.min(i, S.tabs.length - 1)];
+  if (next) openFile(next.file);
+  else openFile(S.settings.main || projectFiles()[0], undefined, { preview: true });
+}
+export async function openFile(file, line, { preview = false } = {}) {
   if (!file) return;
   await flushSave();
   const r = await call('latex:read', { root: S.root, file });
   S.file = file;
+  placeTab(file, preview);
   $('fileName').textContent = file;
   if (r.binary) {
     const ext = file.split('.').pop().toLowerCase();
@@ -99,6 +134,7 @@ export async function openFile(file, line) {
     if (line) S.editor.gotoLine(line, true);
   }
   $('saveState').textContent = '';
+  renderTabs();
   renderTree();
   renderOutline();
   emit('file');
@@ -110,6 +146,7 @@ let pending = null; // { file, text }
 let compileTimer = 0;
 export function onEdit(file, text) {
   if (!file) return;
+  pinTab(file); // editar fixa a aba de pré-visualização
   pending = { file, text };
   $('saveState').textContent = 'Salvando...';
   window.api.setDirty(true);
@@ -163,7 +200,7 @@ export async function compile() {
   $('compileLabel').textContent = 'Compilando...';
   const root = S.root;
   try {
-    const r = await call('latex:compile', { root, main: S.settings.main, engine: S.settings.engine, halt: S.settings.haltOnError });
+    const r = await call('latex:compile', { root, main: S.settings.main, engine: S.settings.engine, halt: S.settings.haltOnError, links: S.settings.links || 'off' });
     if (S.root !== root) return; // outro projeto foi aberto enquanto compilava
     (S.compileLog ||= []).push({ at: Date.now(), errors: r.problems.filter((p) => p.type === 'error').length, pdf: !!r.pdfData, seconds: r.seconds });
     S.lastCompile = r;
@@ -266,6 +303,7 @@ export function syncSettingsUI() {
   $('mainFile').innerHTML = (S.settings.main ? '' : '<option value="">(nenhum)</option>') + tex.map((f) => `<option ${f === S.settings.main ? 'selected' : ''}>${esc(f)}</option>`).join('');
   $('engine').value = S.settings.engine;
   $('haltOnError').checked = !!S.settings.haltOnError;
+  $('pdfLinks').value = S.settings.links || 'off';
   $('autoCompile2').checked = !!S.settings.autoCompile;
   $('autoCompile').setAttribute('aria-checked', String(!!S.settings.autoCompile));
   $('sbMain').textContent = S.settings.main ? `Principal: ${S.settings.main}` : 'Sem documento principal';
@@ -323,9 +361,11 @@ export function renameItem(path) {
         if (!to || to === path) return;
         call('latex:rename', { root: S.root, from: path, to }).then(async () => {
           S.editor.forget(path);
+          const keep = S.tabs.find((t) => t.file === path);
+          dropTabs(path);
           if (S.settings.main === path) await setSettings({ main: to });
           await refreshTree();
-          if (S.file === path) openFile(to);
+          if (S.file === path) openFile(to, undefined, { preview: !!keep?.preview });
         }).catch((e) => alertBox('Renomear', e.message));
       } },
       { label: 'Cancelar', cancel: true },
@@ -341,6 +381,7 @@ export function deleteItem(path) {
       { label: 'Excluir', primary: true, run: () => {
         call('latex:delete', { root: S.root, file: path }).then(async () => {
           S.editor.forget(path);
+          dropTabs(path);
           await refreshTree();
           // o documento principal foi para a Lixeira: escolhe outro .tex (ou nenhum)
           const main = S.settings.main;
@@ -367,8 +408,20 @@ export function initProjectUI() {
     if (b.dataset.type === 'dir') {
       if (S.expanded.has(b.dataset.path)) S.expanded.delete(b.dataset.path); else S.expanded.add(b.dataset.path);
       renderTree();
-    } else openFile(b.dataset.path);
+    } else openFile(b.dataset.path, undefined, { preview: true });
   });
+  tree.addEventListener('dblclick', (e) => {
+    const b = e.target.closest('.ti');
+    if (b && b.dataset.type !== 'dir') openFile(b.dataset.path); // duplo clique: aba permanente
+  });
+  $('fileTabs').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-close-tab]');
+    if (x) { closeTab(x.dataset.closeTab); return; }
+    const t = e.target.closest('.ftab');
+    if (t && t.dataset.file !== S.file) openFile(t.dataset.file, undefined, { preview: !!S.tabs.find((y) => y.file === t.dataset.file)?.preview });
+  });
+  $('fileTabs').addEventListener('dblclick', (e) => { const t = e.target.closest('.ftab'); if (t) pinTab(t.dataset.file); });
+  $('fileTabs').addEventListener('auxclick', (e) => { const t = e.target.closest('.ftab'); if (t && e.button === 1) closeTab(t.dataset.file); });
   tree.addEventListener('contextmenu', (e) => {
     const b = e.target.closest('.ti');
     e.preventDefault();
@@ -420,8 +473,9 @@ export function initProjectUI() {
         if (to !== dragPath) {
           await call('latex:rename', { root: S.root, from: dragPath, to });
           S.editor.forget(dragPath);
+          dropTabs(dragPath);
           if (S.settings.main === dragPath) await setSettings({ main: to });
-          if (S.file === dragPath) S.file = to;
+          if (S.file === dragPath) { S.file = to; placeTab(to, false); renderTabs(); }
         }
       }
       await refreshTree();

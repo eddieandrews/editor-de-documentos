@@ -317,6 +317,7 @@ export function installStage(B, { stage, cv, textLayer }) {
   cv.addEventListener('dblclick', (e) => {
     const [sx, sy] = local(e);
     const it = B.hitTest(...toWorld(sx, sy));
+    if (it && it.t === 'image' && it.latex && ['select', 'lasso'].includes(B.tool)) { B.insertFormula(it); return; }
     if (it && ['note', 'text'].includes(it.t) && ['select', 'lasso', 'note', 'text'].includes(B.tool)) B.startEdit(it);
   });
   cv.addEventListener('contextmenu', (e) => {

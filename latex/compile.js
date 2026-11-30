@@ -108,7 +108,16 @@ function parseLog(log, root) {
 }
 
 // ---------- ciclo completo ----------
-async function compile(root, mainFile, engine = 'pdflatex', { halt = false } = {}) {
+// Links clicáveis no PDF (sumário, \ref, \cite, URLs): carrega o hyperref pela linha de comando,
+// sem mexer no .tex do usuário. O gancho em \document só age se o hyperref ainda não foi carregado
+// (pelo documento ou pela classe) e só no nível 0 de grupo (LaTeX moderno).
+const HYPERREF_OPTS = { hidelinks: 'hidelinks', color: 'colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue' };
+function hyperrefWrapper(links, file) {
+  const opts = HYPERREF_OPTS[links];
+  if (!opts || !/^[\w.-]+$/.test(file)) return null; // nome com espaços/símbolos não dá para citar na linha de comando
+  return `\\makeatletter\\let\\EdOrigDoc\\document\\def\\document{\\ifnum\\currentgrouplevel=0 \\@ifpackageloaded{hyperref}{}{\\usepackage[${opts}]{hyperref}}\\fi\\EdOrigDoc}\\makeatother\\input{${file}}`;
+}
+async function compile(root, mainFile, engine = 'pdflatex', { halt = false, links = 'off' } = {}) {
   const exe = ENGINES[engine] || 'pdflatex';
   const outDir = path.join(root, OUT);
   fs.mkdirSync(outDir, { recursive: true });
@@ -124,7 +133,16 @@ async function compile(root, mainFile, engine = 'pdflatex', { halt = false } = {
   const args = ['-interaction=nonstopmode', '-synctex=1', '-file-line-error', `-output-directory=${outRel}`];
   if (halt) args.push('-halt-on-error');
   if (process.platform === 'win32') args.push('-enable-installer'); // MiKTeX instala pacotes faltantes sozinho
-  args.push(path.basename(mainFile));
+  const wrapper = hyperrefWrapper(links, path.basename(mainFile));
+  if (wrapper) args.push(`-jobname=${base}`, wrapper);
+  else args.push(path.basename(mainFile));
+  // ao ligar/desligar os links, os arquivos .aux/.toc antigos (sem/com dados do hyperref) são descartados
+  const mode = wrapper ? links : 'off';
+  const markFile = path.join(outDir, '.links-mode');
+  if (read(markFile) !== mode) {
+    for (const ext of ['aux', 'toc', 'out', 'lof', 'lot']) fs.rmSync(path.join(outDir, `${base}.${ext}`), { force: true });
+    try { fs.writeFileSync(markFile, mode); } catch { /* sem permissão: segue */ }
+  }
 
   let transcript = '';
   const started = Date.now();

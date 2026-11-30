@@ -183,7 +183,8 @@ export function installInteract(ctx, { inner, scroller }) {
       o = ctx.doc.pages[page].objs.find((x) => isMarkup(x) && x.rects.some((r) => hit(r, pt.x, pt.y, 1)));
       if (!o) return;
     }
-    if (o.type === 'text' || o.type === 'comment') ctx.editText?.(page, o.id, { select: 'end' });
+    if (o.type === 'image' && o.formula) ctx.insertFormula(page, o.id);
+    else if (o.type === 'text' || o.type === 'comment') ctx.editText?.(page, o.id, { select: 'end' });
     else if (isAnnot(o) && o.type !== 'stamp') ctx.editComment(page, o.id);
     else if (o.type === 'link') ctx.editLink?.(page, o.id);
   });

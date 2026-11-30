@@ -255,6 +255,26 @@ module.exports = (win) => {
       await shot('board-8-pdf');
       await B(`B.deleteFrame(B.fi); B.deleteFrame(B.fi); B.gotoFrame(0); true`);
 
+      // ---------- fórmula LaTeX ----------
+      const LX = 'E = mc^2 + \\frac{a}{b}';
+      const setSrc = (v) => js(`(() => { const t = document.querySelector('#fxSrc'); t.value = ${JSON.stringify(v)}; t.dispatchEvent(new Event('input')); })()`);
+      await js(`window.__board.act.insertFormula(); true`);
+      check(await until(`!!document.querySelector('#fxSrc')`), 'diálogo de fórmula abriu');
+      await setSrc('\\frac{');
+      await wait(200);
+      check(await js(`!!document.querySelector('#fxErr').textContent`), 'erro de LaTeX exibido sem quebrar');
+      await setSrc(LX);
+      await wait(250);
+      check(await js(`!!document.querySelector('#fxOut .katex')`), 'prévia ao vivo da fórmula');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Inserir').click()`);
+      check(await until(`window.__board.B.items().some(i => i.latex)`, 8000), 'fórmula inserida no quadro');
+      let fx = await js(`(() => { const i = window.__board.B.items().find((x) => x.latex); return { t: i.t, l: i.latex.latex, ok: /^data:image[/]png/.test(window.__board.B.doc.assets[i.asset]), w: i.w, id: i.id }; })()`);
+      check(fx.t === 'image' && fx.l === LX && fx.ok && fx.w > 10, `item de fórmula: ${JSON.stringify(fx)}`);
+      await js(`(() => { const B = window.__board.B; B.select([${JSON.stringify(fx.id)}]); const it = B.items().find((x) => x.id === ${JSON.stringify(fx.id)}); const r = document.getElementById('cv').getBoundingClientRect(), s = B.toScreen(it.x + it.w / 2, it.y + it.h / 2); document.getElementById('cv').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + s[0], clientY: r.top + s[1] })); })()`);
+      check(await until(`!!document.querySelector('#fxSrc') && document.querySelector('#fxSrc').value.includes('mc^2')`), 'duplo clique reabre o editor com o LaTeX');
+      await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click()`);
+      await wait(200);
+
       // ---------- salvar e reabrir ----------
       const snapshotCount = (await items()).length;
       const sv = await js(`window.__board.B.save(false)`);
@@ -271,6 +291,7 @@ module.exports = (win) => {
       await js(`window.__board.B.openPath(${JSON.stringify(out)})`);
       check(await until(`window.__board.B.items().length === ${snapshotCount}`), 'reabriu o quadro com os mesmos itens');
       check((await B('Object.keys(B.doc.assets).length')) >= 1 && (await count('image')) >= 1, 'imagens voltaram do arquivo');
+      check(await B(`B.items().some((i) => i.latex && i.latex.latex === ${JSON.stringify(LX)})`), 'fórmula voltou do arquivo com o LaTeX');
       const rec = await js(`window.api.call('board:recent', {})`);
       check(rec.ok && rec.value.some((r) => r.path === out), 'quadro entrou nos recentes');
       await wait(400);

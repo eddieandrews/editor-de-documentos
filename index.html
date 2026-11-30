@@ -12,7 +12,7 @@
 <div id="app">
   <header id="titlebar">
     <div class="tb-left">
-      <i class="app-icon" data-icon="doc"></i>
+      <i class="app-icon" data-icon="docApp"></i>
       <div class="autosave" title="Salvamento Automático: salva o arquivo sozinho a cada alteração">
         <span>Salvamento Automático</span>
         <button id="autosave" class="toggle" role="switch" aria-checked="false"><span></span></button>
@@ -186,8 +186,18 @@
         <div class="glabel">Texto</div>
       </div>
       <div class="group">
+        <div class="gbody">
+          <button class="big" data-menu="toc" title="Sumário automático a partir dos títulos"><i data-icon="toc32" class="i32"></i><span>Sumário<i data-icon="chevron" class="chev"></i></span></button>
+        </div>
+        <div class="glabel">Referências</div>
+      </div>
+      <div class="group">
         <div class="gbody"><button class="big" data-menu="symbol"><i data-icon="symbol" class="i32"></i><span>Símbolo<i data-icon="chevron" class="chev"></i></span></button></div>
         <div class="glabel">Símbolos</div>
+      </div>
+      <div class="group">
+        <div class="gbody"><button class="big" data-act="formula" title="Inserir fórmula (LaTeX)"><i data-icon="formula32" class="i32"></i><span>Fórmula</span></button></div>
+        <div class="glabel">Equações</div>
       </div>
     </div>
 
@@ -229,6 +239,20 @@
           <div class="col"><button class="sm lbl" data-act="wordCount"><i data-icon="wordCount"></i>Contar Palavras</button></div>
         </div>
         <div class="glabel">Revisão de Texto</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-menu="language" title="Idioma de revisão e leitura"><i data-icon="language32" class="i32"></i><span>Idioma<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="readAloud" title="Ler o documento ou a seleção em voz alta"><i data-icon="speak32" class="i32"></i><span>Ler em<br>Voz Alta</span></button>
+        </div>
+        <div class="glabel">Idioma e Fala</div>
+      </div>
+      <div class="group">
+        <div class="gbody">
+          <button class="big" data-act="commentNew" title="Comentar o trecho selecionado"><i data-icon="comment32" class="i32"></i><span>Novo<br>Comentário</span></button>
+          <div class="col"><button class="sm lbl" data-act="commentList"><i data-icon="commentList"></i>Painel de Comentários</button></div>
+        </div>
+        <div class="glabel">Comentários</div>
       </div>
     </div>
 
@@ -306,6 +330,8 @@
       <div class="group">
         <div class="gbody">
           <button class="big" data-act="shortcuts"><i data-icon="keyboard" class="i32"></i><span>Atalhos de<br>Teclado</span></button>
+          <button class="big" data-act="news"><i data-icon="news32" class="i32"></i><span>Novidades</span></button>
+          <button class="big" data-act="feedback"><i data-icon="feedback32" class="i32"></i><span>Enviar<br>Feedback</span></button>
           <button class="big" data-act="about"><i data-icon="help" class="i32"></i><span>Sobre</span></button>
         </div>
         <div class="glabel">Ajuda</div>

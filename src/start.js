@@ -1,74 +1,141 @@
 import './theme.js';
-// Tela inicial: escolhe entre Documentos (Word), Planilhas, Apresentações, PDF, Quadro branco e LaTeX.
+// Tela inicial: só as ferramentas. Clicar numa ferramenta abre a tela de projetos dela (#ferramenta), com "Voltar".
 import { hydrateIcons } from './icons.js';
-import { esc } from './menu.js';
+import { esc, menu, dialog, alertBox } from './menu.js';
+import { TOOLS, iconHtml } from './startTools.js';
 
-hydrateIcons();
-const h = new Date().getHours();
-document.getElementById('greet').textContent = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-
+const $ = (id) => document.getElementById(id);
 const go = (mode, payload) => window.api.switchMode(mode, payload);
-const ACTIONS = {
-  'word-new': () => go('word', { fresh: true }),
-  'sheet-new': () => go('sheet', {}),
-  'sheet-open': () => go('sheet', { action: 'open' }),
-  'slides-new': () => go('slides', {}),
-  'slides-open': () => go('slides', { action: 'open' }),
-  'word-open': () => go('word', { action: 'open' }),
-  'latex-blank': () => go('latex', { action: 'new', template: 'blank' }),
-  'latex-example': () => go('latex', { action: 'new', template: 'example' }),
-  'latex-github': () => go('latex', { action: 'github' }),
-  'latex-zip': () => go('latex', { action: 'zip' }),
-  'latex-open': () => go('latex', { action: 'open-folder' }),
-  'pdf-open': () => go('pdf', { action: 'open' }),
-  'pdf-create': () => go('pdf', { action: 'create' }),
-  'board-new': () => go('board', {}),
-  'board-open': () => go('board', { action: 'open' }),
-  palette: () => import('./paletteDialog.js').then((m) => m.openPaletteDialog()),
-};
+const call = (ch, arg) => window.api.call(ch, arg).catch((e) => ({ ok: false, error: String(e.message || e) }));
+
+const h = new Date().getHours();
+$('greet').textContent = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+
+// ---------- ferramentas ----------
+$('modes').innerHTML = TOOLS.map((t) => `<button class="mode app-${t.id}" data-tool="${t.id}" style="--tc:${t.cor}"><span class="head">${iconHtml(t)}${esc(t.nome)}</span><p>${esc(t.desc)}</p></button>`).join('');
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-go], [data-doc], [data-tex], [data-pdf], [data-board]');
-  if (!b) return;
-  if (b.dataset.pdf) go('pdf', { open: b.dataset.pdf });
-  else if (b.dataset.board) go('board', { open: b.dataset.board });
-  else if (b.dataset.go) ACTIONS[b.dataset.go](b);
-  else if (b.dataset.doc) go('word', { open: b.dataset.doc });
-  else go('latex', { root: b.dataset.tex });
+  const b = e.target.closest('[data-tool]');
+  if (b) location.hash = b.dataset.tool;
+  if (e.target.closest('[data-go="palette"]')) import('./paletteDialog.js').then((m) => m.openPaletteDialog());
 });
 
-let docs = [];
-try { docs = JSON.parse(localStorage.getItem('editor-recent') || '[]'); } catch { /* sem recentes */ }
-// documento com alterações não salvas (ex.: o app fechou de repente): oferece recuperar
-let draft = null;
-try { draft = JSON.parse(localStorage.getItem('editor-draft') || 'null'); } catch { /* sem rascunho */ }
-if (draft && draft.dirty) {
-  document.getElementById('recDocs').insertAdjacentHTML('beforeend', `<button data-recover="1"><i data-icon="doc"></i><span><b>Recuperar: ${esc(draft.name || 'Documento')}</b><small>Alterações não salvas da última sessão</small></span></button>`);
+// ---------- tela de projetos ----------
+let tool = null;
+let items = [];
+let drafts = [];
+const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const fmtDate = (t) => (t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+
+async function loadItems(t) {
+  let list = [];
+  if (t.id === 'latex') {
+    const r = await call('start:latex-list');
+    list = (r.ok ? r.value : []).map((p) => ({ path: p.root, name: p.name, dir: p.root.replace(/[\\/][^\\/]*$/, ''), mtime: p.mtime, canForget: p.recent }));
+  } else {
+    let paths;
+    if (t.channel) { const r = await call(t.channel, {}); paths = (r.ok ? r.value : []).map((p) => p.path); } else paths = ls(t.store, []);
+    const st = await call('start:stat', { paths });
+    list = (st.ok ? st.value : []).filter((s) => s.exists).map((s) => ({ ...s, canForget: true }));
+  }
+  return list.sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
 }
-document.addEventListener('click', (e) => { if (e.target.closest('[data-recover]')) go('word', { recover: true }); });
-document.getElementById('recDocs').insertAdjacentHTML('beforeend', docs.length
-  ? docs.slice(0, 10).map((p) => `<button data-doc="${esc(p)}"><i data-icon="doc"></i><span>${esc(p.split(/[\\/]/).pop())}<small>${esc(p)}</small></span></button>`).join('')
-  : '<div class="empty">Nenhum documento recente.</div>');
-window.api.call('latex:recent').then((r) => {
-  const list = r.ok ? r.value : [];
-  document.getElementById('recTex').insertAdjacentHTML('beforeend', list.length
-    ? list.slice(0, 10).map((p) => `<button data-tex="${esc(p.root)}"><span class="tx">TeX</span><span>${esc(p.name)}<small>${esc(p.root)}</small></span></button>`).join('')
-    : '<div class="empty">Nenhum projeto recente.</div>');
-  hydrateIcons();
+function loadDrafts(t) {
+  const d = t.draft ? ls(t.draft, null) : null;
+  if (!d) return [];
+  if (t.id === 'word' ? !d.dirty : !(d.at && Date.now() - d.at < 7 * 864e5)) return [];
+  return [{ name: `Recuperar: ${d.name || t.item}`, sub: 'Alterações não salvas da última sessão' }];
+}
+
+function render() {
+  const q = $('pjSearch').value.trim().toLowerCase();
+  const rows = items.filter((i) => !q || `${i.name} ${i.dir}`.toLowerCase().includes(q));
+  const ic = iconHtml(tool);
+  const rec = q ? '' : drafts.map((d) => `<div class="pj rec" data-recover="1" tabindex="0">${ic}<div class="tx"><div class="nm">${esc(d.name)}</div><small>${esc(d.sub)}</small></div></div>`).join('');
+  $('pjGrid').innerHTML = rec + rows.map((i) => `<div class="pj" data-path="${esc(i.path)}" tabindex="0" title="${esc(i.path)}">${ic}<div class="tx"><div class="nm">${esc(i.name)}</div><small>${esc(i.dir)}</small><small>Modificado: ${esc(fmtDate(i.mtime))}</small></div><button class="mn" data-menu="1" title="Mais opções" aria-label="Mais opções"><i data-icon="more"></i></button></div>`).join('')
+    || `<div class="pj-empty">${q ? 'Nada encontrado.' : `Nenhum item recente. Use "Novo" ou "Abrir…".`}</div>`;
+  hydrateIcons($('pjGrid'));
+}
+
+async function showTool(id) {
+  tool = TOOLS.find((t) => t.id === id) || null;
+  $('tools').hidden = !!tool;
+  $('projects').hidden = !tool;
+  if (!tool) { document.title = 'Editor'; return; }
+  document.title = `${tool.nome} - Editor`;
+  $('projects').style.setProperty('--tc', tool.cor);
+  $('pjTitle').innerHTML = `${iconHtml(tool)}${esc(tool.nome)}`;
+  $('pjOpen').textContent = tool.abrirLabel || 'Abrir…';
+  $('pjSearch').value = '';
+  hydrateIcons($('pjTitle'));
+  items = []; drafts = loadDrafts(tool);
+  render();
+  const mine = tool;
+  const list = await loadItems(mine);
+  if (tool !== mine) return;
+  items = list;
+  render();
+}
+window.addEventListener('hashchange', () => showTool(location.hash.slice(1)));
+$('back').addEventListener('click', () => { location.hash = ''; });
+$('pjSearch').addEventListener('input', render);
+$('pjOpen').addEventListener('click', () => go(tool.mode, tool.abrir));
+$('pjNew').addEventListener('click', (e) => {
+  if (tool.novo.length === 1) return go(tool.mode, tool.novo[0].payload);
+  menu(e.currentTarget, tool.novo.map((n) => ({ label: n.label, run: () => go(tool.mode, n.payload) })));
 });
-// PDFs recentes do editor de PDF (se o canal falhar, a lista some)
-window.api.call('pdf:recent', {}).then((r) => {
-  if (!r.ok || !r.value?.length) return;
-  const box = document.getElementById('recPdf');
-  box.hidden = false;
-  box.insertAdjacentHTML('beforeend', r.value.slice(0, 10).map((p) => `<button data-pdf="${esc(p.path)}"><i data-icon="pdfApp"></i><span>${esc(p.name)}<small>${esc(p.path)}</small></span></button>`).join(''));
-  hydrateIcons();
-}).catch(() => {});
-// quadros brancos recentes
-window.api.call('board:recent', {}).then((r) => {
-  if (!r.ok || !r.value?.length) return;
-  const box = document.getElementById('recBoard');
-  box.hidden = false;
-  box.insertAdjacentHTML('beforeend', r.value.slice(0, 10).map((p) => `<button data-board="${esc(p.path)}"><i data-icon="boardApp"></i><span>${esc(p.name)}<small>${esc(p.path)}</small></span></button>`).join(''));
-  hydrateIcons();
-}).catch(() => {});
+
+// ---------- itens ----------
+const find = (p) => items.find((i) => i.path === p);
+const openItem = (i) => go(tool.mode, tool.openItem(i.path));
+async function forget(i) {
+  if (tool.store) { try { localStorage.setItem(tool.store, JSON.stringify(ls(tool.store, []).filter((x) => x !== i.path))); } catch { /* indisponível */ } }
+  else await call('start:forget', { tool: tool.id, path: i.path });
+  items = items.filter((x) => x !== i);
+  render();
+}
+function askDelete(i) {
+  const what = tool.id === 'latex' ? 'A pasta inteira do projeto' : 'O arquivo';
+  dialog({
+    title: 'Excluir', width: 440,
+    body: `<div style="line-height:1.5"><b>${esc(i.name)}</b><br>${what} será movido para a Lixeira.<br><small style="color:#616161">${esc(i.path)}</small></div>`,
+    buttons: [
+      { label: 'Excluir', primary: true, run: async () => {
+        const r = await call(tool.id === 'latex' ? 'start:latex-delete' : 'start:trash', { path: i.path });
+        if (!r.ok) { alertBox('Não foi possível excluir', r.error); return; }
+        await forget(i);
+      } },
+      { label: 'Cancelar', cancel: true },
+    ],
+  });
+}
+function itemMenu(anchor, i, pos) {
+  menu(anchor, [
+    { label: 'Abrir', run: () => openItem(i) },
+    { label: 'Mostrar na pasta', run: () => call('start:reveal', { path: i.path }) },
+    i.canForget ? { label: 'Remover da lista', run: () => forget(i) } : null,
+    '-',
+    { label: 'Excluir…', run: () => askDelete(i) },
+  ], pos);
+}
+$('pjGrid').addEventListener('click', (e) => {
+  if (e.target.closest('[data-recover]')) return go(tool.mode, { recover: true });
+  const card = e.target.closest('.pj[data-path]');
+  const i = card && find(card.dataset.path);
+  if (!i) return;
+  if (e.target.closest('[data-menu]')) itemMenu(e.target.closest('[data-menu]'), i);
+  else openItem(i);
+});
+$('pjGrid').addEventListener('contextmenu', (e) => {
+  const card = e.target.closest('.pj[data-path]');
+  const i = card && find(card.dataset.path);
+  if (i) { e.preventDefault(); itemMenu(null, i, { x: e.clientX, y: e.clientY }); }
+});
+$('pjGrid').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const card = e.target.closest('.pj');
+  if (card?.dataset.recover) go(tool.mode, { recover: true });
+  else if (card && find(card.dataset.path)) openItem(find(card.dataset.path));
+});
+
 hydrateIcons();
+showTool(location.hash.slice(1));

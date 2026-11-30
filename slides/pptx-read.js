@@ -365,7 +365,8 @@ async function readPptx(buf) {
         const m = part.rels[rid] && await mediaFor(part.rels[rid].target);
         if (!m) continue;
         const ln = desc(kid(n, 'spPr'), 'ln');
-        out.push({ ...base, type: 'image', image: m, ...(ln && !kid(ln, 'noFill') && attr(ln, 'w') ? { line: { width: num(attr(ln, 'w')) / EMU, color: solid(color(kid(ln, 'solidFill'), clrMap)) || '#000000' } } : {}) });
+        const fm = (attr(cNvPr, 'descr') || '').startsWith('latex:') ? (() => { try { const o = JSON.parse(attr(cNvPr, 'descr').slice(6)); return { latex: o.l, display: o.d !== 0, color: o.c || '#000000', size: o.s || 24, w: base.w }; } catch { return null; } })() : null;
+        out.push({ ...base, type: 'image', image: m, ...(fm ? { formula: fm } : {}), ...(ln && !kid(ln, 'noFill') && attr(ln, 'w') ? { line: { width: num(attr(ln, 'w')) / EMU, color: solid(color(kid(ln, 'solidFill'), clrMap)) || '#000000' } } : {}) });
         continue;
       }
       if (name === 'graphicFrame') {

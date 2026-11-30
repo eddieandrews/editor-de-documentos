@@ -8,6 +8,7 @@ import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, s
 import { search, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { tags as t } from '@lezer/highlight';
+import { visualExtension, mathPreview } from './visual.js';
 
 // ---------- cores (claro inspirado no Word; escuro estilo VS Code) ----------
 const light = HighlightStyle.define([
@@ -167,11 +168,14 @@ export function createCodeEditor(parent, { onChange, onCursor, keys, getProject 
   const brackets = new Compartment();
   const lang = new Compartment();
   const spell = new Compartment();
+  const visual = new Compartment();
   const completions = makeCompletions(getProject);
   const states = new Map();
   let current = null;
 
+  const isTex = (file) => /.(tex|ltx|sty|cls)$/i.test(file);
   const extensions = (file) => [
+    ...(isTex(file) ? [mathPreview] : []), visual.of([]),
     lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(),
     EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), rectangularSelection(), crosshairCursor(),
     highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), lintGutter(), latexFold, flashField, spellPlugin,
@@ -189,7 +193,7 @@ export function createCodeEditor(parent, { onChange, onCursor, keys, getProject 
   ];
 
   const view = new EditorView({ parent, state: EditorState.create({ doc: '', extensions: extensions('') }) });
-  const opts = { complete: true, brackets: true, spell: true };
+  const opts = { complete: true, brackets: true, spell: true, visual: false };
 
   return {
     view,
@@ -261,12 +265,14 @@ export function createCodeEditor(parent, { onChange, onCursor, keys, getProject 
       this.insert(text, sel ? text.length : `\\begin{${env}}\n${indent}  ${body}`.length);
     },
     setTheme(isDark) { view.dispatch({ effects: theme.reconfigure(syntaxHighlighting(isDark ? dark : light)) }); },
+    get visual() { return opts.visual; },
     setOption(name, value) { opts[name] = value; this.applyOptions(); },
     applyOptions() {
       view.dispatch({ effects: [
         complete.reconfigure(opts.complete ? autocompletion({ override: [completions], icons: false }) : []),
         brackets.reconfigure(opts.brackets ? closeBrackets() : []),
         spell.reconfigure(EditorView.contentAttributes.of({ spellcheck: opts.spell ? 'true' : 'false', lang: 'pt-BR' })),
+        visual.reconfigure(opts.visual && isTex(current || '') ? visualExtension : []),
         theme.reconfigure(syntaxHighlighting(document.body.classList.contains('ed-dark') ? dark : light)),
       ] });
     },
