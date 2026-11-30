@@ -279,7 +279,7 @@ function renderNav() {
     ed().state.doc.descendants((n, pos) => { if (n.type.name === 'heading') hs.push({ level: n.attrs.level, text: n.textContent, pos }); });
     list.innerHTML = hs.length
       ? hs.map((h) => `<button class="np-item" data-pos="${h.pos}" style="padding-left:${8 + (h.level - 1) * 16}px">${esc(h.text || '(vazio)')}</button>`).join('')
-      : '<div class="np-empty">Crie um roteiro interativo do seu documento.<br><br>É uma ótima maneira de controlar onde você está ou de mover rapidamente seu conteúdo.<br><br>Para começar, vá até a guia Página Inicial e aplique estilos de Título aos títulos do seu documento.</div>';
+      : '<div class="np-empty">Crie um roteiro interativo do seu documento.<br><br>É uma ótima maneira de controlar onde você está ou de mover rapidamente seu conteúdo.<br><br>Para começar, vá até a seção Texto e aplique estilos de Título aos títulos do seu documento.</div>';
   } else {
     const q = ed().storage.search.query;
     const res = ed().storage.search.results;
@@ -382,10 +382,6 @@ export function initPanels() {
   });
   $('showNav').addEventListener('change', (e) => (e.target.checked ? openNav() : closeNav()));
   $('showRuler').addEventListener('change', (e) => { $('hruler').hidden = !e.target.checked; drawRuler(); });
-  $('tbsearch').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { $('npSearch').value = e.target.value; openNav(false); runSearch(); }
-  });
-  $('tbsearch').addEventListener('focus', () => $('tbsearch').select());
 
   // status e zoom
   $('zoom').addEventListener('input', (e) => setZoom(e.target.value / 100));

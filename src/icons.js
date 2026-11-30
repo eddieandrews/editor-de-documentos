@@ -228,6 +228,14 @@ export const ICONS = {
   bdFull: S(`<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>`),
   bdFlip: S(`<path d="M10 3v14M7 5 3 10l4 5ZM13 5l4 5-4 5Z"/>`),
   bdModes: S(`<rect x="3" y="3" width="6" height="6" rx="1.200"/><rect x="11" y="3" width="6" height="6" rx="1.200"/><rect x="3" y="11" width="6" height="6" rx="1.200"/><rect x="11" y="11" width="6" height="6" rx="1.200"/>`),
+  // ícones das seções do menu lateral (src/shell)
+  shText: S(`<path d="M3 14.500 7 4l4 10.500M4.600 11h4.800"/><path d="M13 7h4M13 10.500h4M13 14h4"/>`),
+  shInsert: S(`<rect x="3" y="3" width="14" height="14" rx="3.500"/><path d="M10 6.500v7M6.500 10h7"/>`),
+  shPage: S(`<path d="M5.500 2.500H12l3.500 3.500v11.500h-10Z"/><path d="M12 2.500V6h3.500M8 10h4.500M8 13.500h4.500"/>`),
+  shRefs: S(`<path d="M4 4.500A1.500 1.500 0 0 1 5.500 3H16v12H5.500A1.500 1.500 0 0 0 4 16.500Z"/><path d="M4 16.500A1.500 1.500 0 0 0 5.500 18H16v-3M8 7h5"/>`),
+  shReview: S(`<path d="M3.500 4h13v9h-6L7 16v-3H3.500Z"/><path d="m7 8.500 2 2 4-4"/>`),
+  shView: S(`<path d="M2 10s3-5.500 8-5.500S18 10 18 10s-3 5.500-8 5.500S2 10 2 10Z"/><circle cx="10" cy="10" r="2.300"/>`),
+  shFile: S(`<path d="M2.500 5.500A1.500 1.500 0 0 1 4 4h4l2 2h6a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500Z"/>`),
   more: S(`<circle cx="4.500" cy="10" r="1.200" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.200" fill="currentColor" stroke="none"/><circle cx="15.500" cy="10" r="1.200" fill="currentColor" stroke="none"/>`),
 };
 

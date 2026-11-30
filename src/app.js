@@ -224,7 +224,16 @@ export function markDirty() {
 }
 export function updateTitle() {
   const t = `${app.name} - Editor`;
-  $('doctitle').textContent = app.dirty && app.path ? `${app.name} • Não salvo - Editor` : t;
+  const dt = $('doctitle');
+  if (document.activeElement !== dt) dt.textContent = app.name;
+  dt.contentEditable = app.path ? 'false' : 'plaintext-only'; // com arquivo, renomear é "Salvar Como"
+  dt.title = app.path ? app.path : 'Nome do documento (clique para renomear)';
+  const ss = $('saveState');
+  if (ss) {
+    const state = app.dirty ? 'dirty' : app.path ? (app.autosave ? 'auto' : 'saved') : 'new';
+    ss.dataset.state = state;
+    ss.title = ss.textContent = { dirty: 'Alterações não salvas', auto: 'Salvo automaticamente', saved: 'Salvo', new: 'Novo' }[state];
+  }
   document.title = t;
   window.api.setDirty(app.dirty);
 }

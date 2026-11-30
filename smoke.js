@@ -127,6 +127,33 @@ module.exports = (win) => {
       await key('Q'); // Ctrl+Q = alinhar à esquerda
       check(await run(`!window.__editor.isActive({ textAlign: 'center' })`), 'Ctrl+Q deveria alinhar à esquerda');
 
+      // ---------- paleta de comandos (Ctrl+K): busca sem acento, executa o comando e navega entre seções ----------
+      const palType = (q) => run(`(() => { const i = document.querySelector('.cmdk input'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); return true; })()`);
+      check(await run(`window.__editor.isActive('italic')`), 'pré-condição: itálico ligado');
+      await key('K');
+      await wait(150);
+      check(await run(`!document.querySelector('.cmdk').hidden && document.activeElement === document.querySelector('.cmdk input')`), 'Ctrl+K não abriu a paleta');
+      await palType('italico');
+      await wait(100);
+      check(await run(`/^Itálico/.test(document.querySelector('.cmdk-it.on .nm').textContent)`), 'busca da paleta sem acento');
+      await key('Enter', []);
+      await wait(300);
+      check(await run(`document.querySelector('.cmdk').hidden && !window.__editor.isActive('italic')`), 'Enter na paleta não executou o comando');
+      await key('K');
+      await wait(100);
+      await palType('ir para revis');
+      await wait(100);
+      await key('Enter', []);
+      await wait(250);
+      check(await run(`document.querySelector('#tabs [data-tab=review]').classList.contains('active') && document.querySelector('#ribbon [data-panel=review]').classList.contains('active')`), 'paleta: Ir para Revisar');
+      await key('K');
+      await wait(100);
+      await key('Escape', []);
+      await wait(100);
+      check(await run(`document.querySelector('.cmdk').hidden`), 'Esc não fechou a paleta');
+      check(await run(`JSON.parse(localStorage.getItem('shell-recent:word') || '[]').length >= 2`), 'comandos recentes da paleta');
+      await run(`window.__editor.chain().focus('end').run(); document.querySelector('#tabs [data-tab=text]').click(); true`);
+
       // ---------- tabela e lista ----------
       await run(`window.__editor.chain().focus('end').insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); true`);
       await wait(150);
@@ -194,7 +221,7 @@ module.exports = (win) => {
 
       // ---------- guias e diálogos (capturas) ----------
       await run(`document.getElementById('scroller').scrollTop = 0; true`);
-      for (const [tab, name] of [['insert', '04-inserir'], ['layout', '05-layout'], ['view', '06-exibir'], ['home', '07-inicio-texto']]) {
+      for (const [tab, name] of [['insert', '04-inserir'], ['page', '05-pagina'], ['view', '06-ver'], ['text', '07-texto']]) {
         await click(`#tabs [data-tab="${tab}"]`);
         await wait(150);
         await shot(name);
@@ -210,6 +237,12 @@ module.exports = (win) => {
       await click('#tabs [data-tab="file"]');
       await wait(200);
       await shot('10-arquivo');
+      check(await run(`!document.getElementById('backstage').hidden && !!document.querySelector('#backstage .bs-drawer') && document.querySelector('.bs-drawer').getBoundingClientRect().width < window.innerWidth`), 'Arquivo deveria ser uma gaveta lateral');
+      await run(`document.getElementById('backstage').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); true`); // clique no véu fecha
+      await wait(100);
+      check(await run(`document.getElementById('backstage').hidden`), 'clique no véu não fechou a gaveta Arquivo');
+      await click('#tabs [data-tab="file"]');
+      await wait(100);
       await click('#backstage [data-act="closeBackstage"]');
 
       // página de cada parágrafo, para comparar com o Word (scripts/compare-pages.js)
@@ -245,14 +278,14 @@ module.exports = (win) => {
         await run(`document.querySelector('.dialog .x') && document.querySelector('.dialog .x')?.click(); true`);
         await wait(60);
       };
-      await click('#tabs [data-tab="home"]');
+      await click('#tabs [data-tab="text"]');
       await run(`window.__editor.commands.focus('start'); true`);
       await dialogOk(() => click('#ribbon [data-act="fontDialog"]'), 'Fonte');
       await dialogOk(() => click('#ribbon [data-act="paragraphDialog"]'), 'Parágrafo');
       await dialogOk(() => key('U'), 'Substituir (Ctrl+U)');
-      await dialogOk(() => key('K'), 'Link (Ctrl+K)');
+      await dialogOk(() => key('K', ['control', 'shift']), 'Link (Ctrl+Shift+K)');
       await dialogOk(() => key('D'), 'Fonte (Ctrl+D)');
-      await click('#tabs [data-tab="layout"]');
+      await click('#tabs [data-tab="page"]');
       await dialogOk(() => click('#ribbon [data-act="pageDialog"]'), 'Configurar Página');
       await click('#tabs [data-tab="insert"]');
       await dialogOk(() => click('#ribbon [data-act="dateTime"]'), 'Data e Hora');
@@ -277,7 +310,7 @@ module.exports = (win) => {
         })()`);
         check(opened === 1, `menu ${m}: ${opened}`);
       }
-      await click('#tabs [data-tab="home"]');
+      await click('#tabs [data-tab="text"]');
 
       // ---------- Contar Palavras: números reais ----------
       await click('#tabs [data-tab="review"]');
@@ -377,7 +410,7 @@ module.exports = (win) => {
       check((await run(`document.querySelector('.dialog .dlg-body').textContent`)).includes(require('./package.json').version), 'Sobre sem a versão');
       await run(`document.querySelector('.dialog .x')?.click(); true`);
       for (const act of ['news', 'feedback']) await dialogOk(() => click(`#ribbon [data-act="${act}"]`), act);
-      await click('#tabs [data-tab="home"]');
+      await click('#tabs [data-tab="text"]');
       await wait(300);
 
       // ---------- cabeçalho e rodapé (edição na página) ----------

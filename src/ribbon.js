@@ -7,6 +7,7 @@ import { HIGHLIGHTS } from '../docx/common.js';
 import * as D from './dialogs.js';
 import * as P from './panels.js';
 import { extraActions, extraMenus, initExtras } from './extras.js';
+import { select as shellSelect } from './shell/shell.js';
 
 const ed = () => app.editor;
 const chain = () => ed().chain().focus();
@@ -105,9 +106,12 @@ export const STYLES = [
 export const applyStyle = (id) => chain().setStyle(id).run();
 
 function buildGallery() {
-  $('styleGallery').innerHTML = STYLES.map((s) => `<button data-style="${s.id}" title="${esc(s.label)}"><span style="${s.css}">${esc(s.label)}</span></button>`).join('');
-  $('styleGallery').addEventListener('mousedown', (e) => e.preventDefault());
-  $('styleGallery').addEventListener('click', (e) => {
+  // o seletor de estilos (#stylePick) abre menus.styles; a galeria em grade só existe se o HTML ainda a tiver
+  const g = $('styleGallery');
+  if (!g) return;
+  g.innerHTML = STYLES.map((s) => `<button data-style="${s.id}" title="${esc(s.label)}"><span style="${s.css}">${esc(s.label)}</span></button>`).join('');
+  g.addEventListener('mousedown', (e) => e.preventDefault());
+  g.addEventListener('click', (e) => {
     const b = e.target.closest('[data-style]');
     if (b) applyStyle(b.dataset.style);
   });
@@ -303,10 +307,13 @@ export const actions = {
   shading: () => chain().setParagraphAttrs({ shading: lastShading }).run(),
   paragraphDialog: () => D.paragraphDialog(),
   // estilos
-  galleryUp: () => { $('styleGallery').scrollTop -= 76; },
-  galleryDown: () => { $('styleGallery').scrollTop += 76; },
+  galleryUp: () => { if ($('styleGallery')) $('styleGallery').scrollTop -= 76; },
+  galleryDown: () => { if ($('styleGallery')) $('styleGallery').scrollTop += 76; },
   // edição
   find: () => P.openNav(true),
+  navOpen: () => P.openNav(false),
+  goto: () => D.replaceDialog('goto'),
+  exportDoc: () => P.openBackstage('export'),
   replace: () => D.replaceDialog('replace'),
   selectAll: () => ed().commands.focus() && ed().commands.selectAll(),
   // inserir
@@ -546,16 +553,15 @@ export const menus = {
 // ---------- guias ----------
 export function selectTab(name) {
   if (name === 'file') { P.openBackstage('home'); return; }
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('#ribbon .panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === name));
+  shellSelect(name);
 }
 const activeTab = () => document.querySelector('#tabs .tab.active')?.dataset.tab;
 
 function showCtx(name, show) {
   const t = document.querySelector(`#tabs [data-tab="${name}"]`);
-  if (t.hidden === !show) return;
+  if (!t || t.hidden === !show) return;
   t.hidden = !show;
-  if (!show && activeTab() === name) selectTab('home');
+  if (!show && activeTab() === name) selectTab('text');
 }
 
 // ---------- sincronização ----------
@@ -575,8 +581,9 @@ export function sync() {
   if (document.activeElement !== $('sizeInput')) $('sizeInput').value = String(currentFontSize()).replace('.', ',');
   const st = currentStyle();
   document.querySelectorAll('#styleGallery [data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === st));
-  document.querySelectorAll('.qat[data-act="undo"]').forEach((b) => (b.style.opacity = e.can().undo() ? 1 : 0.4));
-  document.querySelectorAll('.qat[data-act="redo"]').forEach((b) => (b.style.opacity = e.can().redo() ? 1 : 0.4));
+  if ($('stylePickLabel')) $('stylePickLabel').textContent = STYLES.find((x) => x.id === st)?.label || 'Normal';
+  document.querySelectorAll('.hd-ico[data-act="undo"]').forEach((b) => (b.style.opacity = e.can().undo() ? 1 : 0.4));
+  document.querySelectorAll('.hd-ico[data-act="redo"]').forEach((b) => (b.style.opacity = e.can().redo() ? 1 : 0.4));
 
   // campos de parágrafo (guia Layout)
   const el = blockDom()?.closest('p, h1, h2, h3, h4, h5, h6');
@@ -617,11 +624,10 @@ export function sync() {
 // ---------- ligação com o DOM ----------
 export function initRibbon() {
   buildGallery();
-  document.querySelectorAll('#tabs .tab').forEach((t) => t.addEventListener('click', () => selectTab(t.dataset.tab)));
   document.addEventListener('mousedown', (e) => {
     // botões da faixa não roubam o foco do texto
     if (!(e.target instanceof Element)) return;
-    if (e.target.closest('#ribbon button, #titlebar button, #statusbar button, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
+    if (e.target.closest('#ribbon button, #titlebar button, #statusbar button, #tabs button, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
   });
   document.addEventListener('click', (e) => {
     if (!(e.target instanceof Element)) return;

@@ -450,7 +450,7 @@ const KEYS = [
   ['Aumentar fonte', 'Ctrl+Shift+>'], ['Diminuir fonte', 'Ctrl+Shift+<'], ['Fonte...', 'Ctrl+D'], ['Limpar formatação de caractere', 'Ctrl+Espaço'],
   ['Alinhar à esquerda', 'Ctrl+Q'], ['Centralizar', 'Ctrl+E'], ['Alinhar à direita', 'Ctrl+G'], ['Justificar', 'Ctrl+J'],
   ['Espaçamento simples', 'Ctrl+1'], ['Espaçamento 1,5', 'Ctrl+5'], ['Espaçamento duplo', 'Ctrl+2'],
-  ['Localizar', 'Ctrl+L'], ['Substituir', 'Ctrl+U'], ['Inserir hiperlink', 'Ctrl+K'], ['Quebra de página', 'Ctrl+Enter'], ['Quebra de linha', 'Shift+Enter'],
+  ['Localizar', 'Ctrl+L'], ['Substituir', 'Ctrl+U'], ['Buscar comandos', 'Ctrl+K'], ['Inserir hiperlink', 'Ctrl+Shift+K'], ['Quebra de página', 'Ctrl+Enter'], ['Quebra de linha', 'Shift+Enter'],
   ['Mostrar tudo (¶)', 'Ctrl+Shift+*'], ['Aumentar nível da lista', 'Tab'], ['Diminuir nível da lista', 'Shift+Tab'],
 ];
 export function shortcutsDialog() {

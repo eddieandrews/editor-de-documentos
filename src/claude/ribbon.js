@@ -2,6 +2,7 @@
 // e a situação da conexão. Usada nos modos Documentos, LaTeX e Planilhas.
 import { hydrateIcons } from '../icons.js';
 import { esc } from '../menu.js';
+import { refresh as refreshShell } from '../shell/shell.js';
 
 const EFFORT = { low: 'Baixo', medium: 'Médio', high: 'Alto', xhigh: 'Muito alto', max: 'Máximo' };
 async function call(ch, arg) { const r = await window.api.call(ch, arg); if (!r.ok) throw new Error(r.error); return r.value; }
@@ -10,7 +11,7 @@ export function initClaudeRibbon(panel) {
   const tab = document.querySelector('[data-panel="claude"]');
   if (!tab) return;
   // troca o grupo antigo "Claude" (só botões que abriam outras janelas) pelos controles
-  const old = [...tab.querySelectorAll('.group')].find((g) => g.querySelector('.glabel')?.textContent.trim() === 'Claude');
+  const old = [...tab.querySelectorAll('.group')].find((g) => (g.dataset.name || g.querySelector('.glabel')?.textContent.trim()) === 'Claude');
   const group = document.createElement('div');
   group.className = 'group cl-rib';
   group.innerHTML = `
@@ -34,6 +35,7 @@ export function initClaudeRibbon(panel) {
     <div class="glabel">Conexão</div>`;
   if (old) { old.replaceWith(group); group.after(status); } else { tab.append(group, status); }
   hydrateIcons(group);
+  refreshShell(); // no shell, os grupos novos viram parte da barra de ferramentas
   const $ = (id) => document.getElementById(id);
   let st = null;
   let cc = null;
@@ -80,7 +82,7 @@ export function initClaudeRibbon(panel) {
     $('clrStatus').textContent = code && cc?.found ? 'Conclua o login na janela do terminal e depois clique em Claude de novo.' : $('clrStatus').textContent;
   };
   // atualiza ao abrir a guia (a situação do login pode ter mudado)
-  document.querySelector('.tab[data-tab="claude"]')?.addEventListener('click', () => refresh(true));
+  document.querySelector('[data-tab="claude"]')?.addEventListener('click', () => refresh(true));
   refresh(true);
   return { refresh };
 }

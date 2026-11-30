@@ -2,7 +2,7 @@ import './theme.js';
 // Ponto de entrada da janela: monta o editor e liga atalhos, menu de contexto e eventos do sistema.
 import { NodeSelection } from '@tiptap/pm/state';
 import { hydrateIcons } from './icons.js';
-import { app, $, createEditor, applyPage, updateTitle, restoreDraft, newDoc, openDoc, saveDoc, exitHF, loadDocument, flash as flashMsg } from './app.js';
+import { app, $, createEditor, applyPage, updateTitle, markDirty, restoreDraft, newDoc, openDoc, saveDoc, exitHF, loadDocument, flash as flashMsg } from './app.js';
 import { initRibbon, actions, applyStyle, selectTab, stopPainter, painterActive, imageToDataUrl, updateImage } from './ribbon.js';
 import { initPanels, loadFonts, openBackstage, closeBackstage, drawRuler, setZoom } from './panels.js';
 import * as D from './dialogs.js';
@@ -12,9 +12,16 @@ import { initClaudeWord } from './claude/word.js';
 import { initClaudeRibbon } from './claude/ribbon.js';
 import { presentMenu, enablePdfDrop } from './presentMenu.js';
 import { initCloud, cloudCall } from './cloud.js';
+import { initShell } from './shell/shell.js';
 
 hydrateIcons();
 const editor = createEditor();
+// shell visual (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): ver src/shell/shell.js
+initShell({
+  id: 'word', defaultTab: 'text',
+  onFile: (pane) => openBackstage(pane || 'home'),
+  onSearchText: (q) => { actions.find(); $('npSearch').value = q; $('npSearch').dispatchEvent(new Event('input')); },
+});
 initRibbon();
 initPanels();
 applyPage();
@@ -82,7 +89,7 @@ const SHORTCUTS = {
   b: () => saveDoc(false), o: newDoc, a: () => openDoc(), p: () => openBackstage('print'),
   t: actions.selectAll, l: actions.find, f: actions.find, u: () => D.replaceDialog('replace'), h: () => D.replaceDialog('replace'),
   e: actions.alignCenter, j: actions.justify, g: actions.alignRight, q: actions.alignLeft,
-  k: () => D.linkDialog(), d: () => D.fontDialog(), r: actions.redo, y: actions.redo, z: actions.undo,
+  d: () => D.fontDialog(), r: actions.redo, y: actions.redo, z: actions.undo,
   1: () => chain().setParagraphAttrs({ lineHeight: '1' }).run(),
   2: () => chain().setParagraphAttrs({ lineHeight: '2' }).run(),
   5: () => chain().setParagraphAttrs({ lineHeight: '1.5' }).run(),
@@ -90,7 +97,7 @@ const SHORTCUTS = {
 };
 const SHIFT_SHORTCUTS = {
   '>': actions.grow, '<': actions.shrink, '+': actions.sup, '*': actions.marks, '8': actions.marks,
-  b: () => saveDoc(true), l: actions.bullets, n: () => applyStyle('normal'), e: () => claude.toggle(),
+  b: () => saveDoc(true), k: () => D.linkDialog(), l: actions.bullets, n: () => applyStyle('normal'), e: () => claude.toggle(),
 };
 function stepSize(d) {
   const cur = parseFloat(ed().getAttributes('textStyle').fontSize) || parseFloat($('sizeInput').value.replace(',', '.')) || 11;
@@ -215,6 +222,7 @@ ed().view.dom.addEventListener('paste', async (e) => {
 // ---------- Salvamento Automático (barra de título) ----------
 function setAutosave(on) {
   app.autosave = on;
+  updateTitle();
   $('autosave').setAttribute('aria-checked', String(on));
   $('autosave').title = on ? 'Salvamento Automático: ligado' : 'Salvamento Automático: desligado';
 }
@@ -227,4 +235,20 @@ $('autosave').addEventListener('click', async () => {
 });
 setAutosave(false);
 
-selectTab('home');
+// ---------- nome do documento no cabeçalho (editável enquanto não há arquivo) ----------
+{
+  const dt = $('doctitle');
+  const commit = () => {
+    const v = dt.textContent.replace(/[\\/:*?"<>|]/g, '').trim();
+    if (v && v !== app.name && !app.path) { app.name = v; markDirty(); }
+    updateTitle();
+  };
+  dt.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); dt.blur(); ed().commands.focus(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); dt.textContent = app.name; dt.blur(); ed().commands.focus(); }
+  });
+  dt.addEventListener('blur', commit);
+  dt.addEventListener('focus', () => { const r = document.createRange(); r.selectNodeContents(dt); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); });
+}
+
+selectTab('text');

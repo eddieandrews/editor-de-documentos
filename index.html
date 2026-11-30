@@ -8,318 +8,278 @@
 <link rel="stylesheet" href="claude.css">
 <style id="page-style"></style>
 </head>
-<body>
+<body class="shell">
 <div id="app">
   <header id="titlebar">
-    <div class="tb-left">
-      <i class="app-icon" data-icon="docApp"></i>
+    <i class="app-icon" data-icon="docApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="plaintext-only" spellcheck="false" title="Nome do documento (clique para renomear)">Documento1</span>
+      <span id="saveState" class="save-state" data-state="new">Novo</span>
+    </div>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="hd-ico" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button class="hd-ico" data-act="redo" title="Refazer (Ctrl+R)"><i data-icon="redo"></i></button>
+      <button class="hd-ico" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
+      <span class="hd-sep"></span>
       <div class="autosave" title="Salvamento Automático: salva o arquivo sozinho a cada alteração">
-        <span>Salvamento Automático</span>
+        <span>Salvar sozinho</span>
         <button id="autosave" class="toggle" role="switch" aria-checked="false"><span></span></button>
       </div>
-      <button class="qat" data-act="save" title="Salvar (Ctrl+B)"><i data-icon="save"></i></button>
-      <button class="qat" data-act="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
-      <button class="qat" data-act="redo" title="Refazer (Ctrl+R)"><i data-icon="redo"></i></button>
+      <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
+      <span class="tb-present-split"><button class="tb-present" data-act="presentStart" title="Apresentar agora (F5)"><i data-icon="presentPdf"></i>Apresentar</button><button class="tb-present-dd" data-act="presentMenu" title="Mais opções: página atual, PDF do computador, recentes, tela"><i data-icon="chevron"></i></button></span>
+      <button class="tb-primary" data-act="exportDoc" title="Exportar ou compartilhar (PDF e outros formatos)"><i data-icon="exportPdf"></i>Exportar</button>
     </div>
-    <div class="tb-title" id="doctitle">Documento1 - Editor</div>
-    <label class="tb-search"><i data-icon="search"></i><input id="tbsearch" placeholder="Pesquisar" spellcheck="false"></label>
-    <span class="tb-present-split"><button class="tb-present" data-act="presentStart" title="Apresentar agora (F5)"><i data-icon="presentPdf"></i>Apresentar</button><button class="tb-present-dd" data-act="presentMenu" title="Mais opções: página atual, PDF do computador, recentes, tela"><i data-icon="chevron"></i></button></span>
-    <button class="tb-claude" data-act="claudeToggle" title="Claude (Ctrl+Shift+E)"><i data-icon="claude"></i>Claude</button>
     <div class="tb-right"></div>
   </header>
 
   <nav id="tabs">
-    <button class="tab" data-tab="file">Arquivo</button>
-    <button class="tab active" data-tab="home">Página Inicial</button>
-    <button class="tab" data-tab="insert">Inserir</button>
-    <button class="tab" data-tab="layout">Layout</button>
-    <button class="tab" data-tab="review">Revisão</button>
-    <button class="tab" data-tab="view">Exibir</button>
-    <button class="tab claude-tab" data-tab="claude">Claude</button>
-    <button class="tab" data-tab="help">Ajuda</button>
-    <button class="tab ctx" data-tab="table" hidden>Layout da Tabela</button>
-    <button class="tab ctx" data-tab="picture" hidden>Formato da Imagem</button>
-    <button class="tab ctx" data-tab="hf" hidden>Cabeçalho e Rodapé</button>
+    <button class="tab" data-tab="text" data-rail-icon="shText">Texto</button>
+    <button class="tab" data-tab="insert" data-rail-icon="shInsert">Inserir</button>
+    <button class="tab" data-tab="page" data-rail-icon="shPage">Página</button>
+    <button class="tab" data-tab="refs" data-rail-icon="shRefs" data-short="Referên.">Referências</button>
+    <button class="tab" data-tab="review" data-rail-icon="shReview">Revisar</button>
+    <button class="tab" data-tab="view" data-rail-icon="shView">Ver</button>
+    <button class="tab ctx" data-tab="table" data-rail-icon="table" data-short="Tabela" hidden>Layout da Tabela</button>
+    <button class="tab ctx" data-tab="picture" data-rail-icon="image" data-short="Imagem" hidden>Formato da Imagem</button>
+    <button class="tab ctx" data-tab="hf" data-rail-icon="header" data-short="Cab./Rod." hidden>Cabeçalho e Rodapé</button>
+    <button class="tab rail-file" data-tab="file" data-pos="bottom" data-rail-icon="shFile">Arquivo</button>
+    <button class="tab claude-tab" data-tab="claude" data-pos="bottom" data-rail-icon="claude">Claude</button>
+    <button class="tab" data-tab="help" data-pos="bottom" data-rail-icon="help">Ajuda</button>
   </nav>
 
   <section id="ribbon">
-    <!-- ===================== PÁGINA INICIAL ===================== -->
-    <div class="panel active" data-panel="home">
-      <div class="group">
+    <!-- ===================== TEXTO ===================== -->
+    <div class="panel" data-panel="text">
+      <div class="group" data-name="Área de transferência">
         <div class="gbody">
-          <div class="bigsplit">
-            <button class="big top" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste32" class="i32"></i></button>
-            <button class="big bottom" data-menu="paste">Colar<i data-icon="chevron" class="chev"></i></button>
-          </div>
-          <div class="col">
-            <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
-            <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
-            <button class="sm" data-act="painter" title="Pincel de Formatação (clique duplo para usar várias vezes)"><i data-icon="painter"></i></button>
-          </div>
+          <span class="split"><button class="sm" data-act="paste" title="Colar (Ctrl+V)"><i data-icon="paste"></i></button><button class="dd" data-menu="paste" title="Opções de colagem"><i data-icon="chevron"></i></button></span>
+          <button class="sm" data-act="cut" title="Recortar (Ctrl+X)"><i data-icon="cut"></i></button>
+          <button class="sm" data-act="copy" title="Copiar (Ctrl+C)"><i data-icon="copy"></i></button>
         </div>
-        <div class="glabel">Área de Transferência</div>
       </div>
 
-      <div class="group">
-        <div class="gbody rows">
-          <div class="row">
-            <div class="combo" style="width:122px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1"><i data-icon="chevron"></i></button></div>
-            <div class="combo" style="width:50px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1"><i data-icon="chevron"></i></button></div>
-            <button class="sm" data-act="grow" title="Aumentar Tamanho da Fonte (Ctrl+Shift+>)"><i data-icon="grow"></i></button>
-            <button class="sm" data-act="shrink" title="Diminuir Tamanho da Fonte (Ctrl+Shift+<)"><i data-icon="shrink"></i></button>
-            <button class="sm wide" data-menu="case" title="Maiúsculas e Minúsculas"><i data-icon="case"></i><i data-icon="chevron" class="chev"></i></button>
-            <button class="sm" data-act="clearFormat" title="Limpar Toda a Formatação"><i data-icon="clear"></i></button>
-          </div>
-          <div class="row">
-            <button class="sm txt" data-act="bold" title="Negrito (Ctrl+N)"><b>N</b></button>
-            <button class="sm txt" data-act="italic" title="Itálico (Ctrl+I)"><span class="it">I</span></button>
-            <button class="sm txt" data-act="underline" title="Sublinhado (Ctrl+S)"><u>S</u></button>
-            <button class="sm txt" data-act="strike" title="Tachado"><s class="small">ab</s></button>
-            <button class="sm" data-act="sub" title="Subscrito (Ctrl+=)"><i data-icon="sub"></i></button>
-            <button class="sm" data-act="sup" title="Sobrescrito (Ctrl+Shift++)"><i data-icon="sup"></i></button>
-            <span class="split">
-              <button class="sm color" data-act="highlight" title="Cor do Realce do Texto"><span class="glyph hl">ab</span><span class="bar" id="hlBar"></span></button>
-              <button class="dd" data-menu="highlight" title="Cor do Realce do Texto"><i data-icon="chevron"></i></button>
-            </span>
-            <span class="split">
-              <button class="sm color" data-act="fontColor" title="Cor da Fonte"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button>
-              <button class="dd" data-menu="fontColor" title="Cor da Fonte"><i data-icon="chevron"></i></button>
-            </span>
-          </div>
-        </div>
-        <div class="glabel">Fonte<button class="launcher" data-act="fontDialog" title="Fonte (Ctrl+D)"><i data-icon="launcher"></i></button></div>
-      </div>
-
-      <div class="group">
-        <div class="gbody rows">
-          <div class="row">
-            <span class="split"><button class="sm" data-act="bullets" title="Marcadores"><i data-icon="bullets"></i></button><button class="dd" data-menu="bullets"><i data-icon="chevron"></i></button></span>
-            <span class="split"><button class="sm" data-act="numbering" title="Numeração"><i data-icon="numbering"></i></button><button class="dd" data-menu="numbering"><i data-icon="chevron"></i></button></span>
-            <span class="split"><button class="sm" data-act="tasks" title="Lista de Verificação"><i data-icon="multilevel"></i></button><button class="dd" data-menu="tasks"><i data-icon="chevron"></i></button></span>
-            <span class="sep"></span>
-            <button class="sm" data-act="outdent" title="Diminuir Recuo"><i data-icon="outdent"></i></button>
-            <button class="sm" data-act="indent" title="Aumentar Recuo"><i data-icon="indent"></i></button>
-            <span class="sep"></span>
-            <button class="sm" data-act="sort" title="Classificar"><i data-icon="sort"></i></button>
-            <button class="sm" data-act="marks" title="Mostrar Tudo (Ctrl+Shift+*)"><i data-icon="pilcrow"></i></button>
-          </div>
-          <div class="row">
-            <button class="sm" data-act="alignLeft" title="Alinhar à Esquerda (Ctrl+Q)"><i data-icon="alignLeft"></i></button>
-            <button class="sm" data-act="alignCenter" title="Centralizar (Ctrl+E)"><i data-icon="alignCenter"></i></button>
-            <button class="sm" data-act="alignRight" title="Alinhar à Direita (Ctrl+G)"><i data-icon="alignRight"></i></button>
-            <button class="sm" data-act="justify" title="Justificar (Ctrl+J)"><i data-icon="justify"></i></button>
-            <span class="sep"></span>
-            <button class="sm wide" data-menu="lineSpacing" title="Espaçamento de Linha e Parágrafo"><i data-icon="lineSpacing"></i><i data-icon="chevron" class="chev"></i></button>
-            <span class="sep"></span>
-            <span class="split"><button class="sm color" data-act="shading" title="Sombreamento"><i data-icon="shading"></i><span class="bar" id="shBar"></span></button><button class="dd" data-menu="shading"><i data-icon="chevron"></i></button></span>
-          </div>
-        </div>
-        <div class="glabel">Parágrafo<button class="launcher" data-act="paragraphDialog" title="Configurações de Parágrafo"><i data-icon="launcher"></i></button></div>
-      </div>
-
-      <div class="group styles-group">
+      <div class="group" data-name="Estilo e fonte">
         <div class="gbody">
-          <div class="gallery-wrap">
-            <div id="styleGallery" class="gallery"></div>
-            <div class="gallery-nav">
-              <button data-act="galleryUp" title="Linha anterior"><i data-icon="chevron" class="flip"></i></button>
-              <button data-act="galleryDown" title="Próxima linha"><i data-icon="chevron"></i></button>
-              <button data-menu="styles" title="Mais"><i data-icon="chevron"></i></button>
-            </div>
-          </div>
+          <button class="stylepick" id="stylePick" data-menu="styles" title="Estilo do parágrafo"><span id="stylePickLabel">Normal</span><i data-icon="chevron"></i></button>
+          <div class="combo" style="width:120px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <div class="combo" style="width:50px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <button class="sm" data-act="grow" title="Aumentar Tamanho da Fonte (Ctrl+Shift+>)"><i data-icon="grow"></i></button>
+          <button class="sm" data-act="shrink" title="Diminuir Tamanho da Fonte (Ctrl+Shift+<)"><i data-icon="shrink"></i></button>
         </div>
-        <div class="glabel">Estilos</div>
       </div>
 
-      <div class="group">
+      <div class="group" data-name="Caractere">
         <div class="gbody">
-          <div class="col">
-            <span class="split"><button class="sm lbl" data-act="find" title="Localizar (Ctrl+L)"><i data-icon="find"></i>Localizar</button><button class="dd" data-menu="find"><i data-icon="chevron"></i></button></span>
-            <button class="sm lbl" data-act="replace" title="Substituir (Ctrl+U)"><i data-icon="replace"></i>Substituir</button>
-            <button class="sm lbl" data-menu="select" title="Selecionar"><i data-icon="select"></i>Selecionar<i data-icon="chevron" class="chev"></i></button>
-          </div>
+          <button class="sm txt" data-act="bold" title="Negrito (Ctrl+N)"><b>N</b></button>
+          <button class="sm txt" data-act="italic" title="Itálico (Ctrl+I)"><span class="it">I</span></button>
+          <button class="sm txt" data-act="underline" title="Sublinhado (Ctrl+S)"><u>S</u></button>
+          <span class="split">
+            <button class="sm color" data-act="highlight" title="Cor do Realce do Texto"><span class="glyph hl">ab</span><span class="bar" id="hlBar"></span></button>
+            <button class="dd" data-menu="highlight"><i data-icon="chevron"></i></button>
+          </span>
+          <span class="split">
+            <button class="sm color" data-act="fontColor" title="Cor da Fonte"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button>
+            <button class="dd" data-menu="fontColor"><i data-icon="chevron"></i></button>
+          </span>
         </div>
-        <div class="glabel">Edição</div>
+      </div>
+
+      <div class="group" data-name="Parágrafo">
+        <div class="gbody">
+          <span class="split"><button class="sm" data-act="bullets" title="Marcadores"><i data-icon="bullets"></i></button><button class="dd" data-menu="bullets"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="numbering" title="Numeração"><i data-icon="numbering"></i></button><button class="dd" data-menu="numbering"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="tasks" title="Lista de Verificação"><i data-icon="multilevel"></i></button><button class="dd" data-menu="tasks"><i data-icon="chevron"></i></button></span>
+          <span class="sep"></span>
+          <button class="sm" data-act="alignLeft" title="Alinhar à Esquerda (Ctrl+Q)"><i data-icon="alignLeft"></i></button>
+          <button class="sm" data-act="alignCenter" title="Centralizar (Ctrl+E)"><i data-icon="alignCenter"></i></button>
+          <button class="sm" data-act="alignRight" title="Alinhar à Direita (Ctrl+G)"><i data-icon="alignRight"></i></button>
+          <button class="sm" data-act="justify" title="Justificar (Ctrl+J)"><i data-icon="justify"></i></button>
+          <span class="sep"></span>
+          <button class="sm" data-act="outdent" title="Diminuir Recuo"><i data-icon="outdent"></i></button>
+          <button class="sm" data-act="indent" title="Aumentar Recuo"><i data-icon="indent"></i></button>
+          <button class="sm wide" data-menu="lineSpacing" title="Espaçamento de Linha e Parágrafo"><i data-icon="lineSpacing"></i><i data-icon="chevron" class="chev"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Localizar">
+        <div class="gbody">
+          <span class="split"><button class="sm" data-act="find" title="Localizar (Ctrl+L)"><i data-icon="find"></i></button><button class="dd" data-menu="find" title="Opções de localização"><i data-icon="chevron"></i></button></span>
+          <button class="sm" data-act="replace" title="Substituir (Ctrl+U)"><i data-icon="replace"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Mais formatação">
+        <div class="gbody">
+          <button class="sm txt" data-act="strike" title="Tachado"><s class="small">ab</s></button>
+          <button class="sm" data-act="sub" title="Subscrito (Ctrl+=)"><i data-icon="sub"></i></button>
+          <button class="sm" data-act="sup" title="Sobrescrito (Ctrl+Shift++)"><i data-icon="sup"></i></button>
+          <button class="sm wide" data-menu="case" title="Maiúsculas e Minúsculas"><i data-icon="case"></i><i data-icon="chevron" class="chev"></i></button>
+          <button class="sm" data-act="clearFormat" title="Limpar Toda a Formatação"><i data-icon="clear"></i></button>
+          <button class="sm" data-act="painter" title="Pincel de Formatação (clique duplo para usar várias vezes)"><i data-icon="painter"></i></button>
+        </div>
+      </div>
+
+      <div class="group" data-name="Ferramentas">
+        <div class="gbody">
+          <span class="split"><button class="sm color" data-act="shading" title="Sombreamento do parágrafo"><i data-icon="shading"></i><span class="bar" id="shBar"></span></button><button class="dd" data-menu="shading"><i data-icon="chevron"></i></button></span>
+          <span class="sep"></span>
+          <button class="sm" data-act="sort" title="Classificar parágrafos"><i data-icon="sort"></i></button>
+          <button class="sm" data-act="marks" title="Mostrar Tudo (Ctrl+Shift+*)"><i data-icon="pilcrow"></i></button>
+          <button class="sm" data-menu="select" title="Selecionar"><i data-icon="select"></i></button>
+          <span class="sep"></span>
+          <button class="sm launcher" data-act="fontDialog" title="Janela de Fonte (Ctrl+D)"><i data-icon="launcher"></i></button>
+          <button class="sm launcher" data-act="paragraphDialog" title="Janela de Parágrafo"><i data-icon="launcher"></i></button>
+        </div>
       </div>
     </div>
 
     <!-- ===================== INSERIR ===================== -->
     <div class="panel" data-panel="insert">
-      <div class="group">
+      <div class="group" data-name="Objetos">
         <div class="gbody">
-          <div class="col">
-            <button class="sm lbl" data-act="blankPage"><i data-icon="blankPage"></i>Página em Branco</button>
-            <button class="sm lbl" data-act="pageBreak" title="Quebra de Página (Ctrl+Enter)"><i data-icon="pageBreak"></i>Quebra de Página</button>
-          </div>
+          <button class="big" data-menu="table" title="Inserir tabela"><i data-icon="table32" class="i32"></i><span>Tabela<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="image" title="Inserir imagens deste dispositivo"><i data-icon="image32" class="i32"></i><span>Imagem</span></button>
+          <button class="big" data-act="link" title="Inserir link (Ctrl+Shift+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button>
+          <button class="big" data-act="formula" title="Inserir fórmula (LaTeX)"><i data-icon="formula32" class="i32"></i><span>Fórmula</span></button>
         </div>
-        <div class="glabel">Páginas</div>
       </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-menu="table"><i data-icon="table32" class="i32"></i><span>Tabela<i data-icon="chevron" class="chev"></i></span></button></div>
-        <div class="glabel">Tabelas</div>
-      </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-act="image" title="Inserir imagens deste dispositivo"><i data-icon="image32" class="i32"></i><span>Imagens</span></button></div>
-        <div class="glabel">Ilustrações</div>
-      </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-act="link" title="Link (Ctrl+K)"><i data-icon="link32" class="i32"></i><span>Link</span></button></div>
-        <div class="glabel">Links</div>
-      </div>
-      <div class="group">
+      <div class="group" data-name="Texto">
         <div class="gbody">
-          <div class="col">
-            <button class="sm lbl" data-menu="header"><i data-icon="header"></i>Cabeçalho<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="footer"><i data-icon="footer"></i>Rodapé<i data-icon="chevron" class="chev"></i></button>
-            <button class="sm lbl" data-menu="pageNumber"><i data-icon="pageNumber"></i>Número de Página<i data-icon="chevron" class="chev"></i></button>
-          </div>
+          <button class="big" data-menu="symbol" title="Inserir símbolo"><i data-icon="symbol" class="i32"></i><span>Símbolo<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="dateTime" title="Inserir data e hora"><i data-icon="date" class="i32"></i><span>Data e Hora</span></button>
+          <button class="big" data-act="hr" title="Inserir linha horizontal"><i data-icon="hr" class="i32"></i><span>Linha</span></button>
         </div>
-        <div class="glabel">Cabeçalho e Rodapé</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Páginas">
         <div class="gbody">
-          <div class="col">
-            <button class="sm lbl" data-act="dateTime"><i data-icon="date"></i>Data e Hora</button>
-            <button class="sm lbl" data-act="hr"><i data-icon="hr"></i>Linha Horizontal</button>
-          </div>
+          <button class="big" data-act="pageBreak" title="Quebra de página (Ctrl+Enter)"><i data-icon="pageBreak" class="i32"></i><span>Quebra de página</span></button>
+          <button class="big" data-act="blankPage" title="Inserir página em branco"><i data-icon="blankPage" class="i32"></i><span>Página em branco</span></button>
         </div>
-        <div class="glabel">Texto</div>
-      </div>
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-menu="toc" title="Sumário automático a partir dos títulos"><i data-icon="toc32" class="i32"></i><span>Sumário<i data-icon="chevron" class="chev"></i></span></button>
-        </div>
-        <div class="glabel">Referências</div>
-      </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-menu="symbol"><i data-icon="symbol" class="i32"></i><span>Símbolo<i data-icon="chevron" class="chev"></i></span></button></div>
-        <div class="glabel">Símbolos</div>
-      </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-act="formula" title="Inserir fórmula (LaTeX)"><i data-icon="formula32" class="i32"></i><span>Fórmula</span></button></div>
-        <div class="glabel">Equações</div>
       </div>
     </div>
 
-    <!-- ===================== LAYOUT ===================== -->
-    <div class="panel" data-panel="layout">
-      <div class="group">
+    <!-- ===================== PÁGINA (layout + design) ===================== -->
+    <div class="panel" data-panel="page">
+      <div class="group" data-name="Configurar página">
         <div class="gbody">
-          <button class="big" data-menu="margins"><i data-icon="margins" class="i32"></i><span>Margens<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="orientation"><i data-icon="orientation" class="i32"></i><span>Orientação<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-menu="pageSize"><i data-icon="size" class="i32"></i><span>Tamanho<i data-icon="chevron" class="chev"></i></span></button>
-          <div class="col">
-            <button class="sm lbl" data-menu="breaks"><i data-icon="breaks"></i>Quebras<i data-icon="chevron" class="chev"></i></button>
-          </div>
+          <button class="big" data-menu="margins" title="Margens"><i data-icon="margins" class="i32"></i><span>Margens<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="orientation" title="Orientação da página"><i data-icon="orientation" class="i32"></i><span>Orientação<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="pageSize" title="Tamanho do papel"><i data-icon="size" class="i32"></i><span>Papel<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="breaks" title="Quebras"><i data-icon="breaks" class="i32"></i><span>Quebras<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="sm launcher" data-act="pageDialog" title="Janela de Configurar Página"><i data-icon="launcher"></i></button>
         </div>
-        <div class="glabel">Configurar Página<button class="launcher" data-act="pageDialog" title="Configurar Página"><i data-icon="launcher"></i></button></div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Cabeçalho e rodapé">
+        <div class="gbody">
+          <button class="big" data-menu="header" title="Cabeçalho"><i data-icon="header" class="i32"></i><span>Cabeçalho<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="footer" title="Rodapé"><i data-icon="footer" class="i32"></i><span>Rodapé<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-menu="pageNumber" title="Número de página"><i data-icon="pageNumber" class="i32"></i><span>Nº da página<i data-icon="chevron" class="chev"></i></span></button>
+        </div>
+      </div>
+      <div class="group" data-name="Recuo">
         <div class="gbody">
           <div class="fields">
             <div class="fhead">Recuar</div>
-            <label>Esquerda: <span class="spin"><input id="indL" type="number" step="0.1" min="0" max="20"> cm</span></label>
-            <label>Direita: <span class="spin"><input id="indR" type="number" step="0.1" min="0" max="20"> cm</span></label>
-          </div>
-          <div class="fields">
-            <div class="fhead">Espaçamento</div>
-            <label>Antes: <span class="spin"><input id="spB" type="number" step="6" min="0" max="200"> pt</span></label>
-            <label>Depois: <span class="spin"><input id="spA" type="number" step="6" min="0" max="200"> pt</span></label>
+            <label>Esq.: <span class="spin"><input id="indL" type="number" step="0.1" min="0" max="20" title="Recuo à esquerda (cm)"> cm</span></label>
+            <label>Dir.: <span class="spin"><input id="indR" type="number" step="0.1" min="0" max="20" title="Recuo à direita (cm)"> cm</span></label>
           </div>
         </div>
-        <div class="glabel">Parágrafo<button class="launcher" data-act="paragraphDialog" title="Configurações de Parágrafo"><i data-icon="launcher"></i></button></div>
+      </div>
+      <div class="group" data-name="Espaçamento">
+        <div class="gbody">
+          <div class="fields">
+            <div class="fhead">Espaço</div>
+            <label>Antes: <span class="spin"><input id="spB" type="number" step="6" min="0" max="200" title="Espaço antes do parágrafo (pt)"> pt</span></label>
+            <label>Depois: <span class="spin"><input id="spA" type="number" step="6" min="0" max="200" title="Espaço depois do parágrafo (pt)"> pt</span></label>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- ===================== REVISÃO ===================== -->
-    <div class="panel" data-panel="review">
-      <div class="group">
+    <!-- ===================== REFERÊNCIAS ===================== -->
+    <div class="panel" data-panel="refs">
+      <div class="group" data-name="Estrutura">
         <div class="gbody">
-          <button class="big on" data-act="spelling" id="spellBtn" title="Verificar ortografia ao digitar"><i data-icon="spelling" class="i32"></i><span>Ortografia e<br>Gramática</span></button>
-          <div class="col"><button class="sm lbl" data-act="wordCount"><i data-icon="wordCount"></i>Contar Palavras</button></div>
+          <button class="big" data-menu="toc" title="Sumário automático a partir dos títulos"><i data-icon="toc32" class="i32"></i><span>Sumário<i data-icon="chevron" class="chev"></i></span></button>
+          <button class="big" data-act="navOpen" title="Painel de navegação por títulos"><i data-icon="navPane" class="i32"></i><span>Navegação</span></button>
+          <button class="big" data-act="goto" title="Ir para uma página ou título"><i data-icon="select" class="i32"></i><span>Ir para...</span></button>
         </div>
-        <div class="glabel">Revisão de Texto</div>
       </div>
-      <div class="group">
+    </div>
+
+    <!-- ===================== REVISAR ===================== -->
+    <div class="panel" data-panel="review">
+      <div class="group" data-name="Texto">
+        <div class="gbody">
+          <button class="big on" data-act="spelling" id="spellBtn" title="Verificar ortografia ao digitar"><i data-icon="spelling" class="i32"></i><span>Ortografia</span></button>
+          <button class="big" data-act="wordCount" title="Contar palavras"><i data-icon="wordCount" class="i32"></i><span>Contar palavras</span></button>
+        </div>
+      </div>
+      <div class="group" data-name="Idioma e fala">
         <div class="gbody">
           <button class="big" data-menu="language" title="Idioma de revisão e leitura"><i data-icon="language32" class="i32"></i><span>Idioma<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-act="readAloud" title="Ler o documento ou a seleção em voz alta"><i data-icon="speak32" class="i32"></i><span>Ler em<br>Voz Alta</span></button>
+          <button class="big" data-act="readAloud" title="Ler o documento ou a seleção em voz alta"><i data-icon="speak32" class="i32"></i><span>Ler em voz alta</span></button>
         </div>
-        <div class="glabel">Idioma e Fala</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Comentários">
         <div class="gbody">
-          <button class="big" data-act="commentNew" title="Comentar o trecho selecionado"><i data-icon="comment32" class="i32"></i><span>Novo<br>Comentário</span></button>
-          <div class="col"><button class="sm lbl" data-act="commentList"><i data-icon="commentList"></i>Painel de Comentários</button></div>
+          <button class="big" data-act="commentNew" title="Comentar o trecho selecionado"><i data-icon="comment32" class="i32"></i><span>Novo comentário</span></button>
+          <button class="big" data-act="commentList" title="Painel de comentários"><i data-icon="commentList" class="i32"></i><span>Comentários</span></button>
         </div>
-        <div class="glabel">Comentários</div>
       </div>
     </div>
 
-    <!-- ===================== EXIBIR ===================== -->
+    <!-- ===================== VER ===================== -->
     <div class="panel" data-panel="view">
-      <div class="group">
+      <div class="group" data-name="Modo">
         <div class="gbody">
-          <button class="big" data-act="presentStart" title="Apresentar do começo (F5). Use o passador de slides ou as setas."><i data-icon="present32" class="i32"></i><span>Do<br>Começo</span></button>
-          <button class="big" data-act="presentHere" title="Apresentar da página atual (Shift+F5)"><i data-icon="present32" class="i32"></i><span>Da Página<br>Atual</span></button>
-          <div class="col">
-            <button class="sm wide" data-act="presentPdf" title="Escolher um arquivo PDF e apresentar"><i data-icon="presentPdf"></i><span>Apresentar PDF...</span></button>
-          </div>
-        </div>
-        <div class="glabel">Apresentação</div>
-      </div>
-      <div class="group">
-        <div class="gbody">
-          <button class="big" data-act="printLayout"><i data-icon="printLayout" class="i32"></i><span>Layout de<br>Impressão</span></button>
-          <button class="big" data-act="webLayout"><i data-icon="webLayout" class="i32"></i><span>Layout da<br>Web</span></button>
-        </div>
-        <div class="glabel">Modos de Exibição</div>
-      </div>
-      <div class="group">
-        <div class="gbody">
+          <button class="big" data-act="printLayout" title="Layout de impressão"><i data-icon="printLayout" class="i32"></i><span>Impressão</span></button>
+          <button class="big" data-act="webLayout" title="Layout da web"><i data-icon="webLayout" class="i32"></i><span>Web</span></button>
           <div class="col checks">
             <label><input type="checkbox" id="showRuler" checked> Régua</label>
-            <label><input type="checkbox" id="showNav"> Painel de Navegação</label>
+            <label><input type="checkbox" id="showNav"> Painel de navegação</label>
           </div>
         </div>
-        <div class="glabel">Mostrar</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Zoom">
         <div class="gbody">
-          <button class="big" data-act="zoomDialog"><i data-icon="zoom" class="i32"></i><span>Zoom</span></button>
-          <button class="big" data-act="zoom100"><i data-icon="zoom100" class="i32"></i><span>100%</span></button>
-          <div class="col">
-            <button class="sm lbl" data-act="onePage"><i data-icon="onePage"></i>Uma Página</button>
-            <button class="sm lbl" data-act="pageWidth"><i data-icon="pageWidth"></i>Largura da Página</button>
-          </div>
+          <button class="big" data-act="zoomDialog" title="Escolher o zoom"><i data-icon="zoom" class="i32"></i><span>Zoom</span></button>
+          <button class="big" data-act="zoom100" title="Zoom de 100%"><i data-icon="zoom100" class="i32"></i><span>100%</span></button>
+          <button class="big" data-act="onePage" title="Mostrar uma página inteira"><i data-icon="onePage" class="i32"></i><span>Uma página</span></button>
+          <button class="big" data-act="pageWidth" title="Ajustar à largura da página"><i data-icon="pageWidth" class="i32"></i><span>Largura</span></button>
         </div>
-        <div class="glabel">Zoom</div>
+      </div>
+      <div class="group" data-name="Apresentação">
+        <div class="gbody">
+          <button class="big" data-act="presentStart" title="Apresentar do começo (F5). Use o passador de slides ou as setas."><i data-icon="present32" class="i32"></i><span>Do começo</span></button>
+          <button class="big" data-act="presentHere" title="Apresentar da página atual (Shift+F5)"><i data-icon="present32" class="i32"></i><span>Da página atual</span></button>
+          <button class="big" data-act="presentPdf" title="Escolher um arquivo PDF e apresentar"><i data-icon="presentPdf" class="i32"></i><span>Apresentar PDF...</span></button>
+        </div>
       </div>
     </div>
 
     <!-- ===================== CLAUDE ===================== -->
     <div class="panel" data-panel="claude">
-      <div class="group">
+      <div class="group" data-name="Assistente">
         <div class="gbody">
-          <button class="big" data-act="claudeOpen"><i data-icon="claude32" class="i32"></i><span>Abrir<br>Claude</span></button>
-          <button class="big" data-act="claudeNew"><i data-icon="newDoc" class="i32"></i><span>Nova<br>Conversa</span></button>
+          <button class="big" data-act="claudeOpen" title="Abrir o painel do Claude"><i data-icon="claude32" class="i32"></i><span>Abrir Claude</span></button>
+          <button class="big" data-act="claudeNew" title="Nova conversa com o Claude"><i data-icon="newDoc" class="i32"></i><span>Nova conversa</span></button>
         </div>
-        <div class="glabel">Assistente</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Ações rápidas">
         <div class="gbody">
-          <button class="big" data-act="claudeImprove"><i data-icon="wand" class="i32"></i><span>Melhorar<br>Escrita</span></button>
-          <button class="big" data-act="claudeReview"><i data-icon="spelling" class="i32"></i><span>Revisar<br>Documento</span></button>
-          <button class="big" data-act="claudeSummary"><i data-icon="summarize" class="i32"></i><span>Resumir</span></button>
-          <button class="big" data-act="claudeTranslate"><i data-icon="translate" class="i32"></i><span>Traduzir</span></button>
-          <button class="big" data-act="claudeContinue"><i data-icon="continueWrite" class="i32"></i><span>Continuar<br>Escrevendo</span></button>
+          <button class="big" data-act="claudeImprove" title="Melhorar a escrita"><i data-icon="wand" class="i32"></i><span>Melhorar</span></button>
+          <button class="big" data-act="claudeReview" title="Revisar o documento"><i data-icon="spelling" class="i32"></i><span>Revisar</span></button>
+          <button class="big" data-act="claudeSummary" title="Resumir"><i data-icon="summarize" class="i32"></i><span>Resumir</span></button>
+          <button class="big" data-act="claudeTranslate" title="Traduzir"><i data-icon="translate" class="i32"></i><span>Traduzir</span></button>
+          <button class="big" data-act="claudeContinue" title="Continuar escrevendo"><i data-icon="continueWrite" class="i32"></i><span>Continuar</span></button>
         </div>
-        <div class="glabel">Ações Rápidas</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Claude">
         <div class="gbody">
-          <button class="big" data-act="claudeModel"><i data-icon="settings" class="i32"></i><span>Modelo e<br>Esforço</span></button>
-          <button class="big" data-act="claudeSettings"><i data-icon="keyboard" class="i32"></i><span>Configurações</span></button>
+          <button class="big" data-act="claudeModel" title="Modelo e esforço"><i data-icon="settings" class="i32"></i><span>Modelo e esforço</span></button>
+          <button class="big" data-act="claudeSettings" title="Configurações do Claude"><i data-icon="keyboard" class="i32"></i><span>Configurações</span></button>
         </div>
         <div class="glabel">Claude</div>
       </div>
@@ -327,85 +287,69 @@
 
     <!-- ===================== AJUDA ===================== -->
     <div class="panel" data-panel="help">
-      <div class="group">
+      <div class="group" data-name="Ajuda">
         <div class="gbody">
-          <button class="big" data-act="shortcuts"><i data-icon="keyboard" class="i32"></i><span>Atalhos de<br>Teclado</span></button>
-          <button class="big" data-act="news"><i data-icon="news32" class="i32"></i><span>Novidades</span></button>
-          <button class="big" data-act="feedback"><i data-icon="feedback32" class="i32"></i><span>Enviar<br>Feedback</span></button>
-          <button class="big" data-act="about"><i data-icon="help" class="i32"></i><span>Sobre</span></button>
+          <button class="big" data-act="shortcuts" title="Atalhos de teclado"><i data-icon="keyboard" class="i32"></i><span>Atalhos</span></button>
+          <button class="big" data-act="news" title="Novidades"><i data-icon="news32" class="i32"></i><span>Novidades</span></button>
+          <button class="big" data-act="feedback" title="Enviar feedback"><i data-icon="feedback32" class="i32"></i><span>Feedback</span></button>
+          <button class="big" data-act="about" title="Sobre o aplicativo"><i data-icon="help" class="i32"></i><span>Sobre</span></button>
         </div>
-        <div class="glabel">Ajuda</div>
       </div>
     </div>
 
     <!-- ===================== LAYOUT DA TABELA ===================== -->
     <div class="panel" data-panel="table">
-      <div class="group">
-        <div class="gbody"><div class="col checks"><label><input type="checkbox" id="tblHeaderRow"> Linha de Cabeçalho</label></div></div>
-        <div class="glabel">Opções de Estilo</div>
+      <div class="group" data-name="Opções">
+        <div class="gbody"><div class="col checks"><label><input type="checkbox" id="tblHeaderRow"> Linha de cabeçalho</label></div></div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Linhas e colunas">
         <div class="gbody">
-          <button class="big" data-menu="tableDelete"><i data-icon="deleteTable" class="i32"></i><span>Excluir<i data-icon="chevron" class="chev"></i></span></button>
-          <button class="big" data-act="rowAbove"><i data-icon="rowAbove" class="i32"></i><span>Inserir<br>Acima</span></button>
-          <div class="col">
-            <button class="sm lbl" data-act="rowBelow"><i data-icon="rowBelow"></i>Inserir Abaixo</button>
-            <button class="sm lbl" data-act="colLeft"><i data-icon="colLeft"></i>Inserir à Esquerda</button>
-            <button class="sm lbl" data-act="colRight"><i data-icon="colRight"></i>Inserir à Direita</button>
-          </div>
+          <button class="big" data-act="rowAbove" title="Inserir linha acima"><i data-icon="rowAbove" class="i32"></i><span>Linha acima</span></button>
+          <button class="big" data-act="rowBelow" title="Inserir linha abaixo"><i data-icon="rowBelow" class="i32"></i><span>Linha abaixo</span></button>
+          <button class="big" data-act="colLeft" title="Inserir coluna à esquerda"><i data-icon="colLeft" class="i32"></i><span>Coluna à esq.</span></button>
+          <button class="big" data-act="colRight" title="Inserir coluna à direita"><i data-icon="colRight" class="i32"></i><span>Coluna à dir.</span></button>
+          <button class="big" data-menu="tableDelete" title="Excluir linhas, colunas ou a tabela"><i data-icon="deleteTable" class="i32"></i><span>Excluir<i data-icon="chevron" class="chev"></i></span></button>
         </div>
-        <div class="glabel">Linhas e Colunas</div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Células">
         <div class="gbody">
-          <div class="col">
-            <button class="sm lbl" data-act="mergeCells"><i data-icon="merge"></i>Mesclar Células</button>
-            <button class="sm lbl" data-act="splitCell"><i data-icon="split"></i>Dividir Células</button>
-          </div>
+          <button class="big" data-act="mergeCells" title="Mesclar células"><i data-icon="merge" class="i32"></i><span>Mesclar</span></button>
+          <button class="big" data-act="splitCell" title="Dividir células"><i data-icon="split" class="i32"></i><span>Dividir</span></button>
+          <button class="big" data-menu="cellShading" title="Sombreamento das células"><i data-icon="shading" class="i32"></i><span>Sombreamento<i data-icon="chevron" class="chev"></i></span></button>
         </div>
-        <div class="glabel">Mesclar</div>
-      </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-menu="cellShading"><i data-icon="shading" class="i32"></i><span>Sombreamento<i data-icon="chevron" class="chev"></i></span></button></div>
-        <div class="glabel">Estilos de Tabela</div>
       </div>
     </div>
 
     <!-- ===================== FORMATO DA IMAGEM ===================== -->
     <div class="panel" data-panel="picture">
-      <div class="group">
+      <div class="group" data-name="Tamanho">
         <div class="gbody">
           <div class="fields">
-            <label>Largura: <span class="spin"><input id="imgW" type="number" step="0.1" min="0.2" max="50"> cm</span></label>
-            <button class="sm lbl" data-act="imgReset">Redefinir Tamanho</button>
+            <label>Largura: <span class="spin"><input id="imgW" type="number" step="0.1" min="0.2" max="50" title="Largura da imagem (cm)"> cm</span></label>
+            <button class="sm lbl" data-act="imgReset" title="Redefinir o tamanho da imagem">Redefinir tamanho</button>
           </div>
         </div>
-        <div class="glabel">Tamanho</div>
       </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-act="altText"><i data-icon="info" class="i32"></i><span>Texto<br>Alternativo</span></button></div>
-        <div class="glabel">Acessibilidade</div>
+      <div class="group" data-name="Acessibilidade">
+        <div class="gbody"><button class="big" data-act="altText" title="Texto alternativo da imagem"><i data-icon="info" class="i32"></i><span>Texto alternativo</span></button></div>
       </div>
     </div>
 
     <!-- ===================== CABEÇALHO E RODAPÉ ===================== -->
     <div class="panel" data-panel="hf">
-      <div class="group">
-        <div class="gbody"><div class="col checks"><label><input type="checkbox" id="hfPageNum"> Número de Página no Rodapé</label></div></div>
-        <div class="glabel">Opções</div>
+      <div class="group" data-name="Opções">
+        <div class="gbody"><div class="col checks"><label><input type="checkbox" id="hfPageNum"> Número de página no rodapé</label></div></div>
       </div>
-      <div class="group">
+      <div class="group" data-name="Posição">
         <div class="gbody">
           <div class="fields">
-            <label>Cabeçalho a partir da Parte Superior: <span class="spin"><input id="hfTop" type="number" step="0.05" min="0" max="10"> cm</span></label>
-            <label>Rodapé a partir da Parte Inferior: <span class="spin"><input id="hfBottom" type="number" step="0.05" min="0" max="10"> cm</span></label>
+            <label>Cabeçalho: <span class="spin"><input id="hfTop" type="number" step="0.05" min="0" max="10" title="Distância do cabeçalho ao topo (cm)"> cm</span></label>
+            <label>Rodapé: <span class="spin"><input id="hfBottom" type="number" step="0.05" min="0" max="10" title="Distância do rodapé à base (cm)"> cm</span></label>
           </div>
         </div>
-        <div class="glabel">Posição</div>
       </div>
-      <div class="group">
-        <div class="gbody"><button class="big" data-act="closeHF"><i data-icon="close" class="i32 red"></i><span>Fechar Cabeçalho<br>e Rodapé</span></button></div>
-        <div class="glabel">Fechar</div>
+      <div class="group" data-name="Fechar">
+        <div class="gbody"><button class="big" data-act="closeHF" title="Fechar cabeçalho e rodapé"><i data-icon="close" class="i32 red"></i><span>Fechar</span></button></div>
       </div>
     </div>
   </section>
@@ -436,14 +380,13 @@
     <span id="sbLang">Português (Brasil)</span>
     <span id="sbMsg"></span>
     <span class="grow"></span>
-    <button class="view-btn" data-act="presentStart" title="Apresentar do começo (F5)"><i data-icon="presentPdf"></i></button>
     <button class="view-btn" data-act="printLayout" title="Layout de Impressão"><i data-icon="printLayout"></i></button>
     <button class="view-btn" data-act="webLayout" title="Layout da Web"><i data-icon="webLayout"></i></button>
     <span class="zoom">
       <button data-act="zoomOut" title="Reduzir"><i data-icon="minus"></i></button>
       <input type="range" id="zoom" min="10" max="500" value="100" title="Zoom">
-      <button data-act="zoomIn" title="Ampliar"><i data-icon="plus"></i></button>
       <button id="zoomPct" data-act="zoomDialog" title="Nível de zoom">100%</button>
+      <button data-act="zoomIn" title="Ampliar"><i data-icon="plus"></i></button>
     </span>
   </footer>
 </div>
