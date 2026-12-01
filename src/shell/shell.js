@@ -34,6 +34,7 @@ import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
 import { homeButton, homeItem, homeCss, railKeys } from './home.js';
 import { initUpdateNotice, updateCommands, addHelpButton } from '../update/notice.js';
+import { defaultAppCommands, addDefaultAppButton, initDefaultApp } from '../update/defaultApp.js';
 import { libraryRailItem, setupLibrary, libraryCommands } from './library.js';
 
 const $ = (id) => document.getElementById(id);
@@ -257,10 +258,12 @@ export function initShell(opts = {}) {
   buildRail();
   buildMore();
   addHelpButton(ribbon);
+  addDefaultAppButton(ribbon);
+  initDefaultApp();
   normalize();
   buildDrawer();
   hydrateIcons(document.body);
-  palette = createPalette({ id: cfg.id || 'app', collect: () => [...collectCommands(), ...libraryCommands(), ...updateCommands()], onText: cfg.onSearchText });
+  palette = createPalette({ id: cfg.id || 'app', collect: () => [...collectCommands(), ...libraryCommands(), ...updateCommands(), ...defaultAppCommands()], onText: cfg.onSearchText });
   initUpdateNotice();
   setupLibrary(cfg.library, cfg.id);
   document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[data-shell="palette"]')) palette.open(); });

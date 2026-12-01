@@ -1,3 +1,5 @@
+// testes automáticos: janelas ocultas, sem foco/tela cheia e com área de transferência isolada (SMOKE_VISIBLE=1 desliga)
+if (process.env.SMOKE) { try { require('./smoke-hidden'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
 const { app, BrowserWindow, ipcMain, dialog, shell, session } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -6,6 +8,10 @@ const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 const { exportDocx } = require('./docx/export');
 const { importDocx } = require('./docx/import');
+const { routeArgv } = require('./integration/types');
+
+// o ícone/agrupamento da barra de tarefas usa o mesmo AppUserModelID do atalho criado pelo instalador (build.appId)
+if (process.platform === 'win32') app.setAppUserModelId('com.eddie.editordocumentos');
 
 let win;
 let currentPath = null;
@@ -39,23 +45,10 @@ function createWindow() {
   });
   // tela inicial: escolha entre Documentos (Word) e LaTeX. Arquivos passados na linha de comando
   // (Abrir com) vão direto para o modo certo.
-  // no Linux o "Abrir com" (%U) pode entregar file:///caminho em vez do caminho
-  const args = process.argv.slice(1).map((a) => (/^file:\/\//i.test(a) ? require('url').fileURLToPath(a) : a)).filter((a) => !a.startsWith('-') && fs.existsSync(a) && path.resolve(a) !== path.resolve(__dirname) && a !== '.');
-  const docxArg = args.find((a) => /\.docx$/i.test(a));
-  // pasta só conta como projeto LaTeX se tiver algum .tex
-  const isTexDir = (a) => { try { return fs.statSync(a).isDirectory() && fs.readdirSync(a).some((f) => /\.tex$/i.test(f)); } catch { return false; } };
-  const texArg = args.find((a) => /\.tex$/i.test(a) || isTexDir(a));
-  // PDF (Abrir com > Editor de Documentos): abre a tela inicial e já começa a apresentação
-  const pdfArg = args.find((a) => /\.pdf$/i.test(a));
-  const sheetArg = args.find((a) => /\.(xlsx|xlsm|csv)$/i.test(a));
-  const boardArg = args.find((a) => /\.quadro$/i.test(a));
-  const slidesArg = args.find((a) => /\.(pptx|ppsx|potx|pptm)$/i.test(a));
-  if (docxArg) { launch = { mode: 'word', open: path.resolve(docxArg) }; load('word'); }
-  else if (texArg) { launch = { mode: 'latex', root: isTexDir(texArg) ? path.resolve(texArg) : path.dirname(path.resolve(texArg)) }; load('latex'); }
-  else if (sheetArg) { launch = { mode: 'sheet', open: path.resolve(sheetArg) }; load('sheet'); }
-  else if (slidesArg) { launch = { mode: 'slides', open: path.resolve(slidesArg) }; load('slides'); }
-  else if (boardArg) { launch = { mode: 'board', open: path.resolve(boardArg) }; load('board'); }
-  else if (pdfArg) { launch = { mode: 'pdf', open: path.resolve(pdfArg) }; load('pdf'); }
+  // Abrir com / duplo clique / argumentos de linha de comando: integration/types.js decide o modo de cada extensão
+  // (no Linux o %U pode entregar file:///caminho em vez do caminho; extractPaths trata os dois)
+  const route = routeArgv(process.argv.slice(1), { appDir: __dirname });
+  if (route) { launch = route; load(route.mode); }
   else if (process.env.SMOKE) { const sm = String(process.env.SMOKE_MODE || '').replace(/^(claude|cloud)-/, '').replace(/^pdf-.*/, 'pdf'); load(PAGES[sm] ? sm : 'word'); }
   else load('start');
   win.once('ready-to-show', () => {
@@ -98,6 +91,46 @@ function createWindow() {
       }
     });
   });
+}
+
+// ---------- arquivo aberto com o app já em execução (duplo clique / "Abrir com") ----------
+let pendingRoute = null;
+function applyRoute(r) {
+  launch = r; dirty = false; currentPath = null;
+  load(r.mode);
+}
+async function openRouted(r) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  if (!dirty || process.env.SMOKE) { applyRoute(r); return; }
+  pendingRoute = null;
+  // o modo LaTeX salva sozinho: grava e só então abre o novo arquivo
+  if (mode === 'latex') { pendingRoute = r; win.webContents.send('save-then-close'); return; }
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', title: 'Editor', noLink: true,
+    message: 'Deseja salvar as alterações feitas neste documento antes de abrir outro arquivo?',
+    buttons: ['Salvar', 'Não Salvar', 'Cancelar'], defaultId: 0, cancelId: 2,
+  });
+  if (response === 0) { pendingRoute = r; win.webContents.send('save-then-close'); setTimeout(() => { if (pendingRoute === r) pendingRoute = null; }, 5 * 60 * 1000).unref?.(); }
+  else if (response === 1) {
+    // "Não Salvar" descarta de verdade: o rascunho automático não volta na próxima vez
+    try { await win.webContents.executeJavaScript("try { localStorage.removeItem('editor-draft'); localStorage.removeItem('sheet-draft'); localStorage.removeItem('slides-draft'); localStorage.removeItem('pdf-draft') } catch {}"); } catch { /* página trocando */ }
+    applyRoute(r);
+  }
+}
+// uma só instância: um segundo "Abrir com" entrega os caminhos à janela que já existe
+let gotLock = true;
+if (!process.env.SMOKE) {
+  gotLock = app.requestSingleInstanceLock();
+  if (!gotLock) app.quit();
+  else {
+    app.on('second-instance', (_e, argv, cwd) => {
+      const r = routeArgv(argv.slice(1), { cwd, appDir: __dirname });
+      if (r) openRouted(r).catch(() => {});
+      else if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+    });
+  }
 }
 
 // ---------- modos (tela inicial, Documentos, LaTeX) ----------
@@ -154,7 +187,11 @@ ipcMain.handle('save-docx', async (_e, { doc, page, title, saveAs, suggested, di
 });
 
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
-ipcMain.on('close-now', () => { forceClose = true; win.close(); });
+ipcMain.on('close-now', () => {
+  // "Salvar" pedido por um arquivo aberto de fora: depois de salvar, abre o arquivo em vez de fechar o app
+  if (pendingRoute) { const r = pendingRoute; pendingRoute = null; applyRoute(r); return; }
+  forceClose = true; win.close();
+});
 
 // ---------- PDF e impressão ----------
 // Página, margens, cabeçalho e rodapé vêm da regra @page que o editor gera (preferCSSPageSize).
@@ -297,7 +334,9 @@ require('./board/ipc')(ipcMain, () => win);
 require('./start/ipc')(ipcMain, () => win);
 require('./library/ipc')(ipcMain, () => win);
 require('./lookup/ipc')(ipcMain, () => win, { claude: require('./claude/ipc').quick });
+const system = require('./integration')(ipcMain, () => win);
 require('./updater/updater')(ipcMain, () => win, {
+  appImageReplaced: (p) => system.refreshPath(p),
   isDirty: () => dirty && !process.env.SMOKE,
   mode: () => mode,
   saveThenClose: () => win.webContents.send('save-then-close'),
@@ -307,6 +346,7 @@ const presenter = require('./present/ipc')(ipcMain, () => win, pdfOptions);
 require('./cloud/ipc')(ipcMain, () => win, { pdfOptions });
 
 app.whenReady().then(() => {
+  if (!gotLock) return;
   createWindow();
   if (process.env.SMOKE) {
     try {

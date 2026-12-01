@@ -23,6 +23,26 @@ Pelo terminal, com o GitHub CLI logado: `gh release download --repo eddieandrews
 Para compilar a partir do código: `npm install`, depois `npm run dist` (Windows) ou `npm run dist:linux`
 (Linux). O binário `bin/ant.exe` (login com conta Anthropic) não fica no git; os instaladores já o incluem.
 
+### Definir como aplicativo padrão
+
+O instalador registra o app para `.docx`, `.xlsx`, `.xlsm`, `.csv`, `.pptx`, `.tex`, `.bib`, `.pdf`, `.ris` e `.quadro` (cada tipo com seu ícone), sem tirar o padrão que você já usa. Um duplo clique ou **Abrir com** leva cada arquivo ao modo certo (também com o app aberto): `.docx` Documentos, `.xlsx/.xlsm/.csv` Planilhas, `.pptx` Apresentações, `.tex` e `.bib` do projeto o modo LaTeX (abre a pasta), `.bib` solto e `.ris` oferecem importar para a Biblioteca, `.pdf` o editor de PDF e `.quadro` o Quadro branco. Se houver alterações não salvas, o app pergunta antes de trocar de arquivo.
+
+No app: **Ajuda > Aplicativo padrão** (ou Ctrl+K > "Definir como aplicativo padrão…", ou o botão na tela inicial).
+
+- **Windows:** o Windows não deixa um programa se definir como padrão. O botão abre *Configurações > Aplicativos > Aplicativos padrão* já no Editor de Documentos: escolha o tipo e clique no app (ou botão direito no arquivo > *Abrir com* > *Escolher outro aplicativo* > *Sempre*). O `.quadro` é do próprio app e já abre nele.
+- **Linux (.deb):** o pacote instala o atalho, os ícones e o tipo MIME `application/x-editor-quadro` (`.quadro`). Em *Definir como aplicativo padrão…* marque os tipos, ou pelo terminal:
+
+  ```bash
+  xdg-mime default editor-de-documentos.desktop application/vnd.openxmlformats-officedocument.wordprocessingml.document
+  xdg-mime default editor-de-documentos.desktop application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+  xdg-mime default editor-de-documentos.desktop application/vnd.openxmlformats-officedocument.presentationml.presentation
+  xdg-mime default editor-de-documentos.desktop text/csv application/pdf text/x-tex text/x-bibtex application/x-editor-quadro
+  xdg-mime query default application/pdf   # confere
+  ```
+- **Linux (AppImage):** na primeira execução (e depois de cada atualização) o app oferece **Integrar ao sistema**: cria `~/.local/share/applications/editor-de-documentos.desktop` (aponta para o AppImage, com `%F`), os ícones em `~/.local/share/icons/hicolor` e o XML de tipos em `~/.local/share/mime/packages`, e roda `update-desktop-database`/`update-mime-database` se existirem. A escolha fica salva; se o AppImage for movido ou substituído pela atualização, o caminho do atalho é corrigido. Depois use *Definir como aplicativo padrão…*.
+
+Código em `integration/` (tipos e roteamento, arquivos do Linux, IPC), `build/installer.nsh` (registro do Windows) e `build/linux/` (scripts e XML do .deb); `scripts/integration-test.js` confere tudo. Os ícones por tipo (`build/fileicons/`) e os de vários tamanhos (`build/icons/`) saem de `src/logos.js` por `node scripts/make-icon.js`.
+
 É uma implementação própria: nenhum código, ícone ou recurso da Microsoft ou do Overleaf foi copiado.
 A fonte Aptos é carregada em tempo de execução do cache do Office instalado.
 
@@ -33,11 +53,18 @@ pede nem guarda senhas. Os projetos ficam em `Documentos\Projetos LaTeX`.
 ```bash
 npm start          # compila e abre o editor
 npm test           # .docx (ida e volta), compilação LaTeX/SyncTeX e fluxo Git (com remoto local)
-npm run smoke      # abre o app real nos três modos (Documentos, LaTeX, tela inicial) e testa tudo
+npm run smoke      # roda o app real nos três modos (Documentos, LaTeX, tela inicial) e testa tudo, sem mostrar janelas
 npm run compare    # compara a paginação com o Word real (precisa do Word instalado e fechado)
 npm run compare -- C:\caminho\documento.docx
 npm run dist       # gera o instalador em dist\Editor-de-Documentos-Setup-<versão>.exe
 ```
+
+**Testes invisíveis.** Os testes de fumaça (`node scripts/smoke-run.js <modo>`) e os scripts de captura
+(`scripts/capture-brand.js`, `scripts/qa-docs.js`) rodam sem nenhuma janela visível, sem ícone na barra de tarefas,
+sem roubar o foco, sem tela cheia e sem tocar na área de transferência do sistema: com `SMOKE` definido o
+`main.js` carrega `smoke-hidden.js` (janelas renderizadas fora da tela, `show`/`focus`/tela cheia viram no-ops que só
+registram o estado, diálogos nativos simulados, área de transferência em memória inclusive no `navigator.clipboard`,
+e uma guarda que falha o teste se alguma janela ficar visível). Para depurar vendo as janelas: `SMOKE_VISIBLE=1`.
 
 ## Atualizações
 

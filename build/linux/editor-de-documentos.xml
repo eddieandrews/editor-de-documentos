@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-editor-quadro">
+    <comment>Quadro branco</comment>
+    <comment xml:lang="pt_BR">Quadro branco</comment>
+    <glob pattern="*.quadro" weight="60"/>
+    <icon name="editor-de-documentos"/>
+    <generic-icon name="x-office-document"/>
+  </mime-type>
+  <mime-type type="application/x-research-info-systems">
+    <comment>Referências RIS</comment>
+    <comment xml:lang="pt_BR">Referências RIS</comment>
+    <glob pattern="*.ris" weight="60"/>
+    <icon name="editor-de-documentos"/>
+    <generic-icon name="x-office-document"/>
+  </mime-type>
+</mime-info>

@@ -7,6 +7,7 @@ import './icons.js';
 import { menu, dialog, dialogOpen, esc } from '../menu.js';
 import { initLiteShell, buildRail, railAnchor } from '../shell/lite.js';
 import { checkUpdatesUi } from '../update/notice.js';
+import { openDefaultAppDialog } from '../update/defaultApp.js';
 import { S, api, on, refresh, loadList, persist, toast, safe, fail, getItem } from './state.js';
 import { ic, plural, typeInfo, authorsShort, yearOf } from './util.js';
 import { overviewView } from './overview.js';
@@ -96,7 +97,7 @@ const viewMenu = (anchor) => {
 };
 const MENUS = {
   view: viewMenu,
-  help: (anchor) => menu(anchor, [{ label: 'Atalhos e ajuda', icon: 'help', run: showHelp }, { label: 'Verificar atualizações', icon: 'download', run: () => checkUpdatesUi() }, '-', { label: 'Voltar ao início', icon: 'home', run: goStart }]),
+  help: (anchor) => menu(anchor, [{ label: 'Atalhos e ajuda', icon: 'help', run: showHelp }, { label: 'Verificar atualizações', icon: 'download', run: () => checkUpdatesUi() }, { label: 'Definir como aplicativo padrão…', icon: 'settings', run: () => openDefaultAppDialog() }, '-', { label: 'Voltar ao início', icon: 'home', run: goStart }]),
 };
 
 // ---------- menu lateral e paleta ----------
@@ -221,6 +222,27 @@ document.addEventListener('keydown', (e) => {
   else if (S.view === 'library' && typing && e.key === 'Escape' && e.target.id === 'lbSearch') { /* tratado no campo */ }
 });
 
+// ---------- arquivo .bib/.ris aberto de fora ("Abrir com"): oferece importar para a Biblioteca ----------
+function offerImport(paths) {
+  const name = String(paths[0]).split(/[\/]/).pop();
+  dialog({
+    title: 'Importar para a Biblioteca', width: 440,
+    body: `<div style="line-height:1.5">Importar as referências de <b>${esc(name)}</b> para a Biblioteca?</div>`,
+    buttons: [
+      { label: 'Cancelar', cancel: true },
+      { label: 'Importar', primary: true, run: () => { (async () => {
+        try {
+          const r = await api.importFiles({ paths });
+          const a = r.added ?? 0; const d = r.duplicates ?? 0; const er = r.errors ?? 0;
+          toast(`${plural(a, 'referência importada', 'referências importadas')}${d ? ` (${d} duplicadas ignoradas)` : ''}${er ? `, ${plural(er, 'erro', 'erros')}` : ''}.`);
+          await refresh();
+          await go('library');
+        } catch (e) { fail(e); }
+      })(); } },
+    ],
+  });
+}
+
 // ---------- partida ----------
 (async () => {
   try {
@@ -236,6 +258,7 @@ document.addEventListener('keydown', (e) => {
     if (focusId && view === 'library') focusItem(focusId);
     if (launch && launch.action === 'add') openAdd({});
     if (launch && launch.action === 'new-project') newProject();
+    if (launch && launch.action === 'import' && launch.paths && launch.paths.length) offerImport(launch.paths);
   } catch (e) { fail(e); }
 })();
 

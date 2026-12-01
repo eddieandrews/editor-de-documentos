@@ -1,15 +1,15 @@
 {
   "name": "word-clone",
-  "version": "2.16.0",
+  "version": "2.16.1",
   "main": "main.js",
   "scripts": {
     "build": "node scripts/build.js",
     "start": "npm run build && electron .",
-    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js && node scripts/library-test.js",
+    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js && node scripts/library-test.js && node scripts/integration-test.js",
     "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
     "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
     "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
-    "dist:linux": "npm run build && node scripts/make-icon.js && electron-builder --linux AppImage deb --x64"
+    "dist:linux": "npm run build && node scripts/make-icon.js && node scripts/gen-linux-integration.js && electron-builder --linux AppImage deb --x64"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
@@ -124,7 +124,8 @@
       "library/**",
       "lookup/**",
       "src/library-core/**",
-      "katex/**"
+      "katex/**",
+      "integration/**"
     ],
     "win": {
       "target": [
@@ -145,7 +146,8 @@
             "ant-LICENSE.txt"
           ]
         }
-      ]
+      ],
+      "legalTrademarks": "Editor de Documentos"
     },
     "linux": {
       "target": [
@@ -162,7 +164,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "category": "Office",
       "executableName": "editor-de-documentos",
       "maintainer": "Eddie",
@@ -171,16 +173,22 @@
       "mimeTypes": [
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.ms-excel.sheet.macroEnabled.12",
         "text/csv",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "text/x-tex",
         "application/x-tex",
-        "application/pdf"
+        "text/x-bibtex",
+        "application/pdf",
+        "application/x-editor-quadro",
+        "application/x-research-info-systems"
       ],
       "desktop": {
         "entry": {
           "Comment": "Documentos, planilhas, apresentações, PDF e LaTeX",
-          "Keywords": "docx;xlsx;pptx;pdf;latex;tex;planilha;documento;apresentação;"
+          "Keywords": "docx;xlsx;pptx;pdf;latex;tex;planilha;documento;apresentação;quadro;csv;bib;",
+          "Categories": "Office;WordProcessor;Spreadsheet;Presentation;",
+          "StartupNotify": "true"
         }
       },
       "extraResources": [
@@ -191,9 +199,16 @@
             "ant",
             "ant-LICENSE.txt"
           ]
+        },
+        {
+          "from": "build/icons",
+          "to": "icons"
         }
       ],
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "executableArgs": [
+        "%F"
+      ]
     },
     "deb": {
       "packageName": "editor-de-documentos",
@@ -205,6 +220,11 @@
         "fonts-crosextra-carlito",
         "fonts-crosextra-caladea",
         "fonts-liberation"
+      ],
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh",
+      "fpm": [
+        "build/linux/editor-de-documentos.xml=/usr/share/mime/packages/editor-de-documentos.xml"
       ]
     },
     "nsis": {
@@ -218,39 +238,81 @@
         "pt_BR"
       ],
       "language": "1046",
-      "artifactName": "Editor-de-Documentos-Setup-${version}.exe"
+      "artifactName": "Editor-de-Documentos-Setup-${version}.exe",
+      "include": "build/installer.nsh"
     },
     "fileAssociations": [
       {
         "ext": "docx",
-        "name": "Documento do Word",
+        "name": "EditorDeDocumentos.docx",
         "description": "Documento do Word",
+        "icon": "fileicons/docx.ico",
         "role": "Editor"
       },
       {
-        "ext": "tex",
-        "name": "Documento LaTeX",
-        "description": "Documento LaTeX",
+        "ext": "xlsx",
+        "name": "EditorDeDocumentos.xlsx",
+        "description": "Planilha do Excel",
+        "icon": "fileicons/xlsx.ico",
+        "role": "Editor"
+      },
+      {
+        "ext": "xlsm",
+        "name": "EditorDeDocumentos.xlsm",
+        "description": "Planilha do Excel com macros",
+        "icon": "fileicons/xlsm.ico",
+        "role": "Editor"
+      },
+      {
+        "ext": "csv",
+        "name": "EditorDeDocumentos.csv",
+        "description": "Planilha CSV",
+        "icon": "fileicons/csv.ico",
         "role": "Editor"
       },
       {
         "ext": "pptx",
-        "name": "Apresentação do PowerPoint",
+        "name": "EditorDeDocumentos.pptx",
         "description": "Apresentação do PowerPoint",
+        "icon": "fileicons/pptx.ico",
         "role": "Editor"
       },
       {
-        "ext": "quadro",
-        "name": "Quadro branco",
-        "description": "Quadro branco",
+        "ext": "tex",
+        "name": "EditorDeDocumentos.tex",
+        "description": "Documento LaTeX",
+        "icon": "fileicons/tex.ico",
+        "role": "Editor"
+      },
+      {
+        "ext": "bib",
+        "name": "EditorDeDocumentos.bib",
+        "description": "Bibliografia BibTeX",
+        "icon": "fileicons/bib.ico",
         "role": "Editor"
       },
       {
         "ext": "pdf",
-        "name": "Documento PDF",
+        "name": "EditorDeDocumentos.pdf",
         "description": "Documento PDF",
+        "icon": "fileicons/pdf.ico",
+        "role": "Editor"
+      },
+      {
+        "ext": "quadro",
+        "name": "EditorDeDocumentos.quadro",
+        "description": "Quadro branco",
+        "icon": "fileicons/quadro.ico",
+        "role": "Editor"
+      },
+      {
+        "ext": "ris",
+        "name": "EditorDeDocumentos.ris",
+        "description": "Referências RIS",
+        "icon": "fileicons/ris.ico",
         "role": "Editor"
       }
-    ]
+    ],
+    "copyright": "Copyright © 2026 Eddie"
   }
 }

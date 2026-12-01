@@ -157,7 +157,8 @@ module.exports = function register(ipcMain, getWin, hooks = {}) {
             done = dest; break;
           } catch { /* tenta o próximo destino */ }
         }
-        if (done) app.relaunch({ execPath: done, args: [] }); else app.relaunch();
+        // mantém o atalho do menu de aplicativos (integração do AppImage) apontando para o arquivo novo
+        if (done) { try { hooks.appImageReplaced?.(done); } catch { /* integração é opcional */ } app.relaunch({ execPath: done, args: [] }); } else app.relaunch();
       };
     }
     return () => new Promise((resolve) => {

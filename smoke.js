@@ -601,7 +601,7 @@ module.exports = (win) => {
       await wait(600);
       check(await run(`!!document.getElementById('tools') && !document.getElementById('tools').hidden && !!document.querySelector('#modes [data-tool="word"]')`), 'logo não levou à tela inicial');
 
-      if (errors.length) fail('\n - ' + errors.join('\n - '));
+      if (errors.length) return fail('\n - ' + errors.join('\n - '));
       console.log(`SMOKE OK (páginas na tela: ${pg.pages}, PDF: ${pdfPages}) -> ${out}`);
       process.exit(0);
     } catch (e) {

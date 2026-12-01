@@ -46,6 +46,7 @@ fi
 # --- build do app e pacotes ---
 if [ "$SKIP_BUILD" != "1" ]; then node scripts/build.js; fi
 node scripts/make-icon.js
+node scripts/gen-linux-integration.js
 rm -rf dist
 npx electron-builder --linux AppImage deb --x64
 

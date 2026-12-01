@@ -53,5 +53,5 @@ contextBridge.exposeInMainWorld('api', {
     { onChange: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('library:changed', h); return () => ipcRenderer.removeListener('library:changed', h); } },
   ),
   // canais "latex:*", "git:*" e "claude:*" (respostas { ok, value | error })
-  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board|start|lookup):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
+  call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board|start|lookup|system):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
 });

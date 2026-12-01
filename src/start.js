@@ -4,6 +4,7 @@ import { hydrateIcons } from './icons.js';
 import { esc, menu, dialog, alertBox } from './menu.js';
 import { TOOLS, iconHtml } from './startTools.js';
 import { initUpdateNotice } from './update/notice.js';
+import { initDefaultApp } from './update/defaultApp.js';
 
 const $ = (id) => document.getElementById(id);
 const go = (mode, payload) => window.api.switchMode(mode, payload);
@@ -154,5 +155,6 @@ $('pjGrid').addEventListener('keydown', (e) => {
 });
 
 initUpdateNotice({ mode: 'banner' });
+initDefaultApp();
 hydrateIcons();
 showTool(location.hash.slice(1));
