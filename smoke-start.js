@@ -28,6 +28,18 @@ module.exports = (win) => {
       await ok(`!document.querySelector('#recDocs, #recTex, .cols') && document.getElementById('projects').hidden`, 'a tela inicial ainda mostra recentes');
       await shot('s1-ferramentas');
 
+      // 1a) aviso de atualização (versão falsa via UPDATE_MOCK, sem rede nem gh): cartão no topo com as Novidades,
+      // "Atualizar agora" só simula o download (nada é instalado) e "Depois" esconde o cartão
+      const until = async (js, ms = 8000) => { for (let t = 0; t < ms; t += 150) { if (await run(js)) return true; await wait(150); } return false; };
+      if (!(await until(`!!document.querySelector('.upd-banner:not([hidden])') && document.querySelector('.upd-banner').textContent.includes('Nova versão 99.0.0')`))) fail('o aviso de atualização não apareceu na tela inicial');
+      await ok(`document.querySelectorAll('.upd-banner .upd-notes li').length === 2 && !!document.querySelector('.upd-banner .upd-notes b') && !!document.querySelector('.upd-banner .upd-notes code')`, 'as novidades da versão não foram renderizadas');
+      await ok(`document.querySelector('.upd-banner').getBoundingClientRect().top < document.getElementById('modes').getBoundingClientRect().top`, 'o cartão de atualização não fica acima das ferramentas');
+      await shot('s1a-atualizacao');
+      await run(`document.querySelector('.upd-banner [data-upd="install"]').click(); true`);
+      if (!(await until(`document.querySelector('.upd-banner').textContent.includes('Modo de teste')`))) fail('o download simulado não terminou (ou tentou instalar de verdade)');
+      await run(`document.querySelector('.upd-banner [data-upd="later"]').click(); true`);
+      if (!(await until(`document.querySelector('.upd-banner').hidden`))) fail('"Depois" não escondeu o aviso');
+
       // 1b) cada cartão abre a tela de projetos (com Novo/Abrir/pesquisa) e o botão voltar retorna
       for (const id of ['word', 'sheet', 'slides', 'latex', 'pdf', 'board']) {
         await run(`document.querySelector('#modes [data-tool="${id}"]').click(); true`);

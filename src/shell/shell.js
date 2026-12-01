@@ -33,6 +33,7 @@ import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
 import { homeButton, homeCss } from './home.js';
+import { initUpdateNotice, updateCommands, addHelpButton } from '../update/notice.js';
 
 const $ = (id) => document.getElementById(id);
 const CMD_SEL = 'button[data-act], button[data-menu], input[type=checkbox], .combo > input, .spin > input, select, button.stylepick';
@@ -239,10 +240,12 @@ export function initShell(opts = {}) {
   nav = $('tabs'); ribbon = $('ribbon');
   buildRail();
   buildMore();
+  addHelpButton(ribbon);
   normalize();
   buildDrawer();
   hydrateIcons(document.body);
-  palette = createPalette({ id: cfg.id || 'app', collect: collectCommands, onText: cfg.onSearchText });
+  palette = createPalette({ id: cfg.id || 'app', collect: () => [...collectCommands(), ...updateCommands()], onText: cfg.onSearchText });
+  initUpdateNotice();
   document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[data-shell="palette"]')) palette.open(); });
   // Ctrl+K em captura, antes dos atalhos do modo; com a paleta aberta, só ela recebe as teclas de navegação
   window.addEventListener('keydown', (e) => {

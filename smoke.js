@@ -98,6 +98,20 @@ module.exports = (win) => {
       await wait(1200);
       await shot('01-inicio');
 
+      // ---------- aviso de atualização (versão falsa via UPDATE_MOCK; nada é baixado nem instalado) ----------
+      check(await until(`!!document.querySelector('.upd-pill:not([hidden])') && document.querySelector('.upd-pill').textContent.includes('99.0.0')`, 6000), 'a pílula de atualização não apareceu');
+      await run(`document.querySelector('.upd-pill').click(); true`);
+      await wait(200);
+      check(await run(`(() => { const p = document.querySelector('.upd-pop'); return !p.hidden && p.querySelectorAll('.upd-notes li').length === 2 && !!p.querySelector('[data-upd="install"]') && !!p.querySelector('[data-upd="skip"]') && p.getBoundingClientRect().bottom < innerHeight; })()`), 'popover de novidades da atualização incorreto');
+      await shot('01a-atualizacao');
+      await run(`document.querySelector('.upd-pop [data-upd="later"]').click(); true`);
+      check(await until(`document.querySelector('.upd-pill').hidden && document.querySelector('.upd-pop').hidden`, 3000), '"Depois" não escondeu o aviso de atualização');
+      // Ajuda > Atualizações e paleta: mostram o resultado da verificação (aqui, a versão falsa)
+      await run(`document.querySelector('[data-update="check"]').click(); true`);
+      check(await until(`!!document.querySelector('.dialog') && document.querySelector('.dialog').textContent.includes('99.0.0')`, 4000), 'Verificar atualizações não mostrou a versão disponível');
+      await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Depois').click(); true`);
+      await wait(150);
+
       // ---------- conteúdo pela API do editor ----------
       await run(`(() => {
         const e = window.__editor;

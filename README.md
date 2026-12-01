@@ -39,6 +39,14 @@ npm run compare -- C:\caminho\documento.docx
 npm run dist       # gera o instalador em dist\Editor-de-Documentos-Setup-<versão>.exe
 ```
 
+## Atualizações
+
+O app avisa quando há uma versão nova (pílula "Nova versão X" no cabeçalho e cartão na tela inicial, com as Novidades) e atualiza com um clique. As versões ficam em releases do repositório privado `eddieandrews/editor-de-documentos`, lidas pelo **GitHub CLI** (`gh`) que já está logado na máquina: o app não guarda nem lê tokens. Instale o gh e rode `gh auth login` uma vez.
+
+- Verifica ~15 s depois de abrir e a cada 6 h (desligue em Ajuda > Atualizações); "Verificar atualizações" também está em Ajuda e no Ctrl+K. "Depois" esconde o aviso; "Pular esta versão" o esconde até a próxima.
+- "Atualizar agora" baixa o arquivo da sua plataforma (`gh release download`), pergunta se há trabalho não salvo e reinicia: Windows roda o instalador em silêncio (`--updated /S --force-run`); Linux AppImage substitui o próprio arquivo; Linux .deb usa `pkexec apt-get install`.
+- Só funciona no app instalado (não em `npm start`). Código em `updater/` e `src/update/`; `UPDATE_MOCK=<arquivo.json>` simula uma versão nova para testes (sem rede nem instalação).
+
 ## Estrutura
 
 | Pasta/arquivo | Conteúdo |

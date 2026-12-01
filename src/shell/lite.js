@@ -11,6 +11,7 @@ import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
 import { homeButton, homeCss } from './home.js';
+import { initUpdateNotice, updateCommands } from '../update/notice.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -108,7 +109,8 @@ export function initLiteShell({ id, collect, onText } = {}) {
   document.body.classList.add('shell');
   document.body.dataset.shell = id || '';
   hydrateIcons(document.body);
-  const palette = createPalette({ id: id || 'app', collect, onText });
+  const palette = createPalette({ id: id || 'app', collect: () => [...collect(), ...updateCommands()], onText });
+  initUpdateNotice();
   document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[data-shell="palette"]')) palette.open(); });
   // Ctrl+K em captura, antes dos atalhos do modo; com a paleta aberta, só ela recebe as teclas de navegação
   window.addEventListener('keydown', (e) => {

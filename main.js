@@ -295,6 +295,12 @@ require('./slides/ipc')(ipcMain, () => win);
 require('./pdfedit/ipc')(ipcMain, () => win);
 require('./board/ipc')(ipcMain, () => win);
 require('./start/ipc')(ipcMain, () => win);
+require('./updater/updater')(ipcMain, () => win, {
+  isDirty: () => dirty && !process.env.SMOKE,
+  mode: () => mode,
+  saveThenClose: () => win.webContents.send('save-then-close'),
+  forceQuit: () => { forceClose = true; },
+});
 const presenter = require('./present/ipc')(ipcMain, () => win, pdfOptions);
 require('./cloud/ipc')(ipcMain, () => win, { pdfOptions });
 

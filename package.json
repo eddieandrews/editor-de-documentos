@@ -1,11 +1,11 @@
 {
   "name": "word-clone",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "main": "main.js",
   "scripts": {
     "build": "node scripts/build.js",
     "start": "npm run build && electron .",
-    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js",
+    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js",
     "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
     "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
     "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
@@ -90,6 +90,7 @@
       "docx/**",
       "latex/**",
       "start/**",
+      "updater/**",
       "claude/**",
       "claude.css",
       "package.json",

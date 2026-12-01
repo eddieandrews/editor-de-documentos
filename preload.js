@@ -38,6 +38,15 @@ contextBridge.exposeInMainWorld('api', {
   // modos: tela inicial / Documentos (Word) / LaTeX
   getLaunch: () => ipcRenderer.invoke('get-launch'),
   switchMode: (mode, payload = {}) => ipcRenderer.send('switch-mode', { mode, ...payload }),
+  // atualizações (GitHub CLI)
+  getUpdateState: () => ipcRenderer.invoke('update:get-state'),
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadAndInstall: () => ipcRenderer.invoke('update:install'),
+  postponeUpdate: () => ipcRenderer.invoke('update:later'),
+  skipUpdate: (v) => ipcRenderer.invoke('update:skip', v),
+  setAutoCheck: (on) => ipcRenderer.invoke('update:set-auto', !!on),
+  openReleasePage: () => ipcRenderer.send('update:open-release'),
+  onUpdateState: listen('update-state'),
   // canais "latex:*", "git:*" e "claude:*" (respostas { ok, value | error })
   call: (channel, arg) => (/^(latex|git|claude|sheet|cloud|slides|pdf|board|start):[a-z-]+$/.test(channel) ? ipcRenderer.invoke(channel, arg) : Promise.reject(new Error('canal inválido'))),
 });

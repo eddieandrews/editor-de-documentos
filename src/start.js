@@ -3,6 +3,7 @@ import './theme.js';
 import { hydrateIcons } from './icons.js';
 import { esc, menu, dialog, alertBox } from './menu.js';
 import { TOOLS, iconHtml } from './startTools.js';
+import { initUpdateNotice } from './update/notice.js';
 
 const $ = (id) => document.getElementById(id);
 const go = (mode, payload) => window.api.switchMode(mode, payload);
@@ -137,5 +138,6 @@ $('pjGrid').addEventListener('keydown', (e) => {
   else if (card && find(card.dataset.path)) openItem(find(card.dataset.path));
 });
 
+initUpdateNotice({ mode: 'banner' });
 hydrateIcons();
 showTool(location.hash.slice(1));
