@@ -10,7 +10,7 @@
 import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
-import { homeButton, homeCss } from './home.js';
+import { homeButton, homeItem, homeCss, railKeys } from './home.js';
 import { initUpdateNotice, updateCommands } from '../update/notice.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,15 +42,16 @@ export function collectButtons(root, section, { skip, sel = 'button[data-act], b
 }
 
 // menu lateral: logo (o .app-icon do cabeçalho) no topo, seções empilhadas e itens fixos embaixo.
-//   main / bottom: [{ id, icon, label (curto), title?, menu?, act?, hidden? }]  (item com `menu`/`act` vira data-menu / data-act)
+//   main / bottom: [{ id, icon, label (curto), title?, menu?, act?, hidden? }]; o item "Início" (onHome) é acrescentado aqui, uma vez só  (item com `menu`/`act` vira data-menu / data-act)
 //   onSelect(id) é chamado ao clicar num item com `id` (sem menu/act). palette: true acrescenta o atalho "Cores".
-export function buildRail(nav, { main = [], bottom = [], onSelect, palette = true } = {}) {
+export function buildRail(nav, { main = [], bottom = [], onSelect, onHome, palette = true } = {}) {
   nav.classList.add('rail');
   const top = document.createElement('div'); top.className = 'rail-top';
   const m = document.createElement('div'); m.className = 'rail-main';
   const b = document.createElement('div'); b.className = 'rail-bottom';
   const logo = document.querySelector('#titlebar .app-icon');
-  if (logo) top.appendChild(homeButton(logo, () => (nav.querySelector('[data-act="home"]') || document.querySelector('[data-act="goStart"]'))?.click()));
+  const goHome = () => (onHome ? onHome() : document.querySelector('[data-act="goStart"]')?.click());
+  if (logo) top.appendChild(homeButton(logo, goHome));
   const mk = (it) => {
     const t = document.createElement('button');
     t.type = 'button';
@@ -63,6 +64,7 @@ export function buildRail(nav, { main = [], bottom = [], onSelect, palette = tru
     return t;
   };
   for (const it of main) m.appendChild(mk(it));
+  b.appendChild(homeItem(goHome)); // "Início": primeiro item do grupo de baixo, igual em todos os modos
   for (const it of bottom) b.appendChild(mk(it));
   if (palette) {
     const pal = document.createElement('button');
@@ -73,6 +75,7 @@ export function buildRail(nav, { main = [], bottom = [], onSelect, palette = tru
   }
   nav.replaceChildren(top, m, b);
   hydrateIcons(nav);
+  railKeys(nav);
   nav.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
     if (t && nav.contains(t)) onSelect?.(t.dataset.tab);
@@ -92,7 +95,6 @@ export function railAnchor(btn) {
 // acabamentos que só os modos sem faixa precisam (o resto vem de shell.css.js)
 const B = 'html body.shell';
 const liteCss = () => `
-${B} .rail-item { height: 50px; min-height: 50px; }
 ${B} .rail-item:not(.rail-pal):not([data-tab]):hover { background: color-mix(in srgb, var(--s-card) 62%, transparent); }
 ${B} .tb-present-split > .tb-present:only-child { border-radius: 10px; padding-right: 13px; }
 ${B} .tb-primary:disabled { opacity: .45; }

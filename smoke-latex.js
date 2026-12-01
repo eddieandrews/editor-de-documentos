@@ -400,7 +400,8 @@ module.exports = (win) => {
 
       // ---------- logo no topo do menu volta à tela inicial ----------
       check(await run(`!!document.querySelector('#tabs .rail-home')`), 'logo do modo não virou botão no topo do menu');
-      await run(`document.querySelector('#tabs .rail-home').click(); true`);
+      check(await run(`document.querySelectorAll('#tabs [data-rail-home]').length === 1 && document.querySelector('#tabs [data-rail-home] .rl').textContent === 'Início' && document.querySelector('#tabs [data-rail-home]').title === 'Voltar à página inicial'`), 'deve haver exatamente um item Início no menu lateral');
+      await run(`document.querySelector('#tabs [data-rail-home]').click(); true`);
       let atStart = false;
       for (let t = 0; t < 10000 && !atStart; t += 100) { atStart = /start\.html/.test(win.webContents.getURL()); if (!atStart) await wait(100); }
       check(atStart, 'clicar no logo não voltou à tela inicial: ' + win.webContents.getURL());

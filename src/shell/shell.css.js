@@ -8,7 +8,7 @@ const B = 'html body.shell';
 export function shellCss() {
   return `
 ${B} {
-  --rail-w: 78px;
+  --rail-w: 86px;
   --s-chrome: var(--chrome, #f0f0f0); --s-card: var(--card, #fff); --s-text: var(--text, #242424); --s-muted: var(--muted, #616161);
   --s-line: var(--line, #e1e1e1); --s-hover: var(--hover, #ebebeb); --s-press: var(--pressed, #e0e0e0);
   --s-ctl: var(--ctl-bd, #b4b4b4);
@@ -26,7 +26,7 @@ ${B} #main { grid-column: 2; grid-row: 3; margin-top: 10px; min-height: 0; }
 ${B} #statusbar { grid-column: 2; grid-row: 4; }
 
 /* ---------- menu lateral (rail) ---------- */
-${B} #tabs { height: auto; width: var(--rail-w); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 8px 10px; background: var(--s-rail); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-app-region: no-drag; }
+${B} #tabs { height: auto; width: var(--rail-w); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 6px 10px; background: var(--s-rail); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-app-region: no-drag; }
 ${B} #tabs::-webkit-scrollbar { display: none; }
 ${B} .rail-top { display: grid; place-items: center; height: 44px; margin-bottom: 10px; -webkit-app-region: drag; }
 ${B} .rail-top .app-icon { width: 34px !important; height: 34px !important; margin: 0; filter: drop-shadow(0 1px 2px rgba(40,10,20,.25)); }
@@ -49,7 +49,25 @@ ${B} .rail-item.ctx.active::after { display: block; }
 ${B} .rail-item.claude-tab { color: var(--cl-ink, var(--accent-dark)); }
 ${B} .rail-item.claude-tab.active::before { background: var(--cl-accent, var(--accent)); }
 ${B} .rail-item.rail-file { color: var(--s-text); }
-${B} .rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+${B} .rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--s-card) 62%, transparent); }
+${B} .rail-item:active { background: color-mix(in srgb, var(--s-card) 85%, transparent); }
+${B} .rail-item.rail-start { color: var(--s-text); }
+/* telas baixas: o menu lateral encolhe os itens em vez de rolar */
+@media (max-height: 820px) {
+  ${B} .rail-item { height: 46px; min-height: 46px; padding-top: 4px; gap: 2px; }
+  ${B} .rail-top { height: 38px; margin-bottom: 6px; }
+  ${B} .rail-top .app-icon { width: 30px !important; height: 30px !important; }
+  ${B} .rail-main, ${B} .rail-ctx, ${B} .rail-bottom { gap: 2px; }
+  ${B} .rail-ctx { margin-top: 6px; padding-top: 6px; }
+  ${B} .rail-bottom { padding-top: 6px; }
+  ${B} .rail-item.active::before { top: 10px; bottom: 10px; }
+}
+@media (max-height: 740px) {
+  ${B} .rail-item { height: 42px; min-height: 42px; padding-top: 3px; gap: 1px; }
+  ${B} .rail-item i[data-icon] { width: 20px; height: 20px; }
+  ${B} .rail-item .rl { font-size: 10px; }
+  ${B} #tabs { padding-top: 8px; padding-bottom: 6px; }
+}
 
 /* ---------- cabeçalho ---------- */
 ${B} #titlebar { height: 56px; padding: 0 0 0 14px; gap: 12px; background: transparent; border: 0; }

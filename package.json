@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "start": "npm run build && electron .",
-    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js",
+    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js && node scripts/library-test.js",
     "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
     "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
     "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
@@ -18,6 +18,7 @@
     "@signpdf/signer-p12": "^4.0.0",
     "@signpdf/signpdf": "^4.0.0",
     "@xmldom/xmldom": "^0.9.12",
+    "citeproc": "^2.4.63",
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "katex": "^0.16.22",
@@ -117,6 +118,8 @@
       "board/**",
       "pdfedit/**",
       "pdfjs/**",
+      "library/**",
+      "src/library-core/**",
       "katex/**"
     ],
     "win": {

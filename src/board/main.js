@@ -256,17 +256,17 @@ B.on('contextmenu', ({ x, y, item }) => {
 // ---------- menu lateral e paleta de comandos (Ctrl+K) ----------
 buildRail($('#tabs'), {
   main: [
-    { menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: novo, abrir, salvar, exportar' },
     { menu: 'edit', icon: 'shText', label: 'Editar', title: 'Editar: desfazer, copiar, colar, excluir' },
     { menu: 'insert', icon: 'shInsert', label: 'Inserir', title: 'Inserir: imagem, fórmula, PDF, formas e quadros' },
     { menu: 'arrange', icon: 'bdFront', label: 'Organizar', title: 'Organizar: agrupar, travar, ordem e espelhar' },
     { menu: 'view', icon: 'shView', label: 'Exibir', title: 'Exibir: zoom, fundo e painel de quadros' },
   ],
   bottom: [
+    { menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: novo, abrir, salvar, exportar' },
     { act: 'togglePanel', icon: 'bdFrameAdd', label: 'Quadros', title: 'Mostrar ou ocultar o painel de quadros' },
     { menu: 'modes', icon: 'bdModes', label: 'Modos', title: 'Trocar para outro modo do Editor' },
-    { act: 'home', icon: 'home', label: 'Início', title: 'Voltar à tela inicial do Editor' },
   ],
+  onHome: () => act.home(),
 });
 initLiteShell({
   id: 'board',

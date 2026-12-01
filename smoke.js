@@ -513,8 +513,10 @@ module.exports = (win) => {
       await run(`[...document.querySelectorAll('.dlg-foot .btn')].find(b => b.textContent === 'Cancelar').click(); true`);
       await wait(400);
       check(await run(`!!window.__editor && !document.querySelector('.dialog')`), 'Cancelar deveria permanecer no documento');
+      check(await run(`document.querySelectorAll('#tabs [data-rail-home]').length === 1 && document.querySelector('#tabs [data-rail-home] .rl').textContent === 'Início' && document.querySelector('#tabs [data-rail-home]').title === 'Voltar à página inicial'`), 'deve haver exatamente um item Início no menu lateral');
+      check(await run(`(() => { const it = [...document.querySelectorAll('#tabs .rail-item')].filter((x) => x.getClientRects().length); it[0].focus(); it[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); return document.activeElement === it[1]; })()`), 'seta para baixo move o foco no menu lateral');
       const toStart = new Promise((r) => win.webContents.once('did-finish-load', r));
-      await run(`document.querySelector('.rail-home').click(); true`);
+      await run(`document.querySelector('#tabs [data-rail-home]').click(); true`);
       await wait(400);
       await run(`[...document.querySelectorAll('.dlg-foot .btn')].find(b => b.textContent === 'Não Salvar').click(); true`);
       await toStart;

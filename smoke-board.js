@@ -370,7 +370,8 @@ module.exports = (win) => {
       await js(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Cancelar').click(); true`);
       await wait(400);
       check(/board\.html/.test(win.webContents.getURL()), 'Cancelar mantém o quadro aberto');
-      await B(`B.setDirty(false); document.querySelector('#tabs .rail-home').click(); true`);
+      check(await js(`document.querySelectorAll('#tabs [data-rail-home]').length === 1 && document.querySelectorAll('#tabs [data-act=home]').length === 0 && document.querySelector('#tabs [data-rail-home] .rl').textContent === 'Início'`), 'um único item Início no menu lateral');
+      await B(`B.setDirty(false); document.querySelector('#tabs [data-rail-home]').click(); true`);
       let toStart = false; for (let k = 0; k < 40 && !toStart; k++) { await wait(250); toStart = /start\.html/.test(win.webContents.getURL()); }
       check(toStart, 'logo sem alterações volta à tela inicial');
 

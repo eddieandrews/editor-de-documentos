@@ -340,7 +340,8 @@ module.exports = (win) => {
       await wait(400);
       check(await js('!!window.__slides && location.pathname.endsWith("slides.html")'), 'Cancelar permanece no modo Apresentações');
       const goneStart = new Promise((r) => win.webContents.once('did-navigate', (_e, url) => r(url)));
-      await js('document.querySelector(".rail-home").click()');
+      check(await js('document.querySelectorAll("#tabs [data-rail-home]").length === 1 && document.querySelector("#tabs [data-rail-home] .rl").textContent === "Início"'), "um único item Início no menu lateral");
+      await js('document.querySelector("#tabs [data-rail-home]").click()');
       await until('[...document.querySelectorAll(".dialog button")].some((b) => b.textContent === "Não Salvar")', 4000);
       await js('[...document.querySelectorAll(".dialog button")].find((b) => b.textContent === "Não Salvar").click()');
       const url = await Promise.race([goneStart, wait(8000).then(() => '')]);

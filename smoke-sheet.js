@@ -275,7 +275,9 @@ module.exports = (win) => {
         check(await run('!!document.querySelector(".dialog")') && !sw.length, 'logo pergunta se salva quando há alterações');
         await run('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => /Cancelar/.test(b.textContent)).click(); 0'); await wait(200);
         check(!sw.length, 'Cancelar permanece na planilha');
-        await run(logo + '.click(); 0'); await wait(300);
+        check(await run("document.querySelectorAll('#tabs [data-rail-home]').length === 1 && document.querySelector('#tabs [data-rail-home] .rl').textContent === 'Início'"), 'um único item Início no menu lateral');
+        await run('document.querySelector("#tabs [data-rail-home]").click(); 0'); await wait(300);
+        check(await run('!!document.querySelector(".dialog")'), 'Início pergunta se salva quando há alterações');
         await run('[...document.querySelectorAll(".dlg-foot .btn")].find((b) => /Não Salvar/.test(b.textContent)).click(); 0'); await wait(300);
         check(sw.join() === 'start', 'Não Salvar vai para a tela inicial: ' + sw);
         sw.length = 0; await run('__sheet.S.dirty = false; ' + logo + '.click(); 0'); await wait(300);

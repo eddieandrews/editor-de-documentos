@@ -287,7 +287,8 @@ module.exports = (win) => {
       check(/pdf\.html/.test(win.webContents.getURL()), 'Cancelar mantém o PDF aberto');
       await js('__pdf.ctx.undo(); true');
       await js('__pdf.ctx.S.dirty = false; true');
-      await js('document.querySelector("#tabs .rail-home").click(); true');
+      check(await js('document.querySelectorAll("#tabs [data-rail-home]").length === 1 && document.querySelectorAll("#tabs [data-act=home]").length === 0 && document.querySelector("#tabs [data-rail-home] .rl").textContent === "Início"'), "um único item Início no menu lateral");
+      await js('document.querySelector("#tabs [data-rail-home]").click(); true');
       let toStart = false; for (let k = 0; k < 40 && !toStart; k++) { await wait(250); toStart = /start\.html/.test(win.webContents.getURL()); }
       check(toStart, 'logo sem alterações volta à tela inicial');
 

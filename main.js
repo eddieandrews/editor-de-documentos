@@ -295,6 +295,7 @@ require('./slides/ipc')(ipcMain, () => win);
 require('./pdfedit/ipc')(ipcMain, () => win);
 require('./board/ipc')(ipcMain, () => win);
 require('./start/ipc')(ipcMain, () => win);
+require('./library/ipc')(ipcMain, () => win);
 require('./updater/updater')(ipcMain, () => win, {
   isDirty: () => dirty && !process.env.SMOKE,
   mode: () => mode,

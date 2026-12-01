@@ -213,9 +213,10 @@ const toolPanel = el('toolPanel');
 let openTool = null;
 const toolMods = [];
 // ferramentas = seções do menu lateral (as mais usadas primeiro); clicar na ativa fecha o painel
-const RAIL = { edit: 'Editar', comment: 'Comentar', fillsign: 'Preencher', organize: 'Organizar', combine: 'Combinar', export: 'Exportar', protect: 'Proteger', redact: 'Redigir', watermark: 'Marca', compress: 'Compactar', print: 'Imprimir' };
+const RAIL = { edit: 'Editar', comment: 'Comentar', fillsign: 'Preencher', organize: 'Organizar', combine: 'Combinar', export: 'Exportar', protect: 'Proteger', redact: 'Redigir', watermark: 'Marca d’água', compress: 'Compactar', print: 'Imprimir' };
 const rail = buildRail(el('tabs'), {
-  bottom: [{ menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: abrir, salvar, imprimir, propriedades' }, { act: 'home', icon: 'home', label: 'Início', title: 'Voltar à tela inicial do Editor' }],
+  bottom: [{ menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: abrir, salvar, imprimir, propriedades' }],
+  onHome: () => goHome(),
   onSelect: (id) => { if (ctx.currentTool() === id) ctx.closeTool(); else ctx.openTool(id); },
 });
 function drawToolList() {

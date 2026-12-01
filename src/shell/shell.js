@@ -32,7 +32,7 @@
 import { hydrateIcons } from '../icons.js';
 import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
-import { homeButton, homeCss } from './home.js';
+import { homeButton, homeItem, homeCss, railKeys } from './home.js';
 import { initUpdateNotice, updateCommands, addHelpButton } from '../update/notice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +44,17 @@ const secLabel = (tab) => (tab.querySelector('.rl')?.textContent || tab.textCont
 const tabFull = (tab) => (tab.dataset.full || tab.title || secLabel(tab)).trim();
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
+// última seção usada em cada modo (só cliques de verdade do usuário; nada de seleção programática)
+const memKey = () => `rail-sec-${cfg.id || 'app'}`;
+function remember(name) { try { localStorage.setItem(memKey(), name); } catch { /* sem armazenamento */ } }
+function recalled() {
+  try {
+    const n = localStorage.getItem(memKey());
+    const t = n && nav.querySelector(`[data-tab="${n}"]`);
+    return t && !t.hidden && !t.classList.contains('ctx') && n !== (cfg.fileTab || 'file') ? n : null;
+  } catch { return null; }
+}
+
 // ---------- menu lateral ----------
 function buildRail() {
   nav.classList.add('rail');
@@ -54,7 +65,8 @@ function buildRail() {
   const ctx = document.createElement('div'); ctx.className = 'rail-ctx';
   const bottom = document.createElement('div'); bottom.className = 'rail-bottom';
   const logo = document.querySelector('#titlebar .app-icon');
-  if (logo) top.appendChild(homeButton(logo, () => document.querySelector('[data-act="goStart"]')?.click()));
+  const goHome = () => document.querySelector('[data-act="goStart"]')?.click();
+  if (logo) top.appendChild(homeButton(logo, goHome));
   for (const t of tabs) {
     const full = t.textContent.trim();
     t.dataset.full = full;
@@ -64,6 +76,7 @@ function buildRail() {
     t.innerHTML = `<i data-icon="${t.dataset.railIcon || 'more'}"></i><span class="rl">${(t.dataset.short || full).replace(/</g, '&lt;')}</span>`;
     (t.dataset.pos === 'bottom' ? bottom : t.classList.contains('ctx') ? ctx : main).appendChild(t);
   }
+  bottom.prepend(homeItem(goHome)); // "Início": primeiro item do grupo de baixo, igual em todos os modos
   // atalho para a paleta de cores (cada modo continua tendo "Paleta de cores" na gaveta Arquivo)
   const pal = document.createElement('button');
   pal.className = 'rail-item rail-pal'; pal.type = 'button'; pal.title = 'Paleta de cores do aplicativo';
@@ -72,11 +85,12 @@ function buildRail() {
   bottom.appendChild(pal);
   nav.replaceChildren(top, main, ctx, bottom);
   hydrateIcons(nav);
+  railKeys(nav);
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (!b || !nav.contains(b)) return;
     if (b.dataset.tab === (cfg.fileTab || 'file')) cfg.onFile?.('home');
-    else select(b.dataset.tab);
+    else { select(b.dataset.tab); if (e.isTrusted) remember(b.dataset.tab); }
   });
 }
 
@@ -254,7 +268,8 @@ export function initShell(opts = {}) {
   }, true);
   ro = new ResizeObserver(() => relayout());
   ro.observe(ribbon);
-  select(cfg.defaultTab);
+  select(recalled() || cfg.defaultTab);
+  for (const f of document.querySelectorAll('[data-shell="palette"]')) if (!f.title) f.title = 'Buscar comandos (Ctrl+K)';
   document.fonts?.ready?.then(() => relayout());
   return { palette, select, refresh };
 }
