@@ -12,6 +12,7 @@ import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
 import { homeButton, homeItem, homeCss, railKeys } from './home.js';
 import { initUpdateNotice, updateCommands } from '../update/notice.js';
+import { libraryRailItem, setupLibrary, libraryCommands } from './library.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -66,6 +67,7 @@ export function buildRail(nav, { main = [], bottom = [], onSelect, onHome, palet
   for (const it of main) m.appendChild(mk(it));
   b.appendChild(homeItem(goHome)); // "Início": primeiro item do grupo de baixo, igual em todos os modos
   for (const it of bottom) b.appendChild(mk(it));
+  b.appendChild(libraryRailItem()); // "Biblioteca": painel de referências, igual em todos os modos
   if (palette) {
     const pal = document.createElement('button');
     pal.className = 'rail-item rail-pal'; pal.type = 'button'; pal.title = 'Paleta de cores do aplicativo';
@@ -103,7 +105,7 @@ ${B} .tb-actions .hd-ico.on { background: var(--accent-soft2); color: var(--acce
 @media (max-width: 1320px) { ${B} .tb-present-split > .tb-present:only-child { padding: 0 9px; } }
 `;
 
-export function initLiteShell({ id, collect, onText } = {}) {
+export function initLiteShell({ id, collect, onText, library } = {}) {
   const st = document.createElement('style');
   st.id = 'shell-style';
   st.textContent = shellCss() + liteCss() + homeCss;
@@ -111,8 +113,9 @@ export function initLiteShell({ id, collect, onText } = {}) {
   document.body.classList.add('shell');
   document.body.dataset.shell = id || '';
   hydrateIcons(document.body);
-  const palette = createPalette({ id: id || 'app', collect: () => [...collect(), ...updateCommands()], onText });
+  const palette = createPalette({ id: id || 'app', collect: () => [...collect(), ...libraryCommands(), ...updateCommands()], onText });
   initUpdateNotice();
+  setupLibrary(library, id);
   document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[data-shell="palette"]')) palette.open(); });
   // Ctrl+K em captura, antes dos atalhos do modo; com a paleta aberta, só ela recebe as teclas de navegação
   window.addEventListener('keydown', (e) => {

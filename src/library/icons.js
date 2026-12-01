@@ -1,0 +1,56 @@
+// Ícones próprios da Biblioteca (mesmo traço fino dos demais), acrescentados a ICONS de src/icons.js.
+import { ICONS } from '../icons.js';
+
+const S = (body, vb = 20) => `<svg viewBox="0 0 ${vb} ${vb}" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+const EXTRA = {
+  lbBooks: S('<rect x="3" y="4" width="3.600" height="12.500" rx="1"/><rect x="8" y="2.500" width="3.600" height="14" rx="1"/><path d="m13.200 5.500 3.400-.9 2.200 11.200-3.400.9Z"/>'),
+  lbOverview: S('<rect x="2.800" y="2.800" width="6" height="7.200" rx="1.600"/><rect x="11.200" y="2.800" width="6" height="4" rx="1.600"/><rect x="11.200" y="9" width="6" height="8.200" rx="1.600"/><rect x="2.800" y="12" width="6" height="5.200" rx="1.600"/>'),
+  lbProject: S('<path d="M3.500 17V3.500"/><path d="M3.500 4.500h11l-2 3.300 2 3.300h-11"/>'),
+  lbFolder: S('<path d="M2.500 5.500A1.500 1.500 0 0 1 4 4h3.500l1.800 2H16a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500Z"/>'),
+  lbFolderPlus: S('<path d="M2.500 5.500A1.500 1.500 0 0 1 4 4h3.500l1.800 2H16a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500Z"/><path d="M10 9v4M8 11h4"/>'),
+  lbStar: S('<path d="m10 2.800 2.200 4.600 5 .7-3.600 3.500.9 5-4.500-2.400-4.500 2.400.9-5L2.800 8.100l5-.7Z"/>'),
+  lbStarFill: `<svg viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><path d="m10 2.800 2.200 4.600 5 .7-3.600 3.500.9 5-4.500-2.400-4.500 2.400.9-5L2.800 8.100l5-.7Z"/></svg>`,
+  lbDot: `<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="3.600"/></svg>`,
+  lbClock: S('<circle cx="10" cy="10" r="7.200"/><path d="M10 5.500V10l3 2"/>'),
+  lbBookOpen: S('<path d="M10 5.500C8.600 4.300 6.500 3.800 3 4v11c3.500-.2 5.600.3 7 1.500 1.400-1.200 3.500-1.700 7-1.500V4c-3.500-.2-5.600.3-7 1.500ZM10 5.500v11"/>'),
+  lbBookmark: S('<path d="M5.500 3h9v14L10 13.500 5.500 17Z"/>'),
+  lbStudy: S('<path d="M10 3 1.800 7 10 11l8.200-4Z"/><path d="M5 9v4c0 1.200 2.200 2.500 5 2.500s5-1.300 5-2.500V9M18.200 7v5"/>'),
+  lbHighlight: S('<path d="m11.500 3.500 5 5-6.500 6.500-2.500.5-2.500 2H3l1-3 2-2.500.5-2.500Z"/><path d="M3 17.500h5"/>'),
+  lbNote: S('<path d="M4 3h9l3 3v11H4Z"/><path d="M13 3v3h3M7 9h6M7 12h6M7 15h3"/>'),
+  lbImport: S('<path d="M10 3v9M6.500 9 10 12.500 13.500 9"/><path d="M3.500 12.500v3a1.500 1.500 0 0 0 1.500 1.500h10a1.500 1.500 0 0 0 1.500-1.500v-3"/>'),
+  lbExport: S('<path d="M10 12.500v-9M6.500 6.500 10 3l3.500 3.500"/><path d="M3.500 12.500v3A1.500 1.500 0 0 0 5 17h10a1.500 1.500 0 0 0 1.500-1.500v-3"/>'),
+  lbGrid: S('<rect x="3" y="3" width="5.500" height="5.500" rx="1.400"/><rect x="11.500" y="3" width="5.500" height="5.500" rx="1.400"/><rect x="3" y="11.500" width="5.500" height="5.500" rx="1.400"/><rect x="11.500" y="11.500" width="5.500" height="5.500" rx="1.400"/>'),
+  lbList: S('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.600" cy="5" r=".9" fill="currentColor"/><circle cx="3.600" cy="10" r=".9" fill="currentColor"/><circle cx="3.600" cy="15" r=".9" fill="currentColor"/>'),
+  lbPanel: S('<rect x="2.500" y="3.500" width="15" height="13" rx="2.500"/><path d="M12.500 3.500v13"/>'),
+  lbTree: S('<rect x="2.500" y="3.500" width="15" height="13" rx="2.500"/><path d="M7.500 3.500v13"/>'),
+  lbTag: S('<path d="M3 3.500h6.500L17 11l-5.500 5.500L3.800 9.800Z" transform="translate(0 0)"/><circle cx="6.800" cy="7" r="1.100"/>'),
+  lbQuote: S('<path d="M4 14.500v-3.800C4 7.500 5.500 5.800 8 5.200M11 14.500v-3.800c0-3.200 1.500-4.900 4-5.500"/><path d="M4 14.500h4v-3.800H4ZM11 14.500h4v-3.800h-4Z" fill="currentColor" stroke="none"/>'),
+  lbLink: S('<path d="M8.500 11.500a3 3 0 0 0 4.200 0l3-3a3 3 0 0 0-4.200-4.200L10 5.800"/><path d="M11.500 8.500a3 3 0 0 0-4.200 0l-3 3a3 3 0 0 0 4.200 4.200L10 14.200"/>'),
+  lbOpen: S('<path d="M8 4H5.500A1.500 1.500 0 0 0 4 5.500v9A1.500 1.500 0 0 0 5.500 16h9a1.500 1.500 0 0 0 1.500-1.500V12"/><path d="M11 3.500h5.500V9M16.500 3.500 9 11"/>'),
+  lbUnlock: S('<rect x="4.500" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.500a3 3 0 0 1 5.800-1"/>'),
+  lbSpark: S('<path d="m10 2.500 1.700 4.800 4.800 1.700-4.800 1.700L10 15.500l-1.700-4.800L3.500 9l4.800-1.700Z"/><path d="m15.500 13.500.6 1.500 1.400.6-1.400.6-.6 1.500-.6-1.500-1.400-.6 1.400-.6Z"/>'),
+  lbCheckCircle: S('<circle cx="10" cy="10" r="7.200"/><path d="m6.800 10.200 2.200 2.200 4.200-4.400"/>'),
+  lbPlay: S('<path d="M6.500 4.500v11l9-5.500Z" fill="currentColor"/>'),
+  lbMerge: S('<path d="M4 4v3a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4v1M16 4v3a4 4 0 0 1-4 4"/><path d="m13.500 14.500 2.500 2 2.500-2"/>'),
+  lbDup: S('<rect x="3" y="3" width="9" height="9" rx="2"/><rect x="8" y="8" width="9" height="9" rx="2"/>'),
+  lbBackup: S('<path d="M10 3.500a6.500 6.500 0 1 1-6.200 4.600"/><path d="M2.500 4.500 4 8.200 7.700 7M10 6.500V10l2.300 1.500"/>'),
+  lbDisk: S('<path d="M4 3h10l2.500 2.500V16a1 1 0 0 1-1 1H4.500a1 1 0 0 1-1-1V3.500Z"/><path d="M6.500 3v4h6V3M6.500 17v-5h7v5"/>'),
+  lbUsers: S('<circle cx="7.500" cy="7" r="2.600"/><path d="M2.500 16c.4-2.800 2.300-4.300 5-4.300s4.600 1.500 5 4.300"/><path d="M13 4.600A2.600 2.600 0 0 1 13 9.600M14.500 11.800c1.800.5 2.800 1.900 3 4.200"/>'),
+  lbSearchPlus: S('<circle cx="8.500" cy="8.500" r="5.200"/><path d="m12.400 12.400 4.600 4.600M8.500 6.200v4.600M6.200 8.500h4.600"/>'),
+  lbRefresh: S('<path d="M16.500 10a6.500 6.500 0 1 1-1.900-4.600"/><path d="M16.500 3.500v3.600h-3.600"/>'),
+  lbDocx: S('<path d="M5 2h7l3 3v13H5Z"/><path d="M12 2v3h3M7.500 9.500h5M7.500 12h5M7.500 14.500h3"/>'),
+  lbTex: S('<path d="M5 2h7l3 3v13H5Z"/><path d="M12 2v3h3"/><path d="M7.500 10h5M10 10v5.500"/>'),
+  lbCalendar: S('<rect x="3" y="4.500" width="14" height="12.500" rx="2.500"/><path d="M3 8.500h14M7 3v3M13 3v3"/>'),
+  lbTarget: S('<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.600"/><circle cx="10" cy="10" r=".8" fill="currentColor"/>'),
+  lbCols: S('<rect x="3" y="3.500" width="14" height="13" rx="2"/><path d="M8 3.500v13M12.500 3.500v13"/>'),
+  lbSort: S('<path d="M6 3.500v13M3.500 14 6 16.500 8.500 14M14 16.500v-13M11.500 6 14 3.500 16.500 6"/>'),
+  lbPin: S('<path d="m12 3.500 4.500 4.500-2 .8-2.800 2.800.2 3.400-1.200 1.200-3.200-3.200L3.500 16.500M7 8l.6-1.600L12 3.500"/>'),
+  lbInbox: S('<path d="M3 11.500 5 4.500h10l2 7v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 11.500h4.200l.8 2h4l.8-2H17"/>'),
+  lbEdit: S('<path d="m4 16 .6-3.200L13.200 4.200a1.600 1.600 0 0 1 2.300 0l.3.3a1.600 1.600 0 0 1 0 2.300L7.200 15.400Z"/><path d="m12 5.500 2.500 2.500"/>'),
+  lbX: S('<path d="m5 5 10 10M15 5 5 15"/>'),
+  lbDrag: `<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="7.500" cy="5" r="1.100"/><circle cx="12.500" cy="5" r="1.100"/><circle cx="7.500" cy="10" r="1.100"/><circle cx="12.500" cy="10" r="1.100"/><circle cx="7.500" cy="15" r="1.100"/><circle cx="12.500" cy="15" r="1.100"/></svg>`,
+};
+
+Object.assign(ICONS, EXTRA);
+export const LB_ICONS = EXTRA;

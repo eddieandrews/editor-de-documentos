@@ -91,7 +91,7 @@ export const ICONS = {
   chevron: `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="m2.5 4 2.5 2.5L7.5 4"/></svg>`,
   launcher: `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M1.5 4V1.5H8.5V8.5H4"/><path d="M1.5 8.5 6 4M3 4h3v3"/></svg>`,
   // logotipos do aplicativo e das ferramentas (src/logos.js)
-  appLogo: LOGOS.app, docApp: LOGOS.word, sheetApp: LOGOS.sheet, slidesApp: LOGOS.slides, latexApp: LOGOS.latex, pdfApp: LOGOS.pdf, boardApp: LOGOS.board,
+  appLogo: LOGOS.app, docApp: LOGOS.word, sheetApp: LOGOS.sheet, slidesApp: LOGOS.slides, latexApp: LOGOS.latex, pdfApp: LOGOS.pdf, boardApp: LOGOS.board, libraryApp: LOGOS.library,
   doc: S(`<path d="M5 2h7l3 3v13H5Z" fill="#fff"/><path d="M12 2v3h3"/><path d="M7.5 9h5M7.5 11.5h5M7.5 14h3.5" stroke="${BLUE}"/>`),
   plus: S(`<path d="M10 4v12M4 10h12"/>`),
   minus: S(`<path d="M4 10h12"/>`),
@@ -238,6 +238,14 @@ export const ICONS = {
   shFile: S(`<path d="M2.500 5.500A1.500 1.500 0 0 1 4 4h4l2 2h6a1.500 1.500 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500Z"/>`),
   more: S(`<circle cx="4.500" cy="10" r="1.200" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.200" fill="currentColor" stroke="none"/><circle cx="15.500" cy="10" r="1.200" fill="currentColor" stroke="none"/>`),
 };
+
+// ícones da integração com a Biblioteca de referências
+ICONS.shLibrary = S(`<path d="M3.5 3.5h3v13h-3zM7.500 5.500h3v11h-3z"/><path d="m11.700 6.200 2.800-.8 2.800 10.600-2.800.8z"/>`);
+ICONS.shCite = S(`<path d="M4 6.500c0-1.500 1-2.500 2.500-2.500v1.500C5.800 5.500 5.500 6 5.500 6.800H7.500V10H4zM11 6.500c0-1.500 1-2.500 2.500-2.500v1.500c-.7 0-1 .5-1 1.300h2V10H11z"/><path d="M4 13h12M4 16h8"/>`);
+
+// ícones da integração com a Biblioteca de referências
+ICONS.shLibrary = S('<path d="M3.5 3.5h3v13h-3zM7.5 5.5h3v11h-3z"/><path d="m11.7 6.2 2.8-.8 2.8 10.6-2.8.8z"/>');
+ICONS.shCite = S('<path d="M4 6.5C4 5 5 4 6.5 4v1.5C5.8 5.5 5.5 6 5.5 6.8H7.5V10H4zM11 6.5C11 5 12 4 13.5 4v1.5c-.7 0-1 .5-1 1.3h2V10H11z"/><path d="M4 13h12M4 16h8"/>');
 
 // Substitui <i data-icon="nome"></i> pelo SVG correspondente.
 export function hydrateIcons(root = document) {

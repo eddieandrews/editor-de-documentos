@@ -284,6 +284,7 @@ module.exports = (win) => {
         check(sw.join() === 'start', 'sem alterações vai direto para a tela inicial');
       }
     } catch (e) { errors.push(String(e && e.stack || e)); }
+    await run("document.querySelector('#tabs [data-lib-toggle]').click(); true"); check(await until("!!document.querySelector('#libpanel:not([hidden]) .lbp-card, #libpanel:not([hidden]) .lbp-empty')", 6000), 'painel da Biblioteca abre neste modo');
     if (errors.length) { console.error(`FALHOU:\n${errors.join('\n')}`); app.exit(1); return; }
     console.log('SMOKE PLANILHAS OK');
     app.exit(0);

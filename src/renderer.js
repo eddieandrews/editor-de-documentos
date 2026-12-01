@@ -13,6 +13,7 @@ import { initClaudeRibbon } from './claude/ribbon.js';
 import { presentMenu, enablePdfDrop } from './presentMenu.js';
 import { initCloud, cloudCall } from './cloud.js';
 import { initShell } from './shell/shell.js';
+import { initCitations, initWordLookup, panelConfig } from './citations.js';
 
 hydrateIcons();
 const editor = createEditor();
@@ -21,7 +22,10 @@ initShell({
   id: 'word', defaultTab: 'text',
   onFile: (pane) => openBackstage(pane || 'home'),
   onSearchText: (q) => { actions.find(); $('npSearch').value = q; $('npSearch').dispatchEvent(new Event('input')); },
+  library: panelConfig(),
 });
+initCitations();
+initWordLookup();
 initRibbon();
 initPanels();
 applyPage();

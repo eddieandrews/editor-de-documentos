@@ -503,6 +503,84 @@ module.exports = (win) => {
       check(pdfPages >= 3, `PDF com ${pdfPages} página(s)`);
       fs.writeFileSync(path.join(os.tmpdir(), 'smoke.pdf'), pdf);
 
+      // ---------- Biblioteca: citações, bibliografia, estilos, painel e .docx (biblioteca TEMPORÁRIA do modo de teste) ----------
+      {
+        const libAdd = (item) => run(`window.api.library.add({ item: ${JSON.stringify(item)}, onDuplicate: 'return' }).then((r) => r.item.id)`);
+        await libAdd({ type: 'book', title: 'Aprendizado de máquina na prática', author: [{ family: 'Silva', given: 'Ana' }], issued: { 'date-parts': [[2021]] }, publisher: 'Editora X', 'publisher-place': 'São Paulo' });
+        await libAdd({ type: 'article-journal', title: 'Redes neurais profundas', author: [{ family: 'Souza', given: 'Bruno' }, { family: 'Lima', given: 'Carla' }], issued: { 'date-parts': [[2019]] }, 'container-title': 'Revista de Computação', volume: '12', page: '10-20' });
+        await run(`document.querySelector('#tabs [data-tab="refs"]').click(); window.__editor.commands.setContent('<p>Texto com citação aqui.</p>'); window.__editor.commands.focus('end'); true`);
+        await wait(300);
+        const pick = async (query, locator) => {
+          await click('[data-panel="refs"] [data-act="citeInsert"]');
+          check(await until(`!!document.querySelector('.lbp-modal .q')`, 3000), 'seletor de citação não abriu');
+          await run(`(() => { const q = document.querySelector('.lbp-modal .q'); q.value = ${JSON.stringify(query)}; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+          check(await until(`(() => { const r = document.querySelector('.lbp-modal .lbp-row'); return !!r && r.textContent.toLowerCase().includes(${JSON.stringify(query.toLowerCase())}) && document.querySelectorAll('.lbp-modal .lbp-row').length === 1; })()`, 4000), `busca "${query}" sem resultados`);
+          await run(`document.querySelector('.lbp-modal .lbp-row').click(); true`);
+          if (locator) await run(`(() => { const l = document.querySelector('.lbp-modal .lbp-selitem .loc'); l.value = ${JSON.stringify(locator)}; l.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+          await run(`document.querySelector('.lbp-modal footer .lbp-btn.pri').click(); true`);
+          await wait(250);
+        };
+        await pick('Aprendizado', '45');
+        await run(`window.__editor.commands.focus('end'); window.__editor.commands.insertContent(' e ' ); true`);
+        await pick('neurais');
+        check(await until(`document.querySelectorAll('.ProseMirror .cite').length === 2 && [...document.querySelectorAll('.ProseMirror .cite')].every(c => c.textContent.length > 4 && c.textContent !== '[?]')`, 6000), 'citações não foram formatadas');
+        const abnt = await run(`[...document.querySelectorAll('.ProseMirror .cite')].map(c => c.textContent)`);
+        check(/Silva/i.test(abnt[0]) && /2021/.test(abnt[0]) && /45/.test(abnt[0]), `citação ABNT inesperada: ${abnt[0]}`);
+        await click('[data-panel="refs"] [data-act="citeBib"]');
+        check(await until(`document.querySelectorAll('.ProseMirror .bib-block .bib-e').length === 2`, 6000), 'bibliografia não apareceu com 2 referências');
+        await shot('12-referencias');
+        // estilos: ABNT -> APA -> IEEE (numérico renumera)
+        await run(`window.__cite.setStyle('apa').then(() => true)`);
+        const apa = await run(`[...document.querySelectorAll('.ProseMirror .cite')].map(c => c.textContent)`);
+        check(/Silva/.test(apa[0]) && !/SILVA/.test(apa[0]), `citação APA inesperada: ${apa[0]}`);
+        await run(`window.__cite.setStyle('ieee').then(() => true)`);
+        const ieee = await run(`[...document.querySelectorAll('.ProseMirror .cite')].map(c => c.textContent)`);
+        check(/\[1/.test(ieee[0]) && /\[2/.test(ieee[1]), `citações IEEE não numeradas em ordem: ${ieee.join(' | ')}`);
+        // numeração segue a ordem do documento: apagar a primeira citação renumera a segunda
+        const bibN = await run(`document.querySelectorAll('.ProseMirror .bib-block .bib-e').length`);
+        check(bibN === 2, `bibliografia IEEE com ${bibN} entradas`);
+        // .docx: campos ADDIN CSL_CITATION + bibliografia, e volta como nós
+        const sdoc = await run(`JSON.stringify(window.__editor.getJSON())`);
+        const buf = await exportDocx(JSON.parse(sdoc), {}, 'ref');
+        const zip = await require('jszip').loadAsync(buf);
+        const xml = await zip.file('word/document.xml').async('string');
+        check((xml.match(/ADDIN CSL_CITATION/g) || []).length === 2, 'campos ADDIN CSL_CITATION ausentes no .docx');
+        check(/CSL_BIBLIOGRAPHY/.test(xml), 'campo da bibliografia ausente no .docx');
+        const back = await importDocx(buf);
+        const kinds = [];
+        JSON.stringify(back.doc, (k, v) => { if (v && (v.type === 'citation' || v.type === 'bibliography')) kinds.push(v.type); return v; });
+        check(kinds.filter((x) => x === 'citation').length === 2 && kinds.includes('bibliography'), `ida e volta do .docx perdeu citações: ${kinds.join(',')}`);
+        // .docx de Mendeley/Zotero (campo ADDIN CSL_CITATION escrito à mão) vira citação viva
+        const field = JSON.stringify({ citationID: 'x1', properties: { formattedCitation: '(Foo, 2020)', plainCitation: '(Foo, 2020)', noteIndex: 0 }, citationItems: [{ id: 'ITEM-1', itemData: { id: 'ITEM-1', type: 'book', title: 'Livro de Fora', author: [{ family: 'Foo', given: 'F' }], issued: { 'date-parts': [[2020]] } } }] });
+        const mendeley = await exportDocx({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ref' }] }] }, {}, 'm');
+        const mz = await require('jszip').loadAsync(mendeley);
+        const mx = (await mz.file('word/document.xml').async('string')).replace('<w:t xml:space="preserve">ref</w:t></w:r>', `<w:t xml:space="preserve">ref</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ADDIN CSL_CITATION ${field.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>(Foo, 2020)</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`);
+        mz.file('word/document.xml', mx);
+        const foreign = await importDocx(await mz.generateAsync({ type: 'nodebuffer' }));
+        const fc = [];
+        JSON.stringify(foreign.doc, (k, v) => { if (v && v.type === 'citation') fc.push(v); return v; });
+        check(fc.length === 1 && fc[0].attrs.items[0].item.title === 'Livro de Fora', 'campo Mendeley não virou citação');
+        // abrir esse .docx oferece adicionar o item que falta à Biblioteca
+        await run(`window.__load(${JSON.stringify(foreign.doc)}, ${JSON.stringify(foreign.page)}, 'mendeley'); true`);
+        check(await until(`/fora da Biblioteca/.test(document.querySelector('.lbp-modal')?.textContent || '')`, 5000), 'não ofereceu adicionar a referência que falta à Biblioteca');
+        await run(`[...document.querySelectorAll('.lbp-modal footer .lbp-btn')].find(b => b.textContent === 'Adicionar').click(); true`);
+        check(await until(`window.api.library.list({ text: 'Livro de Fora' }).then((r) => r.total > 0)`, 5000), 'referência faltante não entrou na Biblioteca');
+        // converter em texto simples
+        await run(`window.__editor.commands.selectAll(); true`);
+        await click('[data-panel="refs"] [data-act="citeUnlink"]');
+        check(await run(`document.querySelectorAll('.ProseMirror .cite').length === 0 && /Foo/.test(document.querySelector('.ProseMirror').textContent)`), 'converter em texto simples falhou');
+        // painel lateral da Biblioteca
+        await click('#tabs [data-lib-toggle]');
+        check(await until(`!!document.querySelector('#libpanel:not([hidden]) .lbp-card')`, 5000), 'painel da Biblioteca sem cartões');
+        check(await run(`!!document.querySelector('#libpanel .lbp-card .acts button')`), 'cartões do painel sem botões');
+        await run(`document.querySelector('#libpanel .lb-q').value = 'Livro de Fora'; document.querySelector('#libpanel .lb-q').dispatchEvent(new Event('input')); true`);
+        check(await until(`document.querySelectorAll('#libpanel .lbp-card').length === 1`, 4000), 'busca instantânea do painel não filtrou');
+        await shot('13-painel-biblioteca');
+        await click('#tabs [data-lib-toggle]');
+        await run(`window.__load({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Corpo do teste de fumaça. '.repeat(200) }] }] }, undefined, 'Documento1'); true`);
+        await wait(300);
+      }
+
       // ---------- logo do trilho: volta à tela inicial (pergunta se há alterações) ----------
       await run(`window.__editor.chain().focus('end').insertContent(' sujo').run(); true`);
       await wait(300);

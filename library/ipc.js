@@ -14,7 +14,7 @@ const METHODS = [
   'projects', 'getProject', 'createProject', 'updateProject', 'removeProject', 'projectAddItems', 'projectRemoveItems', 'projectAddCollection', 'projectRemoveCollection', 'linkDocument', 'unlinkDocument', 'projectsForDocument',
   'searches', 'saveSearch', 'removeSearch', 'runSearch',
   'attachFile', 'attachBuffer', 'removeFile', 'filePath', 'readFile', 'renameFiles', 'openFile', 'revealFile', 'downloadOaPdf',
-  'detectIdentifiers', 'resolveIdentifier', 'addFromIdentifier', 'searchCandidates', 'enrich',
+  'detectIdentifiers', 'resolveIdentifier', 'addFromIdentifier', 'searchCandidates', 'relatedWorks', 'enrich',
   'importFiles', 'importFolder', 'importText', 'importDialog', 'exportItems', 'exportBibFile', 'exportDialog',
   'styles', 'cite', 'bibliography', 'citeClusters',
   'backups', 'restoreBackup', 'chooseDir',

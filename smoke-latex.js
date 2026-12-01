@@ -149,7 +149,7 @@ module.exports = (win) => {
         check(await until(`/Total/.test(document.querySelector('.dialog').textContent)`, 5000), 'contagem de palavras vazia');
       }
       if (await dlg('figure', 'Figura')) await shot('l11-figura');
-      if (await dlg('cite', 'Citação')) check(await run(`document.querySelector('.dialog').textContent.includes('lamport1994')`), 'citação não lista o .bib');
+      if (await dlg('citeBib', 'Citação')) check(await run(`document.querySelector('.dialog').textContent.includes('lamport1994')`), 'citação não lista o .bib');
       if (await dlg('ref', 'Referência')) check(await run(`document.querySelector('.dialog').textContent.includes('eq:einstein')`), 'referência não lista rótulos');
       await run(`document.querySelectorAll('.overlay').forEach(o => o.remove()); true`);
 
@@ -397,6 +397,46 @@ module.exports = (win) => {
       check(await run(`document.querySelectorAll('.more-pop > *').length > 0 && !document.querySelector('.more-pop').hidden`), 'Mais não abriu o menu de comandos');
       await run(`document.querySelector('.more-btn').click(); true`);
       win.setSize(1500, 950); await wait(300);
+
+      // ---------- Biblioteca: \cite{chave}, autocompletar e .bib sincronizado (biblioteca TEMPORÁRIA do modo de teste) ----------
+      {
+        const libItem = await run(`window.api.library.add({ item: { type: 'article-journal', title: 'Teoria dos grafos aplicada', author: [{ family: 'Pereira', given: 'Marcos' }], issued: { 'date-parts': [[2018]] }, 'container-title': 'Revista de Matematica' }, onDuplicate: 'return' }).then((r) => r.item)`);
+        check(libItem && libItem.citeKey, 'item de teste sem citeKey');
+        const key = libItem.citeKey;
+        await run(`(() => { const v = window.__latex.editor.view; v.dispatch({ selection: { anchor: v.state.doc.length } }); return true; })()`);
+        await run(`window.__latexActions().cite(); true`);
+        check(await until(`!!document.querySelector('.lbp-modal .q')`, 4000), 'seletor de citação do LaTeX não abriu');
+        await run(`(() => { const q = document.querySelector('.lbp-modal .q'); q.value = 'grafos'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        check(await until(`document.querySelectorAll('.lbp-modal .lbp-row').length === 1 && /grafos/i.test(document.querySelector('.lbp-modal .lbp-row').textContent)`, 5000), 'busca da Biblioteca sem resultado');
+        await run(`document.querySelector('.lbp-modal .lbp-row').click(); document.querySelector('.lbp-modal footer .lbp-btn.pri').click(); true`);
+        check(await until(`window.__latex.editor.text().includes(${JSON.stringify('\\cite{' + key + '}')})`, 4000), 'não inseriu \\cite{' + key + '}');
+        // autocompletar chaves da Biblioteca dentro de \cite{
+        await run(`(() => { const e = window.__latex.editor; const v = e.view; const ins = '\\n\\\\cite{' + ${JSON.stringify(key.slice(0, 4))}; v.dispatch({ changes: { from: v.state.doc.length, insert: ins }, selection: { anchor: v.state.doc.length + ins.length }, userEvent: 'input.type' }); v.focus(); e.complete(); return true; })()`);
+        check(await until(`[...document.querySelectorAll('.cm-tooltip-autocomplete li')].some((li) => li.textContent.includes(${JSON.stringify(key)}))`, 5000), 'autocompletar não ofereceu a chave da Biblioteca');
+        await run(`window.__latex.editor.closeComplete(); true`);
+        // .bib do projeto sincronizado com as referências citadas
+        await run(`(() => { const f = document.getElementById('bibFile'); f.value = 'biblioteca.bib'; f.dispatchEvent(new Event('change')); return true; })()`);
+        await wait(300);
+        await run(`(() => { const c = document.getElementById('bibSync'); c.checked = true; c.dispatchEvent(new Event('change')); return true; })()`);
+        const bibPath = path.join(root, 'biblioteca.bib');
+        let bibOk = false;
+        for (let t = 0; t < 8000 && !bibOk; t += 200) { bibOk = fs.existsSync(bibPath) && fs.readFileSync(bibPath, 'utf8').includes(key); if (!bibOk) await wait(200); }
+        check(bibOk, 'biblioteca.bib não foi sincronizado com a referência citada: ' + await run(`JSON.stringify({ msg: document.getElementById('sbMsg').textContent, s: window.__latex.settings.bib })`));
+        // painel lateral
+        await run(`document.querySelector('#tabs [data-lib-toggle]').click(); true`);
+        check(await until(`!!document.querySelector('#libpanel:not([hidden]) .lbp-card')`, 5000), 'painel da Biblioteca não abriu no LaTeX');
+        await shot('l9-painel-biblioteca');
+        await run(`document.querySelector('#tabs [data-lib-toggle]').click(); true`);
+        // cartões de modelo do Arquivo: compactos (sem miniatura gigante)
+        await run(`document.querySelector('#tabs [data-tab="file"]').click(); true`);
+        await wait(500);
+        await run(`document.querySelector('#backstage [data-bs="new"]')?.click(); true`);
+        await wait(300);
+        const cardH = await run(`Math.max(0, ...[...document.querySelectorAll('#backstage .bs-tile.bs-card')].map((c) => c.getBoundingClientRect().height))`);
+        check(cardH > 20 && cardH < 90, 'cartões de modelo não ficaram compactos: ' + cardH);
+        await shot('l10-cartoes');
+        await run(`document.querySelector('#backstage [data-act="closeBackstage"]').click(); true`);
+      }
 
       // ---------- logo no topo do menu volta à tela inicial ----------
       check(await run(`!!document.querySelector('#tabs .rail-home')`), 'logo do modo não virou botão no topo do menu');

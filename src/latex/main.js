@@ -5,18 +5,19 @@ import { menu, dialogOpen, closeMenu } from '../menu.js';
 import { S, $, call, flash, projectFiles } from './state.js';
 import { createCodeEditor } from './editor.js';
 import { createPdfView } from './pdfview.js';
-import { openProject, openFile, onEdit, flushSave, compile, initProjectUI, renderOutline } from './project.js';
+import { openProject, openFile, onEdit, flushSave, compile, initProjectUI, renderOutline, setSettings, refreshTree } from './project.js';
 import { initClaudeLatex } from '../claude/latex.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
 import { initLatexCloud } from './cloud.js';
 import { presentMenu, enablePdfDrop } from '../presentMenu.js';
 import { initShell, openPalette } from '../shell/shell.js';
+import { initLatexLibrary, initLatexLookup, allCites, panelConfig as libraryPanelConfig, setHooks as setLibraryHooks } from './library.js';
 import { initUI, actions, selectTab, openBackstage, closeBackstage, newProjectDialog, ghImportDialog, importZip, openFolder, syncFromPdf, refreshGit } from './ui.js';
 
 hydrateIcons();
 // shell visual compartilhado (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): src/shell/shell.js
 initShell({
-  id: 'latex', defaultTab: 'home',
+  id: 'latex', defaultTab: 'home', library: libraryPanelConfig(),
   onFile: (pane) => openBackstage(pane || 'home'),
   onSearchText: (q) => actions.projectSearch(q),
   extraCommands: () => [
@@ -50,7 +51,7 @@ S.editor = createCodeEditor($('cm'), {
     const line = state.doc.lineAt(pos);
     $('sbPos').textContent = `Linha ${line.number}, Coluna ${pos - line.from + 1}`;
   },
-  getProject: () => ({ labels: S.symbols.labels, cites: S.symbols.cites, files: projectFiles() }),
+  getProject: () => ({ labels: S.symbols.labels, cites: allCites(), files: projectFiles() }),
 });
 window.__latex = S;
 window.__latexOpen = (root) => openProject(root);
@@ -69,6 +70,9 @@ S.pdf = createPdfView($('pdfView'), $('pdfPages'), {
 
 initProjectUI();
 initUI();
+initLatexLibrary({ setSettings });
+initLatexLookup();
+setLibraryHooks({ refreshTree });
 
 // ---------- Claude ----------
 const { panel: claude } = initClaudeLatex({ mount: $('main') });

@@ -23,11 +23,13 @@
  *   App: id, citeKey (única, estável; ex. silva2021aprendizado), keywords[], tags[], collections[] (ids), projects[] (ids),
  *     starred, readStatus ('não lido'|'lendo'|'lido'), rating 0-5, addedAt, modifiedAt, deletedAt (lixeira),
  *     files[{id,name,path,mime,size,addedAt,external?}], notes (HTML rico),
- *     annotations[{id,fileId,type,page,rects:[{x,y,w,h}],color,text,comment,createdAt,modifiedAt}],
+ *     annotations[{id,fileId,type,page,rects:[{x,y,w,h}],color,text,comment,createdAt,modifiedAt, category?,points?,width?,image?,card?}],
+       (leitor) type: highlight|underline|note|ink|area; rects/points em FRAÇÕES (0-1) da página (origem no topo-esquerdo); category: Importante|Dúvida|Definição|Citar;
+       ink: points = [[{x,y}...]...] (traços) + width; area: image = miniatura JPEG (data URL); card (Estudo): { front, due(ms), interval(dias), ease, reps, lapses, last }.
  *     readingProgress{page,pages,lastOpened,minutes},
  *     ext{citedBy,oaPdfUrl,openAlexId,arxiv,pmid,topics[],referencedWorks[],relatedWorks[],bibtexType,enrichedAt}.
  *   Coleção: { id, name, parentId|null, color, icon, order, createdAt }   (árvore aninhada)
- *   Projeto: { id, name, description, color, collections[], documents[{id,path,title,kind,addedAt}], createdAt, modifiedAt }
+ *   Projeto: { id, name, description, color, emoji, deadline ('AAAA-MM-DD'), collections[], documents[{id,path,title,kind,addedAt}], createdAt, modifiedAt }
  *     kind: docx | tex | pptx | xlsx | quadro | pdf | other. Itens do projeto = item.projects ∪ itens das coleções do projeto.
  *   Busca salva: { id, name, query }  (query = mesmo objeto de list)
  *
@@ -83,6 +85,7 @@
  *     addFromIdentifier({ text, collections?, tags?, projects?, onDuplicate? }) -> como add + { source, type, warnings }
  *     searchCandidates(query | { query, limit }) -> [{ item, source, sources[], duplicateId }]  (Crossref + OpenAlex)
  *     enrich({ id }) -> { enriched, item }   (OpenAlex)
+     relatedWorks({ id, kind: 'related'|'references', limit }) -> [{ item, source, sources[], duplicateId }]  (obras do OpenAlex ligadas ao item)
  *   Importação / exportação
  *     importFiles({ paths[], collections?, tags?, projects?, offline? }) -> { report[{path,status,id,title}], added, duplicates, errors }
  *        PDF: extrai DOI/arXiv/ISBN/título do PDF, resolve metadados, copia e renomeia; .bib/.ris/.json/.xml(EndNote): importa referências;

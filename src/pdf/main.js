@@ -15,6 +15,7 @@ import { newObj } from './model.js';
 import { h, $, $$, baseName, blobToDataURL, normalizeImage, round } from './util.js';
 import TOOLS from './tools/index.js';
 import { initClaudePdf } from '../claude/pdf.js';
+import { attachLookup } from '../lookup/index.js';
 import { initLiteShell, buildRail, collectButtons, railAnchor } from '../shell/lite.js';
 
 hydrateIcons();
@@ -53,6 +54,13 @@ const view = installView(ctx, { scroller: el('scroller'), inner: el('inner') });
 installInteract(ctx, { inner: el('inner'), scroller: el('scroller') });
 installTextEdit(ctx, { layer: el('layer') });
 installDraw(ctx, { layer: el('layer'), scroller: el('scroller') });
+// seleção estilo Kindle (copiar, dicionário, Wikipédia, tradução); destaque/comentário já existem na barra de seleção do modo
+ctx.lookup = attachLookup(el('scroller'), {
+  prefer: 'below',
+  getSelectionText: () => (ctx.getTextSelection() || []).map((t) => t.text).join(' ').replace(/\s+/g, ' ').trim() || String(window.getSelection() || ''),
+  getContext: () => { const ts = ctx.getTextSelection(); return { page: ts && ts[0] ? ts[0].page + 1 : ctx.currentPage() + 1 }; },
+  enabled: () => !ctx.annot.markup && !(ctx.isEditing && ctx.isEditing()),
+});
 installPanels(ctx, { rail: el('rrail'), body: el('rpanel'), aside: el('right') });
 installSearch(ctx, { bar: el('findbar') });
 installPrint(ctx, { area: el('printArea') });
@@ -402,6 +410,7 @@ updateTitle(); updateNav(); updateZoom(); updateHistory(); updateEmpty(); syncTo
 const inDoc = (fn) => () => { if (ctx.S.loaded) fn(); else ctx.toast('Abra um PDF primeiro.'); };
 initLiteShell({
   id: 'pdf',
+  library: { kind: 'pdf', getPath: () => ctx.doc.path || null, getTitle: () => ctx.doc.name || '', leave: async (mode, payload) => { if (!(await confirmDiscard())) return; window.api.setDirty(false); window.api.switchMode(mode, payload || {}); } },
   collect: () => [
     ...[...toolMods].sort((a, b) => a.order - b.order).map((t) => ({ id: `tool|${t.id}`, label: t.label, section: 'Ferramentas', icon: t.icon, run: () => ctx.openTool(t.id) })),
     ...collectButtons(el('quickbar'), 'Anotar', { sel: 'button[data-tool], button[data-menu=stamp], button[data-menu=sign]' }),

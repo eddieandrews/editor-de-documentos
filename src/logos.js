@@ -11,6 +11,7 @@ export const BRAND = {
   latex: '#4A57A6',  // LaTeX: azul-ardósia
   pdf: '#A4133C',    // PDF: cereja
   board: '#7B3F8E',  // Quadro branco: ameixa
+  library: '#1A6FB0', // Biblioteca: azul-cerúleo (tinta de biblioteca)
 };
 
 const LEAF = 'M20 4H39a5 5 0 0 1 5 5V28a16 16 0 0 1-16 16H9a5 5 0 0 1-5-5V20A16 16 0 0 1 20 4Z';
@@ -35,6 +36,8 @@ const GLYPH = {
   board: `<rect x="11.500" y="11.500" width="8" height="8" rx="2.500" fill="${W}" opacity=".6"/><path d="M12 32c4-12 8-12 10-5s7 8 12-8" ${stroke(3.400)}/><circle cx="35" cy="15.500" r="2.600" fill="${W}"/>`,
   // duas cerejas com cabo e folha
   app: `<path d="M15.500 25.500C17 19 21 14.500 25 12M32.500 25.500C31 19 28.500 15 25 12" ${stroke(2.800)}/><circle cx="15.500" cy="31.500" r="7" fill="${W}"/><circle cx="32.500" cy="31.500" r="7" fill="${W}" opacity=".8"/><path d="M25 12c2.500-4 7-5 11-3.500-1.500 4.500-6.500 6-11 3.500Z" fill="${W}" opacity=".6"/>`,
+  // três lombadas (duas em pé, uma inclinada) com uma fita marcadora
+  library: `<rect x="11.500" y="14" width="7.500" height="21" rx="2.400" fill="${W}"/><path d="M15.250 14v7l-2-1.500-2 1.500v-7Z" fill="${BRAND.library}"/><rect x="21" y="11" width="7.500" height="24" rx="2.400" fill="${W}" opacity=".78"/><path d="M31.200 16.500l6.800-1.800 4.300 16.300-6.800 1.800Z" fill="${W}" opacity=".55"/><path d="M9 38.500h31" ${stroke(2.600)} opacity=".7"/>`,
 };
 
 export const LOGOS = Object.fromEntries(Object.keys(GLYPH).map((k) => [k, base(BRAND[k], GLYPH[k])]));

@@ -277,6 +277,9 @@ module.exports = (win) => {
       win.setSize(1400, 920);
 
       // ---------- logo do modo no topo do menu lateral volta ao início (pergunta antes se houver alterações) ----------
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true"); check(await until("!!document.querySelector('#libpanel:not([hidden]) .lbp-card, #libpanel:not([hidden]) .lbp-empty')", 6000), 'painel da Biblioteca abre neste modo');
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true");
+
       check(await js('!!document.querySelector("#tabs .rail-top .rail-home .app-icon")'), 'logo do modo é um botão no topo do menu lateral');
       await js(`__pdf.ctx.addObj(0, { type: 'rect', x: 300, y: 500, w: 50, h: 30, stroke: '#A4133C', width: 2 }); true`);
       check(await js('__pdf.ctx.S.dirty'), 'documento marcado como alterado');

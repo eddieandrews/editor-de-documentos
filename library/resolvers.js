@@ -450,6 +450,15 @@ async function resolveIdentifier(text, opts = {}) {
   throw lastErr;
 }
 
+// Obras do OpenAlex por id (W123...): usado em "Relacionados" e "Referências" (até 50 por chamada)
+async function worksByOpenAlexIds(idList, { limit = 25 } = {}) {
+  const list = [...new Set((idList || []).map(oaId).filter((x) => /^W\d+$/.test(x)))].slice(0, Math.min(50, limit));
+  if (!list.length) return [];
+  const r = await http(`https://api.openalex.org/works?per-page=${list.length}&filter=openalex:${list.join('|')}`);
+  if (!r.ok) throw new ResolveError('O OpenAlex não respondeu agora.', 'HTTP');
+  return (jsonOf(r).results || []).map(openAlexToItem).filter((i) => i.title).map((item) => ({ item, source: 'openalex', sources: ['openalex'] }));
+}
+
 // Busca por título/texto livre: candidatos do Crossref e do OpenAlex combinados por DOI.
 async function searchCandidates(query, { limit = 8 } = {}) {
   query = String(query || '').trim();
@@ -477,4 +486,4 @@ async function searchCandidates(query, { limit = 8 } = {}) {
   return out.sort((a, b) => score(b) - score(a)).slice(0, limit);
 }
 
-module.exports = { UA, setFetch, fetchBinary, ResolveError, http, resolveIdentifier, resolveDoi, resolveArxiv, resolvePmid, resolveIsbn, resolveUrl, searchCandidates, enrichOpenAlex, fetchCrossref, fetchDataCite, fetchDoiOrg, crossrefToItem, dataciteToItem, openAlexToItem, openAlexExt, invertedIndexToText, arxivToItem, pubmedToItem, openLibraryToItem, googleBooksToItem, htmlToItem, stripTags, decodeEntities };
+module.exports = { UA, setFetch, fetchBinary, ResolveError, http, resolveIdentifier, resolveDoi, resolveArxiv, resolvePmid, resolveIsbn, resolveUrl, searchCandidates, worksByOpenAlexIds, enrichOpenAlex, fetchCrossref, fetchDataCite, fetchDoiOrg, crossrefToItem, dataciteToItem, openAlexToItem, openAlexExt, invertedIndexToText, arxivToItem, pubmedToItem, openLibraryToItem, googleBooksToItem, htmlToItem, stripTags, decodeEntities };

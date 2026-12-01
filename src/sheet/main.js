@@ -19,6 +19,11 @@ hydrateIcons();
 // shell visual (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): ver src/shell/shell.js
 initShell({
   id: 'sheet', defaultTab: 'home',
+  library: {
+    kind: 'xlsx', getPath: () => S.path, getTitle: () => S.name,
+    insertRef: (_items, texts) => { const { r, c } = active(); texts.forEach((t, i) => commitCell(r + i, c, t)); },
+    leave: async (mode, payload) => { if (await confirmDiscard()) { window.api.setDirty(false); window.api.switchMode(mode, payload || {}); } },
+  },
   onFile: (pane) => openBackstage(pane || 'home'),
   onSearchText: (q) => { lastFind = q; findDialog('find'); },
 });

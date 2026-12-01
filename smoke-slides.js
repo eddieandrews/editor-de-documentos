@@ -334,6 +334,9 @@ module.exports = (win) => {
       await wait(300);
       await js('__slides.act(() => { __slides.deck.slides[0].notes = "x"; })');
       check(await js('__slides.S.dirty'), 'documento sujo antes do logo');
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true"); check(await until("!!document.querySelector('#libpanel:not([hidden]) .lbp-card, #libpanel:not([hidden]) .lbp-empty')", 6000), 'painel da Biblioteca abre neste modo');
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true");
+
       await js('document.querySelector(".rail-home").click()');
       check(await until('[...document.querySelectorAll(".dialog button")].some((b) => b.textContent === "Cancelar")', 4000), 'logo do menu lateral pergunta se salva (documento sujo)');
       await js('[...document.querySelectorAll(".dialog button")].find((b) => b.textContent === "Cancelar").click()');

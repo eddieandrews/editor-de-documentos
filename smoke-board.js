@@ -364,6 +364,9 @@ module.exports = (win) => {
       await shot('board-11-final');
 
       // logo do modo no topo do menu lateral volta ao início (pergunta antes se houver alterações)
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true"); check(await until("!!document.querySelector('#libpanel:not([hidden]) .lbp-card, #libpanel:not([hidden]) .lbp-empty')", 6000), 'painel da Biblioteca abre neste modo');
+    await js("document.querySelector('#tabs [data-lib-toggle]').click(); true");
+
       check(await js(`!!document.querySelector('#tabs .rail-top .rail-home .app-icon')`), 'logo do modo é um botão no topo do menu lateral');
       await B(`B.setDirty(true); document.querySelector('#tabs .rail-home').click(); true`);
       check(await until(`!!document.querySelector('.dlg-foot')`, 4000) && /salvar as altera/i.test(await js('document.body.innerText')), 'logo com alterações pergunta se deseja salvar');

@@ -21,6 +21,7 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const DEFAULTS = { engine: 'api', model: 'claude-opus-5-5', effort: 'medium', showThinking: true, fallbacks: true, approve: false, maxTokens: 32000, instructions: { word: '', latex: '', sheet: '', slides: '', pdf: '' }, spent: 0 };
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
+let quickImpl = null; // preenchido por register(): uso pontual (ex.: tradução na Biblioteca) sem conversa
 module.exports = function register(ipcMain, getWin) {
   const dir = app.getPath('userData');
   const store = path.join(dir, 'claude.json');
@@ -85,6 +86,13 @@ module.exports = function register(ipcMain, getWin) {
     if (recheck || !profileChecked) { await readProfile(); profileChecked = true; }
     const d = load();
     return { ...d, keySource: keySource(), keyMask: mask(apiKey()), profile, canLogin: fs.existsSync(antPath), loggingIn: !!login, canEncrypt: safeStorage.isEncryptionAvailable(), models: MODELS, efforts: EFFORTS };
+  };
+  quickImpl = {
+    available: async () => { if (!profileChecked) { await readProfile(); profileChecked = true; } return !!keySource(); },
+    ask: async ({ system, prompt, maxTokens = 1024 }) => {
+      const r = await getClient().messages.create({ model: 'claude-haiku-5-5', max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] });
+      return r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    },
   };
   const freePort = () => new Promise((resolve, reject) => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); }); srv.on('error', reject); });
   // abre o navegador na página de login da Anthropic; o navegador volta para o app sozinho (localhost)
@@ -350,3 +358,4 @@ module.exports = function register(ipcMain, getWin) {
     return e?.message || String(e);
   }
 };
+module.exports.quick = { available: async () => !!quickImpl && quickImpl.available(), ask: (a) => quickImpl.ask(a) };

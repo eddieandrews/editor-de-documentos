@@ -34,6 +34,7 @@ import { createPalette } from './palette.js';
 import { shellCss } from './shell.css.js';
 import { homeButton, homeItem, homeCss, railKeys } from './home.js';
 import { initUpdateNotice, updateCommands, addHelpButton } from '../update/notice.js';
+import { libraryRailItem, setupLibrary, libraryCommands } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const CMD_SEL = 'button[data-act], button[data-menu], input[type=checkbox], .combo > input, .spin > input, select, button.stylepick';
@@ -77,6 +78,7 @@ function buildRail() {
     (t.dataset.pos === 'bottom' ? bottom : t.classList.contains('ctx') ? ctx : main).appendChild(t);
   }
   bottom.prepend(homeItem(goHome)); // "Início": primeiro item do grupo de baixo, igual em todos os modos
+  bottom.appendChild(libraryRailItem()); // "Biblioteca": painel de referências, igual em todos os modos
   // atalho para a paleta de cores (cada modo continua tendo "Paleta de cores" na gaveta Arquivo)
   const pal = document.createElement('button');
   pal.className = 'rail-item rail-pal'; pal.type = 'button'; pal.title = 'Paleta de cores do aplicativo';
@@ -258,8 +260,9 @@ export function initShell(opts = {}) {
   normalize();
   buildDrawer();
   hydrateIcons(document.body);
-  palette = createPalette({ id: cfg.id || 'app', collect: () => [...collectCommands(), ...updateCommands()], onText: cfg.onSearchText });
+  palette = createPalette({ id: cfg.id || 'app', collect: () => [...collectCommands(), ...libraryCommands(), ...updateCommands()], onText: cfg.onSearchText });
   initUpdateNotice();
+  setupLibrary(cfg.library, cfg.id);
   document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('[data-shell="palette"]')) palette.open(); });
   // Ctrl+K em captura, antes dos atalhos do modo; com a paleta aberta, só ela recebe as teclas de navegação
   window.addEventListener('keydown', (e) => {

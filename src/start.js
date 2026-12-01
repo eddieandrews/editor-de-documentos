@@ -29,7 +29,11 @@ const fmtDate = (t) => (t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'sh
 
 async function loadItems(t) {
   let list = [];
-  if (t.id === 'latex') {
+  if (t.id === 'library') {
+    try {
+      list = (await window.api.library.projects()).map((p) => ({ path: p.id, name: `${p.emoji ? p.emoji + ' ' : ''}${p.name}`, dir: `${p.itemCount} ${p.itemCount === 1 ? 'referência' : 'referências'}${p.documents?.length ? ` · ${p.documents.length} ${p.documents.length === 1 ? 'documento' : 'documentos'}` : ''}`, mtime: p.modifiedAt || p.createdAt }));
+    } catch { list = []; }
+  } else if (t.id === 'latex') {
     const r = await call('start:latex-list');
     list = (r.ok ? r.value : []).map((p) => ({ path: p.root, name: p.name, dir: p.root.replace(/[\\/][^\\/]*$/, ''), mtime: p.mtime, canForget: p.recent }));
   } else {
@@ -52,7 +56,7 @@ function render() {
   const rows = items.filter((i) => !q || `${i.name} ${i.dir}`.toLowerCase().includes(q));
   const ic = iconHtml(tool);
   const rec = q ? '' : drafts.map((d) => `<div class="pj rec" data-recover="1" tabindex="0">${ic}<div class="tx"><div class="nm">${esc(d.name)}</div><small>${esc(d.sub)}</small></div></div>`).join('');
-  $('pjGrid').innerHTML = rec + rows.map((i) => `<div class="pj" data-path="${esc(i.path)}" tabindex="0" title="${esc(i.path)}">${ic}<div class="tx"><div class="nm">${esc(i.name)}</div><small>${esc(i.dir)}</small><small>Modificado: ${esc(fmtDate(i.mtime))}</small></div><button class="mn" data-menu="1" title="Mais opções" aria-label="Mais opções"><i data-icon="more"></i></button></div>`).join('')
+  $('pjGrid').innerHTML = rec + rows.map((i) => `<div class="pj" data-path="${esc(i.path)}" tabindex="0" title="${esc(tool.id === 'library' ? i.name : i.path)}">${ic}<div class="tx"><div class="nm">${esc(i.name)}</div><small>${esc(i.dir)}</small><small>Modificado: ${esc(fmtDate(i.mtime))}</small></div><button class="mn" data-menu="1" title="Mais opções" aria-label="Mais opções"><i data-icon="more"></i></button></div>`).join('')
     || `<div class="pj-empty">${q ? 'Nada encontrado.' : `Nenhum item recente. Use "Novo" ou "Abrir…".`}</div>`;
   hydrateIcons($('pjGrid'));
 }
@@ -95,6 +99,17 @@ async function forget(i) {
   render();
 }
 function askDelete(i) {
+  if (tool.id === 'library') {
+    dialog({
+      title: 'Excluir projeto', width: 440,
+      body: `<div style="line-height:1.5"><b>${esc(i.name)}</b><br>O projeto será excluído; as referências continuam na Biblioteca.</div>`,
+      buttons: [
+        { label: 'Excluir', primary: true, run: async () => { try { await window.api.library.removeProject({ id: i.path }); } catch (e) { alertBox('Não foi possível excluir', e.message); return; } items = items.filter((x) => x !== i); render(); } },
+        { label: 'Cancelar', cancel: true },
+      ],
+    });
+    return;
+  }
   const what = tool.id === 'latex' ? 'A pasta inteira do projeto' : 'O arquivo';
   dialog({
     title: 'Excluir', width: 440,
@@ -112,7 +127,7 @@ function askDelete(i) {
 function itemMenu(anchor, i, pos) {
   menu(anchor, [
     { label: 'Abrir', run: () => openItem(i) },
-    { label: 'Mostrar na pasta', run: () => call('start:reveal', { path: i.path }) },
+    tool.id === 'library' ? null : { label: 'Mostrar na pasta', run: () => call('start:reveal', { path: i.path }) },
     i.canForget ? { label: 'Remover da lista', run: () => forget(i) } : null,
     '-',
     { label: 'Excluir…', run: () => askDelete(i) },

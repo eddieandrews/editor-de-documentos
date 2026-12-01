@@ -24,6 +24,7 @@ export const APPS = [
   { id: 'slides', nome: 'Apresentações' },
   { id: 'pdf', nome: 'PDF' },
   { id: 'board', nome: 'Quadro' },
+  { id: 'library', nome: 'Biblioteca' },
   { id: 'latex', nome: 'LaTeX' },
   { id: 'claude', nome: 'Claude' },
 ];
@@ -76,9 +77,9 @@ const build = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k
 
 // Cereja (padrão): a cor de marca de cada ferramenta (src/logos.js). Claude mantém o terracota da marca dele;
 // "present" (apresentador) é um cereja mais viva.
-export const CEREJA = build({ word: BRAND.word, sheet: BRAND.sheet, slides: BRAND.slides, pdf: BRAND.pdf, latex: BRAND.latex, board: BRAND.board, claude: '#A95533', present: '#B52A3E' });
+export const CEREJA = build({ word: BRAND.word, sheet: BRAND.sheet, slides: BRAND.slides, pdf: BRAND.pdf, latex: BRAND.latex, board: BRAND.board, library: BRAND.library, claude: '#A95533', present: '#B52A3E' });
 // Tradicional: mesmos matizes, mais claros e vivos.
-export const TRADICIONAL = build({ word: '#12767F', sheet: '#4E8528', slides: '#AD6208', pdf: '#A4133C', latex: '#4F5FC0', board: '#8A46A0', claude: '#C4633F', present: '#C42F45' });
+export const TRADICIONAL = build({ word: '#12767F', sheet: '#4E8528', slides: '#AD6208', pdf: '#A4133C', latex: '#4F5FC0', board: '#8A46A0', library: '#2078BE', claude: '#C4633F', present: '#C42F45' });
 
 const vars = (p) => `--accent:${p.accent};--accent-dark:${p.dark};--accent-hover:${p.hover};--accent-soft:${p.soft};--accent-soft2:${p.soft2};--accent-mid:${p.mid};--accent-bd:${p.bd};--accent-rgb:${p.rgb};--accent-soft0:${p.soft0};`;
 // neutros comuns e quentes (os do PDF) em todos os modos; o matiz do app fica só no accent
@@ -94,7 +95,7 @@ function buildCss(id) {
 ${P} {
   ${vars(C.word)}${cer ? neutrals() + designTokens() : ''}
   --ico-blue:${C.word.accent}; --app-word:${C.word.accent}; --app-latex:${C.latex.accent}; --app-sheet:${C.sheet.accent}; --app-slides:${C.slides.accent}; --app-slides-soft:${C.slides.soft2};
-  --app-pdf:${C.pdf.accent}; --app-board:${C.board.accent}; --app-claude:${C.claude.accent}; --app-present:${C.present.accent};
+  --app-pdf:${C.pdf.accent}; --app-board:${C.board.accent}; --app-library:${C.library.accent}; --app-claude:${C.claude.accent}; --app-present:${C.present.accent};
   --blue:${C.word.accent}; --blue-dark:${C.word.dark}; --blue-bd:${C.word.bd}; --blue-soft:${C.word.soft}; --blue-soft2:${C.word.soft2}; --blue-rgb:${C.word.rgb};
   --cl-accent:${C.claude.accent}; --cl-accent-soft:${C.claude.soft}; --cl-ink:${C.claude.dark}; --cl-hover:${C.claude.hover}; --cl-mid:${C.claude.bd}; --cl-soft2:${C.claude.soft2}; --cl-soft0:${C.claude.soft0};
   --pr-accent:${C.claude.hover}; --pr-soft:${C.claude.mid};
@@ -102,6 +103,7 @@ ${P} {
 ${P} body.sheetmode { ${vars(C.sheet)}${nt} --grid-sel:rgba(${C.sheet.rgb},.12); --grid-hdr:${C.sheet.hdr}; --grid-hdr2:${C.sheet.hdr2}; }
 ${P} body.slidesmode { ${vars(C.slides)}${nt} --sl-sel:${C.slides.accent}; }
 ${P} body.latex { ${vars(C.latex)}${nt} }
+${P} body.librarymode { ${vars(C.library)}${nt} --canvas:${WARM.canvas}; }
 ${P} body.boardmode { ${vars(C.board)}${nt} --canvas:${WARM.canvas}; }
 ${P} body.pdfmode { --accent-soft0:${C.pdf.soft0}; --accent-mid:${C.pdf.mid}; --accent-bd:${C.pdf.bd}; --accent-rgb:${C.pdf.rgb}; --accent-hover:${C.pdf.hover}; }
 
@@ -136,6 +138,7 @@ ${P} .mode.app-present { ${vars(C.present)} }
 ${P} .mode:hover { box-shadow: 0 6px 20px rgba(var(--accent-rgb),.14), 0 0 0 1px var(--accent); }
 ${P} .mode.pdf-mode { ${vars(C.pdf)} }
 ${P} .mode.board-mode { ${vars(C.board)} }
+${P} .mode.app-library { ${vars(C.library)} }
 ${P} .st-nav { --app-board: #F6B33D; }
 ${cer ? designCss(P) : ''}`;
 }

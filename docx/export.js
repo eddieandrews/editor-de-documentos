@@ -3,6 +3,7 @@ const JSZip = require('jszip');
 const P = require('./parts');
 const { DEFAULT_PAGE, HIGHLIGHTS, cmToTw, hex } = require('./common');
 const { latexToOmml, encodeMeta } = require('./formula');
+const CIT = require('./citations');
 
 const esc = (s) =>
   String(s)
@@ -139,6 +140,32 @@ function formulaXml(attrs, ctx, display) {
   }
 }
 
+// campo complexo do Word: begin / instrução / separate / resultado / end
+const fieldXml = (code, result) => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${esc(code)} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${result}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+const htmlRuns = (html, marks = [], extra) => CIT.htmlToRuns(html).map((r) => textRun(r.text, [...marks, ...CIT.marksOf(r)], extra)).join('');
+// Citação: campo ADDIN CSL_CITATION (compatível com Mendeley/Zotero), com o texto formatado como resultado.
+function citationXml(attrs, marks, extra) {
+  const json = CIT.citationJson(attrs || {});
+  return fieldXml('ADDIN CSL_CITATION ' + JSON.stringify(json), htmlRuns(attrs.html || '', marks, extra) || textRun('[?]', marks, extra));
+}
+// Bibliografia: bloco com o campo ADDIN Mendeley Bibliography CSL_BIBLIOGRAPHY; o Editor guarda estilo e entradas na etiqueta.
+function bibliographyXml(node) {
+  const a = node.attrs || {};
+  const entries = Array.isArray(a.entries) ? a.entries : [];
+  const tag = 'bib:' + JSON.stringify({ s: a.style || '', t: a.title == null ? 'Referências' : a.title, h: a.hanging ? 1 : 0, e: entries });
+  const hang = a.hanging ? '<w:ind w:left="720" w:hanging="720"/>' : '';
+  const begin = '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ADDIN Mendeley Bibliography CSL_BIBLIOGRAPHY </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>';
+  const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  let body = '';
+  const title = a.title == null ? 'Referências' : a.title;
+  if (title) body += `<w:p><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr>${textRun(title, [{ type: 'bold' }, { type: 'textStyle', attrs: { fontSize: '16pt' } }])}</w:p>`;
+  const list = entries.length ? entries : [''];
+  list.forEach((html, i) => {
+    body += `<w:p><w:pPr><w:spacing w:after="120"/>${hang}</w:pPr>${i === 0 ? begin : ''}${htmlRuns(html)}${i === list.length - 1 ? end : ''}</w:p>`;
+  });
+  return `<w:sdt><w:sdtPr><w:alias w:val="Bibliografia"/><w:tag w:val="${esc(tag)}"/></w:sdtPr><w:sdtContent>${body}</w:sdtContent></w:sdt>`;
+}
+
 function inlines(nodes = [], ctx, extra = {}) {
   let out = '';
   let open = null;
@@ -160,6 +187,7 @@ function inlines(nodes = [], ctx, extra = {}) {
     else if (n.type === 'hardBreak') run = '<w:r><w:br/></w:r>';
     else if (n.type === 'image') run = imageRun(n, ctx, marks);
     else if (n.type === 'formula') run = formulaXml(n.attrs || {}, ctx, false);
+    else if (n.type === 'citation') run = citationXml(n.attrs || {}, marks, extra);
     const link = marks.find((m) => m.type === 'link');
     if (link && link.attrs && link.attrs.href && run) {
       const rid = ctx.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', link.attrs.href, true);
@@ -305,6 +333,7 @@ function blocks(nodes = [], ctx, o = {}) {
       case 'table': out += table(n, ctx); break;
       case 'formulaBlock': out += `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${formulaXml(n.attrs || {}, ctx, true)}</w:p>`; break;
       case 'toc': out += tocXml(n, ctx); break;
+      case 'bibliography': out += bibliographyXml(n); break;
       default: if (n.content) out += blocks(n.content, ctx, o);
     }
   }

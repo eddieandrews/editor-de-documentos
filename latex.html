@@ -135,7 +135,9 @@
         <div class="gbody">
           <div class="col">
             <button class="sm lbl" data-act="ref"><i data-icon="link"></i>Referência Cruzada</button>
-            <button class="sm lbl" data-act="cite"><i data-icon="wordCount"></i>Citação</button>
+            <button class="sm lbl" data-act="cite" title="Inserir cite{chave} a partir da Biblioteca de referências"><i data-icon="shCite"></i>Citação (Biblioteca)</button>
+            <button class="sm lbl" data-act="citeBib" title="Citar uma chave dos arquivos .bib do projeto"><i data-icon="wordCount"></i>Citação do .bib</button>
+            <button class="sm lbl" data-act="libPanel" title="Painel lateral da Biblioteca"><i data-icon="shLibrary"></i>Painel da Biblioteca</button>
             <button class="sm lbl" data-act="label"><i data-icon="pageNumber"></i>Rótulo</button>
           </div>
           <div class="col">
@@ -200,6 +202,17 @@
           </div>
         </div>
         <div class="glabel">Saída</div>
+      </div>
+      <div class="group" data-name="Biblioteca">
+        <div class="gbody">
+          <div class="col checks">
+            <label title="Mantém um arquivo .bib do projeto igual às referências escolhidas da Biblioteca"><input type="checkbox" id="bibSync"> Sincronizar .bib com a Biblioteca</label>
+            <label>Arquivo: <input type="text" id="bibFile" value="referencias.bib" style="width:130px"></label>
+            <label>Conteúdo: <select id="bibScope"><option value="cited">Só as referências citadas</option><option value="project">Projeto da Biblioteca ligado a este projeto</option><option value="all">Toda a Biblioteca</option></select></label>
+          </div>
+          <button class="big" data-act="bibSyncNow" title="Gravar o .bib agora"><i data-icon="redo" class="i32"></i><span>Sincronizar<br>agora</span></button>
+        </div>
+        <div class="glabel">Biblioteca</div>
       </div>
       <div class="group">
         <div class="gbody">

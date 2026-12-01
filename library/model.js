@@ -60,6 +60,11 @@ function cleanAnnotation(a, now) {
     comment: a.comment || '',
     createdAt: a.createdAt || now,
     modifiedAt: a.modifiedAt || a.createdAt || now,
+    ...(a.category ? { category: String(a.category) } : {}),
+    ...(Array.isArray(a.points) ? { points: a.points } : {}), // ink: [[{x,y}...]...] em frações da página
+    ...(a.width ? { width: Number(a.width) } : {}),
+    ...(a.image ? { image: String(a.image) } : {}), // area: miniatura (data URL JPEG)
+    ...(a.card && typeof a.card === 'object' ? { card: a.card } : {}), // flashcard (Estudo): { front, due, interval, ease, reps, lapses, last }
   };
 }
 

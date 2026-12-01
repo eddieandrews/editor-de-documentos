@@ -48,6 +48,16 @@ export const TOOLS = [
     novo: [{ label: 'Quadro em branco', payload: {} }],
     abrir: { action: 'open' }, openItem: (p) => ({ open: p }),
   },
+  {
+    id: 'library', nome: 'Biblioteca', icon: 'libraryApp', mode: 'library', cor: 'var(--app-library, #1A6FB0)',
+    desc: 'Reúna artigos, livros e PDFs, organize em projetos e coleções, leia, anote e cite em qualquer estilo.',
+    item: 'Projeto', projectsOf: 'library',
+    novo: [
+      { label: 'Novo projeto', payload: { action: 'new-project' } },
+      { label: 'Adicionar referência', payload: { action: 'add' } },
+    ],
+    abrir: { action: 'open' }, abrirLabel: 'Abrir a Biblioteca', openItem: (p) => ({ project: p }),
+  },
 ];
 
 export const iconHtml = (t) => `<i data-icon="${t.icon}"></i>`;

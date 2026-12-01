@@ -6,6 +6,9 @@ const root = path.join(__dirname, '..');
 // dados do pdf.js (mapas de caracteres, fontes padrão, decodificadores wasm de JPEG 2000/JBIG2 e perfis ICC)
 const fs = require('fs');
 for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) fs.cpSync(path.join(root, 'node_modules/pdfjs-dist', d), path.join(root, 'pdfjs', d), { recursive: true });
+// pdf.js para o processo principal (extração de DOI/título de PDFs importados na Biblioteca; library/pdfmeta.js)
+fs.mkdirSync(path.join(root, 'pdfjs/lib'), { recursive: true });
+for (const f of ['pdf.mjs', 'pdf.worker.mjs']) fs.copyFileSync(path.join(root, 'node_modules/pdfjs-dist/legacy/build', f), path.join(root, 'pdfjs/lib', f));
 // editor de fórmulas: CSS do KaTeX com as fontes woff2 embutidas (data URL) para funcionar offline/empacotado
 {
   const kd = path.join(root, 'node_modules/katex/dist');
@@ -22,6 +25,8 @@ for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) fs.cpSync(path.join
   fs.writeFileSync(path.join(root, 'katex/katex.min.css'), css);
 }
 const common = { bundle: true, target: 'chrome130', logLevel: 'warning', absWorkingDir: root, legalComments: 'none' };
+// Biblioteca: o leitor (src/library/reader) e as telas de estudo são de outro módulo; se ainda não existirem, usa-se um substituto inofensivo
+const optional = (alias, rel, stub) => ({ name: 'opt-' + alias, setup(b) { b.onResolve({ filter: new RegExp(`^@${alias}$`) }, () => ({ path: path.join(root, fs.existsSync(path.join(root, rel)) ? rel : stub) })); } });
 Promise.all([
   esbuild.build({ ...common, entryPoints: ['src/renderer.js'], outfile: 'renderer.bundle.js' }),
   esbuild.build({ ...common, entryPoints: ['src/start.js'], outfile: 'start.bundle.js' }),
@@ -32,4 +37,6 @@ Promise.all([
   esbuild.build({ ...common, entryPoints: ['src/slides/show.js'], outfile: 'show.bundle.js' }),
   esbuild.build({ ...common, entryPoints: ['src/pdf/main.js'], outfile: 'pdf.bundle.js' }),
   esbuild.build({ ...common, entryPoints: ['src/board/main.js'], outfile: 'board.bundle.js' }),
+  esbuild.build({ ...common, entryPoints: ['src/library/main.js'], outfile: 'library.bundle.js', plugins: [optional('reader', 'src/library/reader/index.js', 'src/library/readerStub.js'), optional('study', 'src/library/reader/study.js', 'src/library/studyStub.js')] }),
+  esbuild.build({ ...common, entryPoints: ['src/library/reader/host.js'], outfile: 'library-reader.bundle.js' }), // página de teste do leitor/estudo (smoke library-reader)
 ]).catch(() => process.exit(1));

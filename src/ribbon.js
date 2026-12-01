@@ -7,6 +7,7 @@ import { HIGHLIGHTS } from '../docx/common.js';
 import * as D from './dialogs.js';
 import * as P from './panels.js';
 import { extraActions, extraMenus, initExtras } from './extras.js';
+import { citeActions, citeMenus } from './citations.js';
 import { select as shellSelect } from './shell/shell.js';
 
 const ed = () => app.editor;
@@ -347,6 +348,7 @@ export const actions = {
   // ajuda
   shortcuts: () => D.shortcutsDialog(),
   ...extraActions,
+  ...citeActions,
   // tabela
   rowAbove: can((c) => c.addRowBefore()),
   rowBelow: can((c) => c.addRowAfter()),
@@ -414,6 +416,7 @@ const sameMargins = (a, b) => ['top', 'bottom', 'left', 'right'].every((k) => Ma
 
 export const menus = {
   ...extraMenus,
+  ...citeMenus,
   paste: (a) => menu(a, [
     { head: 'Opções de Colagem:' },
     { label: 'Manter Formatação Original', icon: 'paste', run: actions.paste },

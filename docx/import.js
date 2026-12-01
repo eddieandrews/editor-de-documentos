@@ -3,6 +3,7 @@ const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
 const { PAGE_SIZES, DEFAULT_PAGE, HIGHLIGHTS, twToCm } = require('./common');
 const { decodeMeta } = require('./formula');
+const CIT = require('./citations');
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -181,12 +182,16 @@ async function importDocx(buffer) {
         const fc = kid(el, 'fldChar');
         if (fc) {
           const t = attr(fc, 'fldCharType');
-          if (t === 'begin') state.field = 'code';
-          else if (t === 'separate') state.field = 'result';
-          else if (t === 'end') state.field = null;
+          if (t === 'begin') { state.field = 'code'; state.code = ''; }
+          else if (t === 'separate') {
+            state.field = 'result';
+            const f = CIT.parseFieldCode(state.code);
+            if (f && f.kind === 'citation') { out.push({ type: 'citation', attrs: CIT.citationAttrs(f.json) }); state.field = 'skip'; }
+          } else if (t === 'end') state.field = null;
           continue;
         }
-        if (state.field === 'code') continue;
+        if (state.field === 'code') { for (const c of kids(el, 'instrText')) state.code += c.textContent; continue; }
+        if (state.field === 'skip') continue;
         let marks = marksOf(kid(el, 'rPr'));
         if (link) marks = [...marks, { type: 'link', attrs: { href: link, target: '_blank' } }];
         if (activeComments.size) marks = [...marks, { type: 'comment', attrs: { id: [...activeComments][0] } }];
@@ -383,6 +388,9 @@ async function importDocx(buffer) {
       for (const c of kids(el)) {
         if (c.localName === 'sdt') {
           const tag = sdtTag(c);
+          if (tag && tag.startsWith('bib:')) {
+            try { elements.push({ bib: JSON.parse(tag.slice(4)) }); continue; } catch { /* segue como texto comum */ }
+          }
           if (tag && tag.startsWith('toc:')) {
             try { elements.push({ toc: JSON.parse(tag.slice(4)) }); continue; } catch { /* segue como texto comum */ }
           }
@@ -394,8 +402,39 @@ async function importDocx(buffer) {
     };
     collect(container);
 
+    // bibliografia de outro programa (Mendeley/Zotero): campo que atravessa vários parágrafos
+    let bibDepth = 0; let bibEntries = [];
+    const fieldInfo = (p) => {
+      const codes = deep(p, 'instrText').map((x) => x.textContent).join('');
+      let begins = 0; let ends = 0;
+      for (const fc of deep(p, 'fldChar')) { const ty = attr(fc, 'fldCharType'); if (ty === 'begin') begins++; else if (ty === 'end') ends++; }
+      return { codes, begins, ends };
+    };
+    const pText = (p) => deep(p, 't').map((x) => x.textContent).join('');
+    const esc2 = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const pushForeignBib = () => { out.push({ type: 'bibliography', attrs: { style: '', title: '', hanging: false, entries: bibEntries.filter(Boolean).map(esc2) } }); bibEntries = []; };
     for (const el of elements) {
-      if (el.toc) {
+      if (bibDepth > 0 && el.localName === 'p') {
+        const f = fieldInfo(el);
+        bibEntries.push(pText(el));
+        bibDepth += f.begins - f.ends;
+        if (bibDepth <= 0) { bibDepth = 0; flushList(); flushCode(); pushForeignBib(); }
+        continue;
+      }
+      if (el.localName === 'p' && !el.toc && !el.bib) {
+        const f = fieldInfo(el);
+        if (f.begins && /CSL_BIBLIOGRAPHY|ZOTERO_BIBL|Mendeley Bibliography/i.test(f.codes) && !/CSL_CITATION/.test(f.codes)) {
+          flushList(); flushCode();
+          bibEntries = [pText(el)];
+          bibDepth = f.begins - f.ends;
+          if (bibDepth <= 0) { bibDepth = 0; pushForeignBib(); }
+          continue;
+        }
+      }
+      if (el.bib) {
+        flushList(); flushCode();
+        out.push({ type: 'bibliography', attrs: { style: el.bib.s || '', title: el.bib.t == null ? 'Referências' : el.bib.t, hanging: !!el.bib.h, entries: Array.isArray(el.bib.e) ? el.bib.e : [] } });
+      } else if (el.toc) {
         flushList(); flushCode();
         out.push({ type: 'toc', attrs: { entries: el.toc.map((e, i) => ({ text: e.t, level: e.l || 1, page: e.p || 1, idx: i })) } });
       } else if (el.localName === 'p') {

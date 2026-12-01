@@ -44,8 +44,21 @@ function fallbackText(buf, maxChars = 60000) {
   return parts.join('\n');
 }
 
+// pdf.js para o processo principal: no app empacotado o node_modules de desenvolvimento não existe; scripts/build.js copia
+// legacy/build/pdf.mjs + pdf.worker.mjs para pdfjs/lib/ (descompactados do asar: asarUnpack em package.json).
+let pdfjsPromise = null;
+function loadPdfjs() {
+  if (pdfjsPromise) return pdfjsPromise;
+  const { pathToFileURL } = require('url');
+  const path = require('path');
+  const local = path.join(__dirname, '..', 'pdfjs', 'lib', 'pdf.mjs').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+  pdfjsPromise = (fs.existsSync(local) ? import(pathToFileURL(local).href) : import('pdfjs-dist/legacy/build/pdf.mjs'))
+    .catch(() => import('pdfjs-dist/legacy/build/pdf.mjs'));
+  return pdfjsPromise;
+}
+
 async function pdfjsText(buf, pages) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdfjs = await loadPdfjs();
   const loading = pdfjs.getDocument({ data: new Uint8Array(buf), useSystemFonts: false, isEvalSupported: false, verbosity: 0, disableFontFace: true });
   const doc = await loading.promise;
   const out = [];

@@ -22,6 +22,15 @@ const $ = (id) => document.getElementById(id);
 // shell visual (menu lateral, cabeçalho, barra de ferramentas, gaveta Arquivo, Ctrl+K): ver src/shell/shell.js
 initShell({
   id: 'slides', defaultTab: 'home',
+  library: {
+    kind: 'pptx', getPath: () => S.path, getTitle: () => S.name,
+    insertRef: (_items, texts) => {
+      const t = themeOf(deck);
+      const html = texts.map((l) => `<p>${esc(l)}</p>`).join('');
+      addElement(textEl({ ...center(Math.min(deck.size.w * 0.8, 640), 40 + texts.length * 44), html, font: t.fontBody, color: t.text, fontSize: 16 }));
+    },
+    leave: async (mode, payload) => { if (await confirmDiscard()) { window.api.setDirty(false); window.api.switchMode(mode, payload || {}); } },
+  },
   onFile: (pane) => openBackstage(pane || 'home'),
   onSearchText: (q) => { lastFind = q; if (!findNext(q, false)) flash(`"${q}" não foi encontrado.`); },
 });

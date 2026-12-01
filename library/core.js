@@ -366,14 +366,14 @@ class Library extends EventEmitter {
     this._sync();
     const name = String(a.name || '').trim();
     if (!name) throw new Error('Informe o nome do projeto.');
-    const p = { id: model.newId('pr'), name, description: a.description || '', color: a.color || '', collections: asArray(a.collections), documents: [], createdAt: Date.now(), modifiedAt: Date.now() };
+    const p = { id: model.newId('pr'), name, description: a.description || '', color: a.color || '', emoji: a.emoji || '', deadline: a.deadline || '', collections: asArray(a.collections), documents: [], createdAt: Date.now(), modifiedAt: Date.now() };
     this.data.projects.push(p);
     this._commit('projects', [p.id]);
     return p;
   }
   updateProject(a = {}) {
     const p = this._project(a.id);
-    for (const k of ['name', 'description', 'color']) if (a[k] !== undefined) p[k] = String(a[k]);
+    for (const k of ['name', 'description', 'color', 'emoji', 'deadline']) if (a[k] !== undefined) p[k] = String(a[k]);
     if (a.collections) p.collections = [...new Set(a.collections)];
     p.modifiedAt = Date.now();
     this._commit('projects', [p.id]);
@@ -551,6 +551,13 @@ class Library extends EventEmitter {
   }
   async searchCandidates(a = {}) {
     const list = await resolvers.searchCandidates(arg(a, 'query').query, { limit: a.limit || 8 });
+    return list.map((c) => { const dup = model.findDuplicate(this.data.items, model.normalizeItem(c.item)); return { ...c, duplicateId: dup ? dup.id : null }; });
+  }
+  // a: { id, kind: 'related' (padrão) | 'references', limit } -> [{ item, source, sources[], duplicateId }]
+  async relatedWorks(a = {}) {
+    const it = this._need(a.id);
+    const ext = it.ext || {};
+    const list = await resolvers.worksByOpenAlexIds(a.kind === 'references' ? ext.referencedWorks : ext.relatedWorks, { limit: a.limit || 25 });
     return list.map((c) => { const dup = model.findDuplicate(this.data.items, model.normalizeItem(c.item)); return { ...c, duplicateId: dup ? dup.id : null }; });
   }
   async enrich(a = {}) {

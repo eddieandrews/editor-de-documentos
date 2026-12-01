@@ -270,6 +270,11 @@ buildRail($('#tabs'), {
 });
 initLiteShell({
   id: 'board',
+  library: {
+    kind: 'quadro', getPath: () => B.path || null, getTitle: () => (B.doc && B.doc.name) || '',
+    insertRef: (_items, texts) => { B.insertText(texts.join('\n\n')); },
+    leave: async (mode, payload) => { if (!(await B.confirmDiscard())) return; window.api.setDirty(false); window.api.switchMode(mode, payload || {}); },
+  },
   collect: () => [
     ...collectButtons($('#quickbar'), 'Desenhar', { sel: 'button[data-tool], button[data-act=insertImage], button[data-menu=bg]' }),
     ...collectButtons($('#quickbar'), 'Exibir', { sel: 'button[data-act], button[data-menu=zoom]', skip: (b) => b.dataset.act === 'insertImage' }),

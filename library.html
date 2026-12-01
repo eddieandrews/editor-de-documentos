@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; frame-src 'self' blob: data:; object-src 'self' blob: data:">
+<title>Biblioteca</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body class="librarymode">
+<div id="app">
+  <header id="titlebar">
+    <i class="app-icon" data-icon="libraryApp"></i>
+    <div class="tb-doc">
+      <span id="doctitle" contenteditable="false">Biblioteca</span>
+      <span id="saveState" class="save-state" data-state="saved">Pronta</span>
+    </div>
+    <button class="cmd-field" id="cmdOpen" data-shell="palette" title="Buscar comandos (Ctrl+K)"><i data-icon="search"></i><span>Buscar comandos</span><kbd class="k">Ctrl+K</kbd></button>
+    <div class="tb-actions">
+      <button class="tb-present" data-act="import" title="Importar PDFs, BibTeX, RIS ou CSL-JSON"><i data-icon="lbImport"></i>Importar</button>
+      <button class="tb-primary" data-act="add" title="Adicionar referência (Ctrl+N)"><i data-icon="plus"></i>Adicionar</button>
+    </div>
+    <div class="tb-right"></div>
+  </header>
+
+  <nav id="tabs" aria-label="Seções da Biblioteca"></nav>
+
+  <div id="ribbon" class="lb-bar" aria-label="Ferramentas"></div>
+
+  <main id="main"></main>
+
+  <footer id="statusbar">
+    <span id="sbInfo"></span>
+    <span class="grow"></span>
+    <span id="sbMsg"></span>
+  </footer>
+</div>
+
+<div id="backstage" hidden></div>
+<div id="dropveil" hidden><div><i data-icon="lbImport"></i><b>Solte para adicionar à Biblioteca</b><span>PDFs, BibTeX (.bib), RIS e CSL-JSON</span></div></div>
+<div id="layer"></div>
+<div id="toasts"></div>
+<script src="library.bundle.js"></script>
+</body>
+</html>

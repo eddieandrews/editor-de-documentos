@@ -1,4 +1,5 @@
 // Faixa de opções, menus, diálogos, GitHub, histórico, busca e tela Arquivo do modo LaTeX.
+import { citeDialog, syncBib } from './library.js';
 import { openSearchPanel } from '@codemirror/search';
 import { toggleComment, indentMore, indentLess, undo, redo } from '@codemirror/commands';
 import { foldCode, unfoldCode } from '@codemirror/language';
@@ -67,7 +68,10 @@ export const actions = {
   symbols: () => symbolsDialog(),
   figure: () => figureDialog(),
   ref: () => pickDialog('Referência Cruzada', 'Rótulos encontrados no projeto', S.symbols.labels.map((l) => ({ value: l, label: l, sub: l.split(':')[0] })), (v, d) => ed().insert(`${d.$('#pk-kind').value}{${v}}`), '<label>Comando: <select id="pk-kind"><option>\\ref</option><option>\\eqref</option><option>\\pageref</option><option>\\autoref</option></select></label>'),
-  cite: () => pickDialog('Citação', 'Referências dos arquivos .bib do projeto', S.symbols.cites.map((c) => ({ value: c.key, label: c.key, sub: [c.author, c.title].filter(Boolean).join(' — ') })), (v, d) => ed().insert(`${d.$('#pk-kind').value}{${v}}`), '<label>Comando: <select id="pk-kind"><option>\\cite</option><option>\\citep</option><option>\\citet</option><option>\\parencite</option><option>\\textcite</option></select></label>', true),
+  cite: () => citeDialog(),
+  bibSyncNow: () => syncBib({ manual: true, quiet: false }),
+  libPanel: () => document.querySelector('#tabs [data-lib-toggle]')?.click(),
+  citeBib: () => pickDialog('Citação (.bib do projeto)', 'Referências dos arquivos .bib do projeto', S.symbols.cites.map((c) => ({ value: c.key, label: c.key, sub: [c.author, c.title].filter(Boolean).join(' — ') })), (v, d) => ed().insert(`${d.$('#pk-kind').value}{${v}}`), '<label>Comando: <select id="pk-kind"><option>\\cite</option><option>\\citep</option><option>\\citet</option><option>\\parencite</option><option>\\textcite</option></select></label>', true),
   label: () => textDialog('Rótulo', 'Nome do rótulo (ex.: sec:introducao, fig:grafico):', 'sec:', (v) => ed().insert(`\\label{${v}}`)),
   footnote: W('\\footnote{', '}', 'nota'),
   href: () => textDialog('Link', 'Endereço (URL):', 'https://', (url) => ed().wrap(`\\href{${url}}{`, '}', 'texto do link')),
@@ -740,12 +744,13 @@ export function closeBackstage() {
   $('backstage').hidden = true;
   ed().view.focus();
 }
-const tile = (act, title, sub, glyph) => `<button class="bs-tile" data-do="${act}"><div class="thumb" style="flex-direction:column;gap:8px">${glyph}<small style="color:#616161;padding:0 10px;text-align:center">${sub}</small></div><span>${title}</span></button>`;
-const TEX = '<i data-icon="latexApp" style="width:52px;height:52px"></i>';
+// cartões compactos: ícone + título + descrição (sem a miniatura de página inteira)
+const tile = (act, title, sub, glyph) => `<button class="bs-tile bs-card" data-do="${act}"><span class="bc-ico">${glyph}</span><span class="bc-txt"><b>${title}</b><small>${sub}</small></span></button>`;
+const TEX = '<i data-icon="latexApp" style="width:30px;height:30px"></i>';
 async function showBs(pane) {
   document.querySelectorAll('#backstage [data-bs]').forEach((b) => b.classList.toggle('active', b.dataset.bs === pane));
   const c = $('bsContent');
-  const tiles = `<div class="bs-tiles">${tile('blank', 'Projeto em branco', 'main.tex com o básico', TEX)}${tile('example', 'Projeto de exemplo', 'Equações, tabela e bibliografia', TEX)}${tile('github', 'Importar do GitHub', 'Clonar um repositório', '<i data-icon="open" style="width:48px;height:48px"></i>')}${tile('zip', 'Enviar projeto', 'A partir de um .zip', '<i data-icon="rowAbove" style="width:48px;height:48px"></i>')}${tile('folder', 'Abrir pasta', 'Projeto que já está no PC', '<i data-icon="open" style="width:48px;height:48px"></i>')}</div>`;
+  const tiles = `<div class="bs-tiles">${tile('blank', 'Projeto em branco', 'main.tex com o básico', TEX)}${tile('example', 'Projeto de exemplo', 'Equações, tabela e bibliografia', TEX)}${tile('github', 'Importar do GitHub', 'Clonar um repositório', '<i data-icon="open" style="width:26px;height:26px"></i>')}${tile('zip', 'Enviar projeto', 'A partir de um .zip', '<i data-icon="rowAbove" style="width:26px;height:26px"></i>')}${tile('folder', 'Abrir pasta', 'Projeto que já está no PC', '<i data-icon="open" style="width:26px;height:26px"></i>')}</div>`;
   const recents = async () => {
     const list = await call('latex:recent').catch(() => []);
     return list.length ? list.map((r) => `<div class="bs-row" style="display:flex;gap:6px;align-items:center;width:min(700px,100%)"><button class="bs-big" data-root="${esc(r.root)}" style="flex:1;min-width:0"><i data-icon="latexApp" style="width:34px;height:34px;flex:none"></i><span><b>${esc(r.name)}</b><br><small style="color:#616161">${esc(r.root)}</small></span></button><button class="btn" data-del-root="${esc(r.root)}" data-del-name="${esc(r.name)}" title="Excluir este projeto (vai para a Lixeira)">Excluir</button></div>`).join('') : '<div style="color:#616161">Nenhum projeto recente.</div>';
