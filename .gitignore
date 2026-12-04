@@ -11,6 +11,9 @@ build/.icon-*
 bin/*.exe
 bin/ant
 
+# binários embutidos (Tectonic, MinGit, gh): baixe com "npm run fetch-vendor" (versões fixas em scripts/fetch-vendor.js)
+vendor/
+
 # lixo
 *.log
 0; done

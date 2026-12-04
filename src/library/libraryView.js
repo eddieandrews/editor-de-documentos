@@ -1,5 +1,5 @@
 // Tela "Biblioteca": árvore à esquerda, lista/grade ao centro e painel de detalhes à direita.
-import { menu, esc } from '../menu.js';
+import { menu, esc, closeMenu, menuOpenFor } from '../menu.js';
 import { hydrateIcons } from '../icons.js';
 import { S, api, safe, toast, ask, loadList, refresh, persist, getItem, emit, on } from './state.js';
 import { ic, norm, debounce, typeInfo, TYPES, STATUS, authorsShort, yearOf, venueOf, fmtDate, hasFile, progressOf, plural, initials, PROJECT_COLORS, $ } from './util.js';
@@ -508,6 +508,8 @@ function bindToolbar() {
     if (S.view !== 'library') return;
     const x = e.target.closest('[data-clearf]');
     if (x) { S.filters[x.dataset.clearf] = ''; reload(); return; }
+    const tg = e.target.closest('[data-filter], [data-lb="sort"], [data-lb="filters"], [data-lb="cols"], [data-lb="more"]');
+    if (tg && menuOpenFor(tg)) { closeMenu(); return; } // clicar de novo no botão do menu aberto fecha o menu
     const f = e.target.closest('[data-filter]');
     if (f) { filterMenu(f.dataset.filter, f); return; }
     const b = e.target.closest('[data-lb]');

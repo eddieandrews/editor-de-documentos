@@ -96,6 +96,18 @@ module.exports = (win) => {
       win.setSize(1500, 950);
       await run(`localStorage.clear(); document.fonts.ready.then(() => true)`);
       await wait(1200);
+
+      // ---------- conteúdo pela API do editor ----------
+      await run(`(() => {
+        const e = window.__editor;
+        e.commands.setContent('<p>Relatório</p><p>Subtítulo</p><h1>Introdução</h1><p>Texto normal com <strong>negrito</strong>, <em>itálico</em> e <s>tachado</s>.</p>');
+        e.chain().setTextSelection(2).setStyle('title').run();
+        e.chain().setTextSelection(13).setStyle('subtitle').run();
+        e.chain().focus('end').run();
+        return true;
+      })()`);
+      const html = await run('window.__editor.getHTML()');
+      check(html.includes('data-pstyle="title"') && html.includes('data-pstyle="subtitle"'), `estilos da galeria: ${html.slice(0, 200)}`);
       await shot('01-inicio');
 
       // ---------- aviso de atualização (versão falsa via UPDATE_MOCK; nada é baixado nem instalado) ----------
@@ -111,18 +123,6 @@ module.exports = (win) => {
       check(await until(`!!document.querySelector('.dialog') && document.querySelector('.dialog').textContent.includes('99.0.0')`, 4000), 'Verificar atualizações não mostrou a versão disponível');
       await run(`[...document.querySelectorAll('.dlg-foot .btn')].find((b) => b.textContent === 'Depois').click(); true`);
       await wait(150);
-
-      // ---------- conteúdo pela API do editor ----------
-      await run(`(() => {
-        const e = window.__editor;
-        e.commands.setContent('<p>Relatório</p><p>Subtítulo</p><h1>Introdução</h1><p>Texto normal com <strong>negrito</strong>, <em>itálico</em> e <s>tachado</s>.</p>');
-        e.chain().setTextSelection(2).setStyle('title').run();
-        e.chain().setTextSelection(13).setStyle('subtitle').run();
-        e.chain().focus('end').run();
-        return true;
-      })()`);
-      const html = await run('window.__editor.getHTML()');
-      check(html.includes('data-pstyle="title"') && html.includes('data-pstyle="subtitle"'), `estilos da galeria: ${html.slice(0, 200)}`);
 
       // ---------- ações da faixa via cliques reais ----------
       const click = (sel) => run(`(() => { const b = document.querySelector('${sel}'); if (!b) return false; b.click(); return true; })()`);
@@ -475,6 +475,26 @@ module.exports = (win) => {
         check(await run(`window.__editor.getText().includes('Parágrafo 70') && window.__app.page.header === 'Novo cabeçalho'`), 'reabrir o arquivo salvo');
       }
 
+      // imagem SVG (ex.: colada da web) vira PNG ao salvar em .docx, e edição durante o salvamento mantém "alterações não salvas"
+      {
+        await run(`window.__keep = window.__editor.getJSON(); true`);
+        await run(`window.__editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { src: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="red"/></svg>'), width: 40 } }] }] }); true`);
+        await run(`window.__editor.chain().focus('end').insertContent([{ type: 'text', text: ' com nota' }, { type: 'footnote', attrs: { text: 'Texto da nota' } }]).run(); true`);
+        await wait(200);
+        check(await run(`document.querySelectorAll('.ProseMirror .fn-ref').length === 1 && /Texto da nota/.test(document.querySelector('.ProseMirror .fn-list')?.textContent || '')`), 'nota de rodapé não apareceu');
+        if (fs.existsSync(saved)) fs.unlinkSync(saved);
+        await run(`window.__editor.commands.focus(); true`);
+        await key('B');
+        for (let t = 0; t < 40 && !fs.existsSync(saved); t++) await wait(100);
+        await wait(400);
+        const zi = await require('jszip').loadAsync(fs.readFileSync(saved));
+        check(!!zi.file('word/footnotes.xml'), 'footnotes.xml ausente ao salvar');
+        check(Object.keys(zi.files).some((f) => /^word\/media\/image\d+\.png$/.test(f)), 'imagem SVG não foi convertida em PNG ao salvar');
+        check(await run(`window.__app.dirty === false`), 'documento deveria estar salvo');
+        await run(`window.__editor.commands.setContent(window.__keep); true`);
+        await wait(300);
+      }
+
       // ---------- Salvamento Automático ----------
       await run(`document.getElementById('autosave').click(); true`);
       check(await until(`document.getElementById('autosave').getAttribute('aria-checked') === 'true'`, 5000), 'Salvamento Automático não ligou');
@@ -569,6 +589,26 @@ module.exports = (win) => {
         await run(`window.__editor.commands.selectAll(); true`);
         await click('[data-panel="refs"] [data-act="citeUnlink"]');
         check(await run(`document.querySelectorAll('.ProseMirror .cite').length === 0 && /Foo/.test(document.querySelector('.ProseMirror').textContent)`), 'converter em texto simples falhou');
+        // desempenho: documento grande com muitas citações converte rápido (já foi visto levando ~20 s)
+        {
+          const t0 = Date.now();
+          await run(`(() => { const it = { id: 'P1', type: 'book', title: 'Livro de Perf', author: [{ family: 'Perf', given: 'P' }], issued: { 'date-parts': [[2020]] } }; const para = (i) => ({ type: 'paragraph', content: [{ type: 'text', text: 'Parágrafo ' + i + ' com texto de enchimento para ocupar linhas no documento. ' }, { type: 'citation', attrs: { items: [{ id: 'P1', citeKey: '', item: it, locator: '', label: 'page', prefix: '', suffix: '', suppress: false }], html: '(PERF, 2020)', style: 'abnt', cid: 'c' + i } }, { type: 'text', text: ' fim.' }] }); window.__editor.commands.setContent({ type: 'doc', content: Array.from({ length: 400 }, (_, i) => para(i)) }); return true; })()`);
+          await wait(200);
+          const tr0 = Date.now();
+          await run(`window.__cite.renderAll(undefined, { force: true }).then(() => true)`);
+          const renderMs = Date.now() - tr0;
+          const tu0 = Date.now();
+          await run(`window.__cite.updateFromLibrary().then(() => true)`);
+          const updMs = Date.now() - tu0;
+          const tc = Date.now();
+          await run(`window.__editor.commands.selectAll(); true`);
+          await click('[data-panel="refs"] [data-act="citeUnlink"]');
+          const convMs = Date.now() - tc;
+          check(await run(`document.querySelectorAll('.ProseMirror .cite').length === 0`), 'converter 400 citações falhou');
+          console.log(`perf: setContent ${tc - t0}ms, formatar 400 citações ${renderMs}ms, atualizar da Biblioteca ${updMs}ms, converter ${convMs}ms`);
+          check(renderMs < 5000 && updMs < 5000, `citações lentas: formatar ${renderMs} ms, atualizar ${updMs} ms`);
+          check(convMs < 4000, `Converter citações demorou ${convMs} ms`);
+        }
         // painel lateral da Biblioteca
         await click('#tabs [data-lib-toggle]');
         check(await until(`!!document.querySelector('#libpanel:not([hidden]) .lbp-card')`, 5000), 'painel da Biblioteca sem cartões');

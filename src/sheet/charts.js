@@ -15,8 +15,26 @@ export function createCharts(layer, book, grid, hooks) {
   let selected = null;
 
   // monta séries a partir do intervalo: 1ª linha = nomes das séries (se for texto), 1ª coluna = categorias
+  // gráfico vindo de um .xlsx: séries com referências (valores ao vivo da planilha) e o último valor salvo como reserva
+  function resolve(ref, cache, host) {
+    const m = /^(?:'((?:[^']|'')+)'|([^'!]+))!(.+)$/.exec(String(ref || '').replace(/\$/g, '').replace(/^=/, ''));
+    const g = m && parseRange(m[3]);
+    const idx = m ? book.sheets.findIndex((s) => s.name.toLowerCase() === (m[1] ? m[1].replace(/''/g, "'") : m[2]).toLowerCase()) : -1;
+    if (!g || idx < 0) return cache || [];
+    const out = [];
+    for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) out.push(book.value(r, c, idx));
+    return out;
+  }
+  function seriesData(def) {
+    const txt = (v) => (v === null || v === undefined || typeof v === 'object' ? '' : String(v));
+    const first = def.series[0];
+    const labels = (first.cat ? resolve(first.cat.f, first.cat.cache) : first.val.cache.map((_, i) => i + 1)).map((v, i) => (v === null || v === undefined ? String(i + 1) : txt(v)));
+    const sets = def.series.map((s, i) => ({ label: s.nameRef ? txt(resolve(s.nameRef, [s.name])[0]) || s.name : s.name || `Série${i + 1}`, color: s.color, data: resolve(s.val.f, s.val.cache).map(num) }));
+    return { labels, sets };
+  }
   function dataOf(def) {
-    const g = parseRange(def.range);
+    if (def.series?.length && def.range === def.seriesRange) return seriesData(def);
+    const g = def.range ? parseRange(def.range) : null;
     if (!g) return { labels: [], sets: [] };
     const sheetIdx = def.sheet ?? book.active;
     const val = (r, c) => book.value(r, c, sheetIdx);
@@ -44,8 +62,8 @@ export function createCharts(layer, book, grid, hooks) {
     const datasets = (pie ? sets.slice(0, 1) : sets).map((s, i) => ({
       label: s.label,
       data: t === 'scatter' ? s.data.map((y, k) => ({ x: num(+labels[k]) ?? k + 1, y })) : s.data,
-      backgroundColor: pie ? labels.map((_, k) => PALETTE[k % PALETTE.length]) : t === 'area' ? `${PALETTE[i % 10]}66` : PALETTE[i % 10],
-      borderColor: pie ? '#fff' : PALETTE[i % 10],
+      backgroundColor: pie ? labels.map((_, k) => PALETTE[k % PALETTE.length]) : t === 'area' ? `${s.color || PALETTE[i % 10]}66` : s.color || PALETTE[i % 10],
+      borderColor: pie ? '#fff' : s.color || PALETTE[i % 10],
       borderWidth: pie ? 2 : t === 'line' || t === 'area' || t === 'scatter' ? 2.5 : 0,
       fill: t === 'area',
       tension: 0.15,
@@ -60,9 +78,9 @@ export function createCharts(layer, book, grid, hooks) {
         locale: 'pt-BR',
         plugins: {
           title: { display: !!def.title, text: def.title, font: { size: 16, weight: 'normal' }, color: '#333' },
-          legend: { display: pie || datasets.length > 1, position: 'bottom' },
+          legend: { display: def.legend === undefined ? pie || datasets.length > 1 : !!def.legend, position: 'bottom' },
         },
-        scales: pie ? {} : { x: { grid: { display: t === 'bar' || t === 'scatter' } }, y: { beginAtZero: true, grid: { color: '#e6e6e6' } } },
+        scales: pie ? {} : { x: { stacked: !!def.stacked, grid: { display: t === 'bar' || t === 'scatter' } }, y: { stacked: !!def.stacked, beginAtZero: true, grid: { color: '#e6e6e6' } } },
       },
     };
   }
@@ -79,7 +97,23 @@ export function createCharts(layer, book, grid, hooks) {
     for (const [id, l] of live) if (!ids.has(id) || l.sheet !== book.active) { l.chart?.destroy(); l.el.remove(); live.delete(id); }
     for (const def of defs) {
       let l = live.get(def.id);
-      if (!l && def.kind === 'formula') {
+      if (!l && def.kind === 'shape') {
+        const el = document.createElement('div');
+        el.className = 'chart-box shape-box';
+        el.innerHTML = '<div class="shape-text"></div><span class="h se"></span>';
+        layer.appendChild(el);
+        l = { el, chart: null, key: '', sheet: book.active };
+        live.set(def.id, l);
+        bindDrag(def, el);
+      }
+      if (def.kind === 'shape') {
+        Object.assign(l.el.style, { background: def.fill || 'transparent', borderColor: def.line || 'transparent', borderRadius: /ellipse/.test(def.geom || '') ? '50%' : /roundRect/.test(def.geom || '') ? '10px' : '0', color: def.color || '#000', fontSize: `${(def.size || 11) * (96 / 72) * grid.zoom}px`, fontWeight: def.b ? 'bold' : 'normal', textAlign: def.h === 'ctr' ? 'center' : def.h === 'r' ? 'right' : 'left' });
+        l.el.firstChild.textContent = def.text || '';
+        l.el.classList.toggle('sel', selected === def.id);
+        place(def, l.el);
+        continue;
+      }
+      if (!l && (def.kind === 'formula' || def.kind === 'image')) {
         const el = document.createElement('div');
         el.className = 'chart-box formula-box';
         el.innerHTML = '<img draggable="false" alt=""><span class="h se"></span>';
@@ -87,9 +121,9 @@ export function createCharts(layer, book, grid, hooks) {
         l = { el, chart: null, key: '', sheet: book.active };
         live.set(def.id, l);
         bindDrag(def, el);
-        el.addEventListener('dblclick', () => hooks.onEdit?.(book.sheet.charts.find((d) => d.id === def.id)));
+        if (def.kind === 'formula') el.addEventListener('dblclick', () => hooks.onEdit?.(book.sheet.charts.find((d) => d.id === def.id)));
       }
-      if (def.kind === 'formula') {
+      if (def.kind === 'formula' || def.kind === 'image') {
         const im = l.el.querySelector('img');
         if (im.getAttribute('src') !== def.png) im.src = def.png;
         l.el.classList.toggle('sel', selected === def.id);
@@ -105,7 +139,7 @@ export function createCharts(layer, book, grid, hooks) {
         live.set(def.id, l);
         bindDrag(def, el);
       }
-      const k = JSON.stringify([def.type, def.range, def.title, def.byRow]);
+      const k = JSON.stringify([def.type, def.range, def.title, def.byRow, def.legend, def.stacked]);
       if (k !== l.key) { const cfg = config(def); l.chart.config.type = cfg.type; l.chart.data = cfg.data; l.chart.options = cfg.options; l.chart.update('none'); l.key = k; }
       l.el.classList.toggle('sel', selected === def.id);
       place(def, l.el);
@@ -130,7 +164,7 @@ export function createCharts(layer, book, grid, hooks) {
       const move = (ev) => {
         const dx = (ev.clientX - sx) / zm; const dy = (ev.clientY - sy) / zm;
         if (!handle) { def.x = Math.max(0, orig.x + dx); def.y = Math.max(0, orig.y + dy); }
-        else { if (def.kind === 'formula') { const w = Math.max(20, orig.w + dx); def.h = orig.h * (w / orig.w); def.w = w; } else { if (handle.includes('e')) def.w = Math.max(120, orig.w + dx); if (handle.includes('s')) def.h = Math.max(90, orig.h + dy); } }
+        else { if (def.kind === 'formula' || def.kind === 'image') { const w = Math.max(20, orig.w + dx); def.h = orig.h * (w / orig.w); def.w = w; } else { if (handle.includes('e')) def.w = Math.max(120, orig.w + dx); if (handle.includes('s')) def.h = Math.max(90, orig.h + dy); } }
         place(def, el);
       };
       const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); hooks.afterChange?.(); live.get(def.id)?.chart?.resize(); };
@@ -142,7 +176,7 @@ export function createCharts(layer, book, grid, hooks) {
     selected = id;
     for (const [k, l] of live) l.el.classList.toggle('sel', k === id);
     const d = id ? book.sheet.charts.find((x) => x.id === id) : null;
-    hooks.onSelect?.(d && d.kind === 'formula' ? null : d);
+    hooks.onSelect?.(d && (d.kind === 'formula' || d.kind === 'image' || d.kind === 'shape') ? null : d);
   }
 
   function add(type, range) {
@@ -156,7 +190,7 @@ export function createCharts(layer, book, grid, hooks) {
     return def;
   }
   // imagem de cada gráfico (para imprimir/PDF)
-  function images() { return [...live.values()].map((l) => (l.chart ? l.chart.toBase64Image('image/png', 1) : l.el.querySelector('img').src)); }
+  function images() { return [...live.values()].map((l) => (l.chart ? l.chart.toBase64Image('image/png', 1) : l.el.querySelector('img')?.src)).filter(Boolean); }
 
   function addFormula(r) {
     const def = { id: `fx${Date.now().toString(36)}`, kind: 'formula', png: r.png, formula: { latex: r.latex, display: r.display, color: r.color, size: r.size }, x: 40, y: 40, w: r.width, h: r.height, fw: r.width };

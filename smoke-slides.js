@@ -20,6 +20,7 @@ module.exports = (win) => {
   win.webContents.once('did-finish-load', async () => {
     try {
       check(await until('!!window.__slides'), 'editor carregou');
+      await js("document.getElementById('usePresenter').checked = false"); // com 2 monitores o modo do apresentador abriria uma 2ª janela e o teste contaria quadros dobrados
       await wait(400);
       let st = await js('({ n: __slides.deck.slides.length, layout: __slides.deck.slides[0].layout, thumbs: document.querySelectorAll("#thumbs .th").length, els: document.querySelectorAll("#canvas .el").length })');
       check(st.n === 1 && st.layout === 'title' && st.thumbs === 1 && st.els === 2, `apresentação nova: ${JSON.stringify(st)}`);

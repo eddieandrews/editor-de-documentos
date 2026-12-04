@@ -267,7 +267,8 @@ body.marks .ProseMirror .page-break::after { content: "Quebra de Página"; posit
 #layer > * { pointer-events: auto; }
 .menu { position: fixed; background: #fff; border: 1px solid #d1d1d1; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 4px; min-width: 180px; max-height: 70vh; overflow: auto; font-size: 13px; }
 .mi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 6px 20px 6px 10px; border-radius: 4px; white-space: nowrap; }
-.mi:hover, .mi.hot { background: var(--hover); }
+.mi:hover, .mi.hot, .mi.kb { background: var(--hover); }
+.menu .kb { outline: 2px solid var(--accent, #2b579a); outline-offset: -2px; }
 .mi i[data-icon] { width: 16px; height: 16px; }
 .mi .ck { width: 16px; flex: none; text-align: center; }
 .mi .sub { color: var(--muted); font-size: 11px; display: block; }

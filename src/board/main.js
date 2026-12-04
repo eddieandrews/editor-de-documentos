@@ -2,11 +2,12 @@ import '../theme.js';
 // Modo Quadro branco: casca da interface (menus, barras, atalhos). O palco está em stage.js, o modelo em model.js,
 // os arquivos em io.js, os quadros em frames.js e a apresentação em present.js.
 import { hydrateIcons } from '../icons.js';
-import { menu, dialog, esc, dialogOpen } from '../menu.js';
+import { menu, dialog, esc, dialogOpen, closeMenu, menuOpenFor } from '../menu.js';
 import * as M from './model.js';
 import { createCore } from './core.js';
 import { installStage } from './stage.js';
 import { installIO } from './io.js';
+import { installFill } from './fill.js';
 import { installProps } from './props.js';
 import { installFrames } from './frames.js';
 import { installPresent } from './present.js';
@@ -30,6 +31,7 @@ B.toast = toast;
 
 installStage(B, { stage: $('#stage'), cv: $('#cv'), textLayer: $('#textLayer') });
 installIO(B, { toast, stage: $('#stage') });
+installFill(B);
 installProps(B, $('#propbar'));
 installFrames(B, { list: $('#frameList') });
 const presenter = installPresent(B, { root: $('#present'), toast });
@@ -87,6 +89,18 @@ function rename() {
     buttons: [{ label: 'Cancelar', cancel: true }, { label: 'OK', primary: true, run: (d) => { const v = d.$('#bn').value.trim(); if (v) { B.doc.name = v; B.setDirty(true); syncTitle(); } } }],
   });
 }
+
+// formato personalizado: largura e altura em pixels
+B.customFormat = (all) => {
+  const cur = B.frame().fmt || { w: 1080, h: 1080 };
+  const body = document.createElement('div');
+  body.innerHTML = `<div style="display:flex;gap:10px;align-items:center;line-height:1.5"><label>Largura <input type="number" id="cfw" min="64" max="6000" value="${cur.w}" style="width:90px;height:30px;padding:0 6px;border:1px solid #bbb;border-radius:6px"></label><span>×</span><label>Altura <input type="number" id="cfh" min="64" max="6000" value="${cur.h}" style="width:90px;height:30px;padding:0 6px;border:1px solid #bbb;border-radius:6px"></label><span>px</span></div>`;
+  dialog({
+    title: 'Formato personalizado', width: 420, body,
+    buttons: [{ label: 'Cancelar', cancel: true }, { label: 'OK', primary: true, run: (d) => { B.setFormat('custom', { w: Number(d.$('#cfw').value), h: Number(d.$('#cfh').value), all }); } }],
+  });
+};
+const formatLabel = (f) => (f.w ? `${f.nome} — ${f.w}×${f.h}` : f.nome);
 
 // ---------- ações ----------
 const goMode = async (m) => { if (!(await B.confirmDiscard())) return; window.api.setDirty(false); window.api.switchMode(m); };
@@ -203,6 +217,9 @@ const MENUS = {
       ...M.BGS.map((b) => ({ label: b.nome, checked: B.frame().bg === b.id, run: () => B.setBg(b.id) })),
       { label: 'Aplicar este fundo a todos os quadros', run: () => B.setBg(B.frame().bg, true) },
       '-',
+      { head: 'Formato da tela' },
+      ...M.FORMATS.map((f) => ({ label: formatLabel(f), checked: (B.frame().fmt?.id || 'free') === f.id, run: () => (f.id === 'custom' ? B.customFormat(false) : B.setFormat(f.id)) })),
+      '-',
       { label: 'Painel de quadros', checked: !document.body.classList.contains('no-frames'), run: act.togglePanel },
       '-',
       { label: 'Apresentar', sub: 'F5', icon: 'presentPdf', run: act.present },
@@ -212,6 +229,26 @@ const MENUS = {
     menu(a, [
       ...[0.25, 0.5, 0.75, 1, 1.5, 2, 4].map((z) => ({ label: `${z * 100}%`, run: () => B.zoomTo(z) })),
       '-', { label: 'Ajustar ao conteúdo', run: act.fit },
+    ]);
+  },
+  format(a) {
+    const cur = B.frame().fmt;
+    menu(a, [
+      { head: 'Formato da tela' },
+      ...M.FORMATS.map((f) => ({ label: formatLabel(f), checked: (cur?.id || 'free') === f.id, run: () => (f.id === 'custom' ? B.customFormat(false) : B.setFormat(f.id)) })),
+      '-',
+      { label: 'Aplicar este formato a todos os quadros', disabled: !cur, run: () => B.setFormat(cur.id, { w: cur.w, h: cur.h, all: true }) },
+    ]);
+  },
+  mold(a) {
+    const f = B.frame(), n = B.selItems().filter((i) => i.t !== 'stroke' && i.t !== 'conn').length;
+    menu(a, [
+      { head: 'Moldura da tela' },
+      ...M.MOLDS.map((m) => ({ label: m.nome, checked: (f.mold || 'none') === m.id, run: () => { if (!B.setMold(m.id)) B.toast('Escolha um formato de tela para usar uma moldura.'); } })),
+      ...(f.fmt ? [] : [{ head: 'Escolha um formato de tela para usar' }]),
+      '-',
+      { head: 'Moldura dos itens selecionados' },
+      ...M.MOLDS.map((m) => ({ label: m.nome, run: () => { if (!n) B.toast('Selecione uma imagem, forma, nota ou texto para usar uma moldura.'); else B.setItemMold(m.id); } })),
     ]);
   },
   shapes(a) {
@@ -234,7 +271,12 @@ const MENUS = {
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-menu]');
-  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b.closest('.rail') ? railAnchor(b) : b); }
+  if (b && MENUS[b.dataset.menu]) {
+    e.preventDefault();
+    const anchor = b.closest('.rail') ? railAnchor(b) : b;
+    if (menuOpenFor(anchor)) { closeMenu(); return; } // clicar de novo no botão do menu aberto fecha o menu
+    MENUS[b.dataset.menu](anchor);
+  }
 });
 B.on('contextmenu', ({ x, y, item }) => {
   const has = B.sel.size > 0;
@@ -276,7 +318,7 @@ initLiteShell({
     leave: async (mode, payload) => { if (!(await B.confirmDiscard())) return; window.api.setDirty(false); window.api.switchMode(mode, payload || {}); },
   },
   collect: () => [
-    ...collectButtons($('#quickbar'), 'Desenhar', { sel: 'button[data-tool], button[data-act=insertImage], button[data-menu=bg]' }),
+    ...collectButtons($('#quickbar'), 'Desenhar', { sel: 'button[data-tool], button[data-act=insertImage], button[data-menu=bg], button[data-menu=format], button[data-menu=mold]' }),
     ...collectButtons($('#quickbar'), 'Exibir', { sel: 'button[data-act], button[data-menu=zoom]', skip: (b) => b.dataset.act === 'insertImage' }),
     ...collectButtons($('#titlebar'), 'Geral', { sel: '.tb-actions button' }),
     { id: 'file|new', label: 'Novo quadro branco', kbd: 'Ctrl+N', section: 'Arquivo', icon: 'newDoc', run: act.newBoard },
@@ -304,6 +346,8 @@ initLiteShell({
     { id: 'arr|back', label: 'Enviar para trás', section: 'Organizar', icon: 'bdBack', run: act.back },
     { id: 'arr|flipH', label: 'Espelhar na horizontal', section: 'Organizar', icon: 'bdFlip', run: act.flipH },
     { id: 'arr|flipV', label: 'Espelhar na vertical', section: 'Organizar', run: act.flipV },
+    ...M.FORMATS.map((f) => ({ id: `view|fmt-${f.id}`, label: `Formato da tela: ${formatLabel(f)}`, section: 'Exibir', icon: 'bdFormat', run: () => (f.id === 'custom' ? B.customFormat(false) : B.setFormat(f.id)) })),
+    ...M.MOLDS.map((m) => ({ id: `view|mold-${m.id}`, label: `Moldura: ${m.nome}`, section: 'Exibir', icon: 'bdMold', run: () => { if (B.selItems().some((i) => i.t !== 'stroke' && i.t !== 'conn')) B.setItemMold(m.id); else if (!B.setMold(m.id)) B.toast('Escolha um formato de tela para usar uma moldura.'); } })),
     ...M.BGS.map((b) => ({ id: `view|bg-${b.id}`, label: `Fundo: ${b.nome}`, section: 'Exibir', icon: 'bdBg', run: () => B.setBg(b.id) })),
     { id: 'view|bgAll', label: 'Aplicar este fundo a todos os quadros', section: 'Exibir', icon: 'bdBg', run: () => B.setBg(B.frame().bg, true) },
     { id: 'view|zoom100', label: 'Tamanho real (100%)', kbd: 'Ctrl+1', section: 'Exibir', icon: 'zoom100', run: act.zoom100 },
@@ -315,7 +359,7 @@ initLiteShell({
 
 // ---------- teclado ----------
 const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
-const TOOL_KEYS = { v: 'select', q: 'lasso', h: 'hand', p: 'pen', m: 'marker', r: 'hl', e: 'eraser', l: 'laser', n: 'note', t: 'text', s: 'shape', c: 'connector' };
+const TOOL_KEYS = { v: 'select', q: 'lasso', h: 'hand', p: 'pen', m: 'marker', r: 'hl', g: 'gouache', o: 'oil', k: 'pencil', b: 'fill', e: 'eraser', l: 'laser', n: 'note', t: 'text', s: 'shape', c: 'connector' };
 document.addEventListener('keydown', (e) => {
   if (presenter.active) { if (presenter.key(e)) e.preventDefault(); return; }
   if (e.key === ' ' && !typing(e) && !dialogOpen()) { B.setSpace(true); e.preventDefault(); return; }
@@ -342,6 +386,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'F5') { act.present(); return done(); }
+  if (k === 'Enter' && B.tool === 'fill') { B.fillHere(); return done(); }
   if (k === 'Escape') { if (B.tool !== 'select') B.setTool('select'); else B.clearSel(); return done(); }
   if (k === 'Delete' || k === 'Backspace') { act.del(); return done(); }
   if (k === 'PageDown') { act.nextFrame(); return done(); }

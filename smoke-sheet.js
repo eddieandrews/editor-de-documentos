@@ -195,6 +195,19 @@ module.exports = (win) => {
       await wait(800);
       check(await disp('B5') === 'R$ 105,40' && await disp('A2') === 'Mochila', `reabrir: ${await disp('B5')} ${await disp('A2')}`);
       check(await until('document.querySelectorAll(".chart-box").length === 1'), 'gráfico depois de reabrir');
+      // .xlsx com gráfico, imagem, caixa de texto, nota e fonte padrão própria: precisa aparecer no app
+      {
+        const fx = path.join(os.tmpdir(), 'smoke-planilha-importada.xlsx');
+        fs.writeFileSync(fx, await require('./scripts/sheet-import-test').build('Arial'));
+        await run(`__sheet.openFile(${JSON.stringify(fx)})`);
+        check(await until('document.querySelectorAll(".chart-box").length === 3'), `itens importados: ${await run('document.querySelectorAll(".chart-box").length')}`);
+        check(await run('!!document.querySelector(".chart-box canvas") && /^data:image/.test(document.querySelector(".chart-box.formula-box img")?.src || "") && /Olá caixa/.test(document.querySelector(".shape-box")?.textContent || "")'), 'gráfico, imagem e caixa de texto renderizados');
+        await run('__sheet.grid.select(2, 2)'); await wait(100);
+        check(await run('__sheet.book.defaults.font') === 'Arial' && await run('document.getElementById("fontInput").value') === 'Arial', 'fonte padrão do arquivo no seletor');
+        check(await run('__sheet.book.style(1, 1)?.note') === 'Nota de teste', 'nota importada');
+        await run(`__sheet.openFile(${JSON.stringify(process.env.SMOKE_SAVE_SHEET)})`);
+        await wait(600);
+      }
       // fórmula LaTeX flutuante (camada dos gráficos), com o LaTeX guardado e reabertura por duplo clique
       await run('__sheet.actions.insertFormula(); true');
       check(await until('!!document.querySelector("#fxSrc")'), 'diálogo de fórmula abriu');

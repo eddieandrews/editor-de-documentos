@@ -1,11 +1,11 @@
 import '../theme.js';
 // Ponto de entrada do modo LaTeX.
 import { hydrateIcons } from '../icons.js';
-import { menu, dialogOpen, closeMenu } from '../menu.js';
+import { menu, dialogOpen, closeMenu, menuIsOpen } from '../menu.js';
 import { S, $, call, flash, projectFiles } from './state.js';
 import { createCodeEditor } from './editor.js';
 import { createPdfView } from './pdfview.js';
-import { openProject, openFile, onEdit, flushSave, compile, initProjectUI, renderOutline, setSettings, refreshTree } from './project.js';
+import { openProject, openFile, onEdit, flushSave, compile, initProjectUI, renderOutline, setSettings, refreshTree, showPane, toggleLogs } from './project.js';
 import { initClaudeLatex } from '../claude/latex.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
 import { initLatexCloud } from './cloud.js';
@@ -23,7 +23,7 @@ initShell({
   extraCommands: () => [
     { id: 'x|modo-codigo', label: 'Editor: modo Código', section: 'Ver', icon: 'doc', run: () => document.querySelector('#viewMode [data-mode="code"]').click() },
     { id: 'x|modo-visual', label: 'Editor: modo Visual', section: 'Ver', icon: 'shView', run: () => document.querySelector('#viewMode [data-mode="visual"]').click() },
-    { id: 'x|arquivos', label: 'Mostrar ou ocultar Arquivos e Estrutura', section: 'Ver', icon: 'navPane', run: () => actions.toggleSidebar() },
+    { id: 'x|arquivos', label: 'Mostrar ou ocultar Arquivos e Estrutura (Ctrl+B)', section: 'Ver', icon: 'navPane', run: () => actions.toggleSidebar() },
     ...(S.tabs || []).map((t) => ({ id: `x|aba|${t.file}`, label: `Abrir ${t.file}`, section: 'Arquivos', icon: 'doc', run: () => openFile(t.file) })),
     ...projectFiles().filter((f) => !(S.tabs || []).some((t) => t.file === f)).map((f) => ({ id: `x|arq|${f}`, label: `Abrir ${f}`, section: 'Arquivos', icon: 'doc', run: () => openFile(f) })),
   ],
@@ -53,6 +53,7 @@ S.editor = createCodeEditor($('cm'), {
   },
   getProject: () => ({ labels: S.symbols.labels, cites: allCites(), files: projectFiles() }),
 });
+S.editor.view.contentDOM.setAttribute('data-focus-home', ''); // para onde o foco volta quando quem abriu um diálogo some
 window.__latex = S;
 window.__latexOpen = (root) => openProject(root);
 window.__latexActions = () => actions;
@@ -123,8 +124,16 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'F5') { e.preventDefault(); (e.shiftKey ? actions.presentHere : actions.presentStart)(); return; }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPalette(); return; }
   if (e.key === 'Escape') {
-    if (!$('backstage').hidden) closeBackstage();
-    closeMenu();
+    // um Esc fecha só a camada de cima: menu aberto -> só o menu (menu.js trata); gaveta Arquivo; depois painéis sobre o editor
+    if (menuIsOpen()) return;
+    if (!$('backstage').hidden) { closeBackstage(); return; }
+    if (document.querySelector('.cmdk:not([hidden]), .lbp-modal, .lkp')) return; // paleta, janelas da Biblioteca e balão de seleção têm o seu próprio Esc
+    const inEditor = !!document.activeElement?.closest?.('#cm');
+    if (inEditor && document.querySelector('.cm-tooltip-autocomplete, .cm-panel.cm-search')) return; // o CodeMirror fecha o próprio painel
+    for (const id of ['searchView', 'historyView']) if (!$(id).hidden) { e.preventDefault(); showPane('cm'); S.editor.view.focus(); return; }
+    const lp = document.querySelector('.lbp-panel:not([hidden])'); // painel da Biblioteca: Esc o fecha quando o foco não está dentro dela
+    if (lp && !lp.contains(document.activeElement)) { e.preventDefault(); lp.querySelector('.lb-close')?.click(); S.editor.view.focus(); return; }
+    if (!$('logView').hidden) { e.preventDefault(); toggleLogs(false); S.editor.view.focus(); return; }
     return;
   }
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -132,6 +141,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 's' || e.key === 'Enter') { e.preventDefault(); actions.compile(); }
   else if (k === 'f' && e.shiftKey) { e.preventDefault(); actions.projectSearch(); }
   else if (k === 'p') { e.preventDefault(); actions.openPdf(); }
+  else if (k === 'b' && !e.shiftKey) { e.preventDefault(); actions.toggleSidebar(); }
   else if (k === 'e' && e.shiftKey) { e.preventDefault(); actions.claudeToggle(); }
 }, true);
 

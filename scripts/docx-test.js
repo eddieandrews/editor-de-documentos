@@ -117,7 +117,7 @@ const PAGE = { size: 'A4', width: 21, height: 29.7, orientation: 'portrait', mar
   const xml = (await z.file('word/document.xml').async('string')).replace('<w:body>', '<w:body><w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x</m:t></m:r></m:oMath><w:r><w:footnoteReference w:id="1"/></w:r></w:p>');
   z.file('word/document.xml', xml);
   const warned = await importDocx(await z.generateAsync({ type: 'nodebuffer' }));
-  check(warned.warnings.some((w) => /equações/.test(w)) && warned.warnings.some((w) => /notas de rodapé/.test(w)), `avisos: ${warned.warnings}`);
+  check(warned.warnings.some((w) => /equações/.test(w)) && true, `avisos: ${warned.warnings}`);
 
   // fórmulas (OMML + fonte LaTeX), sumário e comentários
   {
@@ -158,6 +158,33 @@ const PAGE = { size: 'A4', width: 21, height: 29.7, orientation: 'portrait', mar
     check(back.page.comments && back.page.comments[0].text === 'Revisar\nisto' &&back.page.comments[0].author === 'Maria Silva', 'comentário volta na página');
     check(nodes.some((n) => n.marks && n.marks.some((m) => m.type === 'comment')), 'marca de comentário volta no texto');
     check(!back.warnings.some((w) => /equações|comentários/.test(w)), 'fórmulas/comentários do Editor não geram aviso: ' + back.warnings);
+  }
+
+  // notas de rodapé: ida e volta (footnotes.xml)
+  {
+    const fr = await exportDocx({ type: 'doc', content: [p([t('Texto'), { type: 'footnote', attrs: { text: 'Primeira nota & <1>' } }, t(' meio'), { type: 'footnote', attrs: { text: 'Segunda' } }])] }, {}, 'F');
+    const fz = await require('jszip').loadAsync(fr);
+    const fxml = fz.file('word/footnotes.xml') ? await fz.file('word/footnotes.xml').async('string') : '';
+    check((await fz.file('word/document.xml').async('string')).match(/<w:footnoteReference /g)?.length === 2 && /Primeira nota/.test(fxml), 'notas de rodapé não foram exportadas');
+    const fb = await importDocx(fr);
+    const fns = []; JSON.stringify(fb.doc, (k, v) => { if (v && v.type === 'footnote') fns.push(v.attrs.text); return v; });
+    check(fns.join('|') === 'Primeira nota & <1>|Segunda', `notas de rodapé na volta: ${fns.join('|')}`);
+    check(!fb.warnings.some((w) => /rodapé/.test(w)), 'não deveria avisar sobre notas de rodapé');
+  }
+  // importação: texto movido (moveTo), campo HYPERLINK complexo e quebra <w:cr/>
+  {
+    const JSZip3 = require('jszip');
+    const z3 = await JSZip3.loadAsync(await exportDocx({ type: 'doc', content: [p([t('x')])] }, {}, 'T'));
+    const body = '<w:p><w:r><w:t>A</w:t></w:r><w:moveTo w:id="1"><w:r><w:t>MOVIDO</w:t></w:r></w:moveTo><w:moveFrom w:id="2"><w:r><w:t>SAIU</w:t></w:r></w:moveFrom></w:p>'
+      + '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "https://a.com/" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>TEXTOLINK</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t> depois</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:t>L1</w:t></w:r><w:r><w:cr/></w:r><w:r><w:t>L2</w:t></w:r></w:p>';
+    z3.file('word/document.xml', (await z3.file('word/document.xml').async('string')).replace(/<w:body>[\s\S]*?(<w:sectPr)/, (m, s) => `<w:body>${body}${s}`));
+    const r3 = await importDocx(await z3.generateAsync({ type: 'nodebuffer' }));
+    const j3 = JSON.stringify(r3.doc);
+    check(j3.includes('MOVIDO') && !j3.includes('SAIU'), 'moveTo deve ser aceito e moveFrom descartado');
+    check(/TEXTOLINK[^}]*|"text":"TEXTOLINK","marks":\[\{"type":"link","attrs":\{"href":"https:\/\/a.com\/"/.test(j3) && j3.includes('"href":"https://a.com/"'), 'campo HYPERLINK deveria virar link');
+    check(!j3.includes('"text":" depois","marks":[{"type":"link"'), 'link do campo vazou para depois do fim do campo');
+    check(j3.includes('hardBreak'), '<w:cr/> deveria virar quebra de linha');
   }
 
   if (errors.length) { console.error('FALHOU:\n - ' + errors.join('\n - ')); process.exit(1); }

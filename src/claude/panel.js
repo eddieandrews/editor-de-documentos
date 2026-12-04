@@ -146,19 +146,17 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
       <div class="cl-hero"><i data-icon="claude"></i></div>
       <h3>Conecte o Claude</h3>
       <p>O Claude ${mode === 'pdf' ? 'lê, resume e anota' : 'escreve, revisa e edita'} ${mode === 'latex' ? 'seus projetos LaTeX — e corrige erros de compilação' : mode === 'sheet' ? 'suas planilhas — e corrige erros de fórmula' : mode === 'slides' ? 'suas apresentações — cria slides, melhora textos e escreve as anotações' : mode === 'pdf' ? 'seus PDFs — encontra informações, realça trechos, comenta e preenche formulários' : 'seus documentos'} direto aqui no editor.</p>
-      <button class="btn primary cl-use-code">Usar minha assinatura do Claude (Claude Code)</button>
-      <p class="cl-small">Usa o Claude Code instalado no seu computador, com o login da sua assinatura do claude.ai (Pro/Max). Sem chave e sem créditos de API.</p>
-      <p class="cl-small" style="margin-top:10px">— ou, pela API da Anthropic (créditos de API) —</p>
-      ${st?.canLogin ? `<button class="btn cl-login">Entrar com a conta da Anthropic (API)</button>
-      <p class="cl-small">Abre o navegador para você entrar em platform.claude.com. Nenhuma chave é criada. O uso é cobrado em créditos de API da sua conta (planos Max, Ultra e Team incluem créditos mensais de API).</p>
-      <div class="cl-wait" hidden><span class="cl-spin"></span> Termine o login no navegador… <button class="btn cl-login-cancel">Cancelar</button></div>
-      <button class="cl-link cl-show-key">Prefiro usar uma chave da API</button>` : ''}
-      <div class="cl-keybox"${st?.canLogin ? ' hidden' : ''}>
-        <p>Cole a sua chave da API da Anthropic. Ela fica guardada criptografada neste computador e só é enviada para a Anthropic.</p>
-        <input type="password" class="cl-key" placeholder="sk-ant-..." spellcheck="false" autocomplete="off">
-        <button class="btn primary cl-key-save">Conectar com a chave</button>
-        <p class="cl-small"><a href="https://platform.claude.com/settings/keys" data-ext="1">Criar uma chave no Console da Anthropic</a></p>
-      </div>
+      <div class="cl-opt-box"><b>Opção A — Entrar com conta Claude</b>
+      <button class="btn primary cl-use-code">Entrar com conta Claude</button>
+      <p class="cl-small">Usa a sua assinatura (Pro/Max) pelo Claude Code, o programa oficial da Anthropic. O login abre o site oficial <a href="https://claude.ai/login" data-ext="1">claude.ai/login</a> no seu navegador. Sem chave e sem créditos de API.</p>
+      <div class="cl-wait" hidden role="status"><span class="cl-spin"></span> <span class="cl-wait-msg"></span> <button class="btn cl-recheck">Já entrei — verificar</button></div></div>
+      <div class="cl-opt-box"><b>Opção B — Usar chave de API</b>
+      <div class="cl-keybox">
+        <label class="cl-small" for="clKeyIn">Cole a sua chave da API da Anthropic. Ela fica guardada criptografada neste computador e só é enviada para a Anthropic.</label>
+        <input type="password" id="clKeyIn" class="cl-key" placeholder="sk-ant-..." spellcheck="false" autocomplete="off" aria-label="Chave da API da Anthropic">
+        <button class="btn cl-key-save">Conectar com a chave</button>
+        <p class="cl-small"><a href="https://console.anthropic.com/settings/keys" data-ext="1">Criar uma chave no Console da Anthropic</a> (uso cobrado em créditos de API)</p>
+      </div></div>
       <div class="cl-err" hidden></div>
     </div>`;
     hydrateIcons(log);
@@ -173,18 +171,24 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
     };
     btn.onclick = go;
     keyIn.onkeydown = (e) => { if (e.key === 'Enter') go(); };
-    q2('.cl-use-code').onclick = async () => { err(''); try { await useCode(); input.focus(); } catch (e) { err(e.message); } };
-    if (q2('.cl-show-key')) q2('.cl-show-key').onclick = () => { q2('.cl-keybox').hidden = false; q2('.cl-show-key').remove(); keyIn.focus(); };
-    if (q2('.cl-login')) {
-      q2('.cl-login').onclick = async () => {
-        err('');
-        q2('.cl-login').disabled = true;
-        q2('.cl-wait').hidden = false;
-        try { await doLogin(); await refresh(); input.focus(); }
-        catch (e) { if (log.querySelector('.cl-setup')) { err(e.message); q2('.cl-login').disabled = false; q2('.cl-wait').hidden = true; } }
-      };
-      q2('.cl-login-cancel').onclick = () => call('claude:login-cancel').catch(() => {});
-    }
+    const wait = (m) => { q2('.cl-wait').hidden = !m; q2('.cl-wait-msg').textContent = m || ''; };
+    const connect = async () => {
+      err(''); wait('');
+      const s2 = await call('claude:cc-status').catch(() => ({ found: false }));
+      if (!s2.found) {
+        await call('claude:cc-site').catch(() => {});
+        err('Para entrar com a conta Claude é preciso o Claude Code (gratuito). Abri o site da Anthropic; instale o Claude Code, entre com a sua conta e clique de novo aqui. Se preferir, use a Opção B (chave de API).');
+        return;
+      }
+      if (!s2.loggedIn) {
+        await call('claude:cc-login').catch((x) => err(x.message));
+        wait('Termine o login na janela do terminal e no navegador (claude.ai/login).');
+        return;
+      }
+      await useCode(); input.focus();
+    };
+    q2('.cl-use-code').onclick = () => connect().catch((e) => err(e.message));
+    q2('.cl-recheck').onclick = () => connect().catch((e) => err(e.message));
   }
   async function doLogin() { st = await call('claude:login'); return st; }
   function renderWelcome() {
@@ -214,7 +218,7 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
   function autosize() { input.style.height = 'auto'; input.style.height = `${Math.min(180, input.scrollHeight)}px`; }
   input.addEventListener('input', autosize);
   input.addEventListener('keydown', (e) => {
-    e.stopPropagation();
+    if (!((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e')) e.stopPropagation(); // Ctrl+Shift+E continua alternando o painel
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
     if (e.key === 'Escape') { e.preventDefault(); if (busy) stopTurn(); else api.close(); }
   });
@@ -559,9 +563,7 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
           <div class="cl-row cl-ccrow"><span class="cl-small" id="clCC">Verificando o Claude Code…</span></div>
           <label class="cl-opt"><input type="radio" name="clEngine" value="api"${s.engine !== 'code' ? ' checked' : ''}><span><b>API da Anthropic</b><br><small>Conta do Console ou chave, cobrado em créditos de API. Permite aprovar cada edição e mostra o custo.</small></span></label>
         </fieldset>
-        <fieldset><legend>Conta da API</legend>
-          ${s.canLogin ? `<div class="cl-row cl-acct">${s.profile.signedIn ? `<span>Conectado com a conta da Anthropic${s.profile.account ? ` (<b>${esc(s.profile.account)}</b>)` : ''}.</span><button class="btn" id="clLogout">Sair</button>` : '<span>Não conectado com a conta da Anthropic.</span><button class="btn primary" id="clLogin">Entrar com a conta</button>'}</div>
-          ${s.profile.signedIn && (s.keySource === 'saved' || s.keySource === 'env') ? '<div class="cl-small cl-warn">A chave abaixo tem prioridade sobre a conta. Remova a chave para usar a conta.</div>' : ''}` : ''}
+        <fieldset><legend>Chave de API (<a href="https://console.anthropic.com/settings/keys" data-ext="1">criar no Console</a>)</legend>
           <div class="cl-keyrow">${s.keySource === 'saved' ? `Chave salva: <code>${esc(s.keyMask)}</code>` : s.keySource === 'env' ? `Usando a variável ANTHROPIC_API_KEY (<code>${esc(s.keyMask)}</code>)` : 'Nenhuma chave configurada (opcional).'}</div>
           <div class="cl-row"><input type="password" id="clKey" placeholder="${s.keySource ? 'Trocar a chave: sk-ant-...' : 'sk-ant-...'}" autocomplete="off" spellcheck="false"><button class="btn" id="clKeySave">Salvar chave</button>${s.keySource === 'saved' ? '<button class="btn" id="clKeyDel">Remover</button>' : ''}</div>
           <div class="cl-row"><button class="btn" id="clTest">Testar conexão</button><button class="btn" id="clLive">Ver modelos da minha conta</button><span id="clMsg" class="cl-small"></span></div>
@@ -603,14 +605,14 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
         d.el.addEventListener('click', (e) => { const a = e.target.closest('a[data-ext]'); if (a) { e.preventDefault(); window.api.openExternal(a.href); } });
         d.$('#clKeySave').onclick = (e) => busyBtn(e.target, async () => { st = await call('claude:set-key', { key: d.$('#clKey').value }); d.$('#clKey').value = ''; msg.textContent = 'Chave verificada e salva.'; d.$('.cl-keyrow').innerHTML = `Chave salva: <code>${esc(st.keyMask)}</code>`; refresh(); });
         d.$('#clKeyDel')?.addEventListener('click', (e) => busyBtn(e.target, async () => { st = await call('claude:clear-key'); msg.textContent = 'Chave removida.'; d.$('.cl-keyrow').textContent = st.keySource === 'env' ? 'Usando a variável ANTHROPIC_API_KEY.' : 'Nenhuma chave configurada.'; e.target.remove(); refresh(); }));
-        d.$('#clLogin')?.addEventListener('click', (e) => busyBtn(e.target, async () => { msg.textContent = 'Termine o login no navegador…'; await doLogin(); d.close(); refresh(); openSettings(); }));
         d.$('#clLogout')?.addEventListener('click', (e) => busyBtn(e.target, async () => { st = await call('claude:logout'); d.close(); refresh(true); openSettings(); }));
         call('claude:cc-status').then((c) => {
           const el = d.$('#clCC');
           if (!c.found) { el.innerHTML = 'Claude Code não encontrado neste computador. '; const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Como instalar'; b.onclick = () => call('claude:cc-install'); el.appendChild(b); return; }
-          el.textContent = c.loggedIn ? `Claude Code conectado${c.plan ? ` (plano ${c.plan})` : ''}${c.email ? ` — ${c.email}` : ''}.` : 'Claude Code instalado, mas sem login. ';
+          el.textContent = c.loggedIn ? `Conectado como ${c.email || 'conta Claude'}${c.plan ? ` (plano ${c.plan})` : ''}.` : 'Claude Code instalado, mas sem login. ';
           const b = document.createElement('button'); b.className = 'btn'; b.textContent = c.loggedIn ? 'Entrar de novo' : 'Entrar no Claude Code'; b.onclick = () => call('claude:cc-login').then(() => { el.firstChild.textContent = 'Conclua o login na janela do terminal que abriu e depois feche-a. '; });
           el.appendChild(b);
+          if (c.loggedIn) { const o = document.createElement('button'); o.className = 'btn'; o.id = 'clCCOut'; o.textContent = 'Sair da conta'; o.onclick = () => busyBtn(o, async () => { await call('claude:cc-logout'); d.close(); refresh(true); openSettings(); }); el.appendChild(o); }
         }).catch(() => {});
         d.$('#clTest').onclick = (e) => busyBtn(e.target, async () => { const r = await call('claude:test'); msg.textContent = `Conectado ✓ (${r.model})`; });
         d.$('#clLive').onclick = (e) => busyBtn(e.target, async () => {
@@ -658,7 +660,9 @@ export function createClaudePanel({ mode, mount, tools, context, checkpoint, qui
     },
     close() {
       if (el.hidden) return;
+      const had = el.contains(document.activeElement);
       el.hidden = true;
+      if (had) document.querySelector('.ProseMirror, [data-focus-home]')?.focus?.(); // o foco não fica no vazio
       document.body.classList.remove('claude-open');
       listeners.forEach((f) => f(false));
       window.dispatchEvent(new Event('resize'));

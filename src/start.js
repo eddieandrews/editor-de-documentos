@@ -1,7 +1,7 @@
 import './theme.js';
 // Tela inicial: só as ferramentas. Clicar numa ferramenta abre a tela de projetos dela (#ferramenta), com "Voltar".
 import { hydrateIcons } from './icons.js';
-import { esc, menu, dialog, alertBox } from './menu.js';
+import { esc, menu, dialog, alertBox, menuOpenFor, closeMenu } from './menu.js';
 import { TOOLS, iconHtml } from './startTools.js';
 import { initUpdateNotice } from './update/notice.js';
 import { initDefaultApp } from './update/defaultApp.js';
@@ -23,6 +23,7 @@ document.addEventListener('click', (e) => {
 
 // ---------- tela de projetos ----------
 let tool = null;
+let lastTool = null; // última ferramenta aberta (para devolver o foco ao voltar)
 let items = [];
 let drafts = [];
 const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
@@ -66,13 +67,20 @@ async function showTool(id) {
   tool = TOOLS.find((t) => t.id === id) || null;
   $('tools').hidden = !!tool;
   $('projects').hidden = !tool;
-  if (!tool) { document.title = 'Editor'; return; }
+  if (!tool) {
+    document.title = 'Editor';
+    // ao voltar, o foco volta ao cartão da ferramenta de onde veio (ou ao primeiro)
+    if (lastTool) ($('modes').querySelector(`[data-tool="${lastTool}"]`) || $('modes').querySelector('.mode'))?.focus();
+    return;
+  }
+  lastTool = tool.id;
   document.title = `${tool.nome} - Editor`;
   $('projects').style.setProperty('--tc', tool.cor);
   $('pjTitle').innerHTML = `${iconHtml(tool)}${esc(tool.nome)}`;
   $('pjOpen').textContent = tool.abrirLabel || 'Abrir…';
   $('pjSearch').value = '';
   hydrateIcons($('pjTitle'));
+  $('pjSearch').focus(); // o teclado já cai na pesquisa (e Esc volta)
   items = []; drafts = loadDrafts(tool);
   render();
   const mine = tool;
@@ -83,10 +91,18 @@ async function showTool(id) {
 }
 window.addEventListener('hashchange', () => showTool(location.hash.slice(1)));
 $('back').addEventListener('click', () => { location.hash = ''; });
+// Esc: fecha o menu/diálogo (cuidam de si); na tela de projetos limpa a pesquisa e, vazia, volta às ferramentas
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !tool || $('projects').hidden || document.querySelector('#layer .menu, #layer .overlay')) return;
+  if (e.target === $('pjSearch') && $('pjSearch').value) { $('pjSearch').value = ''; render(); return; }
+  e.preventDefault();
+  location.hash = '';
+});
 $('pjSearch').addEventListener('input', render);
 $('pjOpen').addEventListener('click', () => go(tool.mode, tool.abrir));
 $('pjNew').addEventListener('click', (e) => {
   if (tool.novo.length === 1) return go(tool.mode, tool.novo[0].payload);
+  if (menuOpenFor(e.currentTarget)) return closeMenu(); // apertar de novo fecha o menu
   menu(e.currentTarget, tool.novo.map((n) => ({ label: n.label, run: () => go(tool.mode, n.payload) })));
 });
 
@@ -139,7 +155,8 @@ $('pjGrid').addEventListener('click', (e) => {
   const card = e.target.closest('.pj[data-path]');
   const i = card && find(card.dataset.path);
   if (!i) return;
-  if (e.target.closest('[data-menu]')) itemMenu(e.target.closest('[data-menu]'), i);
+  if (e.target.closest('[data-menu]') && menuOpenFor(e.target.closest('[data-menu]'))) closeMenu();
+  else if (e.target.closest('[data-menu]')) itemMenu(e.target.closest('[data-menu]'), i);
   else openItem(i);
 });
 $('pjGrid').addEventListener('contextmenu', (e) => {

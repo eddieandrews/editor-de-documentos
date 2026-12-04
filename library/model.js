@@ -92,6 +92,7 @@ function normalizeItem(raw, now = Date.now()) {
   it.addedAt = Number(r.addedAt) || now;
   it.modifiedAt = Number(r.modifiedAt) || now;
   if (r.deletedAt) it.deletedAt = Number(r.deletedAt);
+  if (r.finishedAt && it.readStatus === 'lido') it.finishedAt = Number(r.finishedAt);
   it.files = (Array.isArray(r.files) ? r.files : []).map(cleanFile).filter(Boolean);
   it.notes = typeof r.notes === 'string' ? r.notes : '';
   it.annotations = (Array.isArray(r.annotations) ? r.annotations : []).map((a) => cleanAnnotation(a, now)).filter(Boolean);

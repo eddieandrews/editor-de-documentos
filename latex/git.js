@@ -6,17 +6,11 @@ const { AsyncLocalStorage } = require('async_hooks');
 const fs = require('fs');
 const path = require('path');
 
-function findGh() {
-  if (process.platform !== 'win32') {
-    // app aberto pelo menu pode não ter o PATH do terminal: procura também nos lugares usuais
-    const dirs = [...(process.env.PATH || '').split(path.delimiter), '/usr/bin', '/usr/local/bin', '/snap/bin', '/opt/homebrew/bin', path.join(require('os').homedir(), '.local', 'bin')];
-    for (const d of dirs) { const f = d && path.join(d, 'gh'); try { if (f && fs.statSync(f).isFile()) return f; } catch { /* próximo */ } }
-    return 'gh';
-  }
-  const candidates = [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'GitHub CLI', 'gh.exe'), path.join(process.env.LOCALAPPDATA || '', 'Programs', 'GitHub CLI', 'gh.exe')];
-  return candidates.find((c) => fs.existsSync(c)) || 'gh';
-}
-const GH = findGh();
+const { resolveGit, resolveGh, toolEnv } = require('./tools');
+const GH = process.env.GH_CMD || // GH_CMD: só para testes (um .js que imita o gh)
+   resolveGh();
+const GIT = process.env.GIT_CMD || resolveGit();
+const isJs = (c) => /\.js$/i.test(String(c));
 
 // Várias contas do GitHub: cada operação roda com o token da conta escolhida (GH_TOKEN só naquele
 // comando), sem trocar a conta ativa do "gh" que o usuário usa no terminal.
@@ -39,14 +33,15 @@ async function withAccount(login, fn) {
 function exec(cmd, args, cwd, timeout = 120000) {
   const extra = (ctx.getStore() || {}).env || {};
   return new Promise((resolve) => {
-    execFile(cmd, args, { cwd, timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, ...extra, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' } }, (err, stdout, stderr) => {
+    const js = isJs(cmd);
+    execFile(js ? process.execPath : cmd, js ? [cmd, ...args] : args, { cwd, timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...toolEnv(), ...extra, ...(js ? { ELECTRON_RUN_AS_NODE: '1' } : {}), GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' } }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err ? err.code : 0, out: String(stdout || ''), err: String(stderr || (err && err.message) || '') });
     });
   });
 }
 // Credenciais do GitHub CLI só para estes comandos (não altera a configuração global do git).
-const cred = () => (fs.existsSync(GH) ? ['-c', 'credential.helper=', '-c', `credential.helper=!"${GH.replace(/\\/g, '/')}" auth git-credential`] : []);
-const git = (cwd, args, timeout) => exec('git', [...cred(), ...args], cwd, timeout);
+const cred = () => (fs.existsSync(GH) && !isJs(GH) ? ['-c', 'credential.helper=', '-c', `credential.helper=!"${GH.replace(/\\/g, '/')}" auth git-credential`] : []);
+const git = (cwd, args, timeout) => exec(GIT, [...cred(), ...args], cwd, timeout);
 const gh = (args, cwd) => exec(GH, args, cwd);
 
 // Contas conectadas no GitHub CLI: [{ login, active }]
@@ -62,7 +57,7 @@ async function accounts() {
 }
 
 async function available() {
-  const [g, h, accs] = await Promise.all([exec('git', ['--version']), exec(GH, ['--version']), accounts()]);
+  const [g, h, accs] = await Promise.all([exec(GIT, ['--version']), exec(GH, ['--version']), accounts()]);
   return { git: g.ok, gh: h.ok, ghAuth: accs.length > 0, accounts: accs };
 }
 
@@ -92,7 +87,7 @@ function startLogin(onDone) {
     // o navegador é aberto pelo app (botão "Abrir página"), não pelo gh
     const child = spawn(GH, ['auth', 'login', '--web', '--hostname', 'github.com', '--git-protocol', 'https', '--skip-ssh-key'], {
       windowsHide: true,
-      env: { ...process.env, GH_BROWSER: process.platform === 'win32' ? 'cmd /c rem' : 'true', GH_PROMPT_DISABLED: '1' },
+      env: { ...toolEnv(), GH_BROWSER: process.platform === 'win32' ? 'cmd /c rem' : 'true', GH_PROMPT_DISABLED: '1' },
     });
     loginChild = child;
     const onData = (d) => {
@@ -174,7 +169,10 @@ async function commitAll(root, message) {
 // Erros mais comuns do git/gh em português; o resto passa como veio.
 function friendly(err) {
   const e = String(err || '').trim();
-  if (/rejected|non-fast-forward|fetch first/i.test(e)) return 'O GitHub tem alterações que ainda não estão aqui. Use "Puxar do GitHub" primeiro e depois envie de novo.';
+  if (/ENOENT|n[ãa]o [ée] reconhecido|command not found|spawn git/i.test(e)) return process.platform === 'win32' ? 'O Git embutido não foi encontrado (instalação incompleta). Reinstale o Editor de Documentos ou instale o Git em git-scm.com/downloads e tente de novo.' : 'O Git não foi encontrado. Instale-o (Debian/Ubuntu: sudo apt install git; Fedora: sudo dnf install git) e reabra o Editor. Quem usa o AppImage precisa ter o git instalado no sistema.';
+  if (/CONFLICT|merge conflict|would be overwritten by merge|Your local changes/i.test(e)) return 'As mesmas linhas foram alteradas aqui e no GitHub. Nada foi perdido: edite um dos lados (ou resolva no GitHub) e tente de novo.';
+  if (/not logged in|gh auth login|authentication required|HTTP 401|Bad credentials/i.test(e)) return 'Você não está conectado ao GitHub. Use "Entrar no GitHub" e tente de novo.';
+  if (/rejected|non-fast-forward|fetch first/i.test(e)) return 'O GitHub tem alterações que ainda não estão aqui. Use "Receber atualizações" primeiro e depois envie de novo.';
   if (/Authentication failed|could not read Username|403|Permission to .* denied|denied to/i.test(e)) return 'Sem permissão no repositório. Entre na conta do GitHub (guia GitHub > Conta do GitHub) e tente de novo.';
   if (/Could not resolve host|unable to access|Failed to connect|timed out/i.test(e)) return 'Não foi possível falar com o GitHub. Verifique a conexão com a internet.';
   if (/Repository not found|repository '.*' not found/i.test(e)) return 'Repositório não encontrado. Confira o endereço e se a sua conta tem acesso a ele.';
@@ -262,7 +260,7 @@ async function repos() {
 }
 
 async function clone(url, dest) {
-  const r = await exec('git', [...cred(), 'clone', url, dest], path.dirname(dest), 600000);
+  const r = await exec(GIT, [...cred(), 'clone', url, dest], path.dirname(dest), 600000);
   if (!r.ok) throw new Error(friendly(r.err));
   return dest;
 }
@@ -293,6 +291,6 @@ async function fileAt(root, hash, file) {
 }
 
 // usado pelos testes: leitura remota com as credenciais da conta atual
-const lsRemoteForTest = async (url) => (await exec('git', [...cred(), 'ls-remote', url, 'HEAD'], process.cwd())).ok;
+const lsRemoteForTest = async (url) => (await exec(GIT, [...cred(), 'ls-remote', url, 'HEAD'], process.cwd())).ok;
 
 module.exports = { lsRemoteForTest, friendly, withAccount, accounts, startLogin, cancelLogin, logout, available, ghUser, status, init, push, pull, createRepo, link, repos, clone, history, diff, fileAt, commitAll };

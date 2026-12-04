@@ -51,6 +51,17 @@ async function importDocx(buffer) {
       commentDefs[id] = { id: String(id), author: attr(c, 'author') || 'Autor', date: attr(c, 'date') || '', text };
     }
   }
+  // notas de rodapé (word/footnotes.xml): id -> texto
+  const footnoteDefs = {};
+  const fnF = zip.file('word/footnotes.xml');
+  if (fnF) {
+    const fx = parse(await fnF.async('string'));
+    for (const f of deep(fx.documentElement, 'footnote')) {
+      const ty = attr(f, 'type');
+      if (ty && ty !== 'normal') continue;
+      footnoteDefs[attr(f, 'id')] = deep(f, 'p').map((p) => deep(p, 't').map((t) => t.textContent).join('')).join('\n').trim();
+    }
+  }
   const activeComments = new Set();
   let droppedImages = 0; // imagens em formatos que o editor não mostra (EMF, WMF, TIFF...)
 
@@ -185,15 +196,18 @@ async function importDocx(buffer) {
           if (t === 'begin') { state.field = 'code'; state.code = ''; }
           else if (t === 'separate') {
             state.field = 'result';
+            const hf = /^\s*HYPERLINK\s+"([^"]+)"/i.exec(state.code);
+            if (hf && !/\\l\s/i.test(state.code)) state.fieldLink = hf[1];
             const f = CIT.parseFieldCode(state.code);
             if (f && f.kind === 'citation') { out.push({ type: 'citation', attrs: CIT.citationAttrs(f.json) }); state.field = 'skip'; }
-          } else if (t === 'end') state.field = null;
+          } else if (t === 'end') { state.field = null; state.fieldLink = null; }
           continue;
         }
         if (state.field === 'code') { for (const c of kids(el, 'instrText')) state.code += c.textContent; continue; }
         if (state.field === 'skip') continue;
         let marks = marksOf(kid(el, 'rPr'));
-        if (link) marks = [...marks, { type: 'link', attrs: { href: link, target: '_blank' } }];
+        const lk = link || state.fieldLink;
+        if (lk) marks = [...marks, { type: 'link', attrs: { href: lk, target: '_blank' } }];
         if (activeComments.size) marks = [...marks, { type: 'comment', attrs: { id: [...activeComments][0] } }];
         for (const c of kids(el)) {
           const cn = c.localName;
@@ -203,6 +217,10 @@ async function importDocx(buffer) {
           else if (cn === 'sym') {
             const ch = parseInt(attr(c, 'char') || '0', 16);
             if (ch) out.push({ type: 'text', text: String.fromCharCode(ch > 0xf000 ? ch - 0xf000 : ch), marks });
+          } else if (cn === 'footnoteReference' && footnoteDefs[attr(c, 'id')] !== undefined) {
+            out.push({ type: 'footnote', attrs: { text: footnoteDefs[attr(c, 'id')] } });
+          } else if (cn === 'cr') {
+            out.push({ type: 'hardBreak' });
           } else if (cn === 'br') {
             const t = attr(c, 'type');
             if (t === 'page') out.push({ break: 'page' });
@@ -226,7 +244,7 @@ async function importDocx(buffer) {
         const rid = el.getAttributeNS(R, 'id') || el.getAttribute('r:id');
         const href = rid && rels[rid] ? rels[rid].target : null;
         out.push(...(await runsOf(el, href || link, state)));
-      } else if (['ins', 'smartTag', 'customXml', 'fldSimple', 'sdtContent', 'bdo', 'dir'].includes(ln)) {
+      } else if (['ins', 'moveTo', 'smartTag', 'customXml', 'fldSimple', 'sdtContent', 'bdo', 'dir'].includes(ln)) {
         out.push(...(await runsOf(el, link, state)));
       } else if (ln === 'sdt') {
         const fm = decodeMeta(sdtTag(el));
@@ -551,7 +569,7 @@ function detectUnsupported(xml, droppedImages, foreignMath) {
   const w = [];
   const has = (re) => re.test(xml);
   if (foreignMath) w.push('equações do Word (viram apenas texto simples, sem a estrutura)');
-  if (has(/<w:footnoteReference|<w:endnoteReference/)) w.push('notas de rodapé e notas de fim');
+  if (has(/<w:endnoteReference/)) w.push('notas de fim');
   if (has(/<w:ins\s|<w:del\s/)) w.push('alterações controladas (as inserções foram aceitas e as exclusões descartadas)');
   if (has(/<w:txbxContent/)) w.push('caixas de texto e formas');
   if (has(/<c:chart|<dgm:/)) w.push('gráficos e SmartArt');

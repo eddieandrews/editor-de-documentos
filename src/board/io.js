@@ -194,15 +194,19 @@ export function installIO(B, { toast, stage }) {
   // ---------- arquivos ----------
   B.confirmDiscard = () => new Promise((res) => {
     if (!B.dirty) { res(true); return; }
-    dialog({
+    let decided = false;
+    const d = dialog({
       title: 'Quadro branco', width: 420,
       body: `<div style="line-height:1.5">Deseja salvar as alterações em <b>${esc(B.doc.name)}</b>?</div>`,
       buttons: [
-        { label: 'Salvar', primary: true, run: () => { B.save(false).then((r) => res(!!r)); } },
-        { label: 'Não salvar', run: () => res(true) },
-        { label: 'Cancelar', cancel: true, run: () => res(false) },
+        { label: 'Salvar', primary: true, run: () => { decided = true; B.save(false).then((r) => res(!!r)); } },
+        { label: 'Não salvar', run: () => { decided = true; res(true); } },
+        { label: 'Cancelar', cancel: true, run: () => { decided = true; res(false); } },
       ],
     });
+    // fechar pelo X também é cancelar (senão a promessa ficaria pendente para sempre)
+    const layer = document.getElementById('layer');
+    new MutationObserver((_m, ob) => { if (!d.el.isConnected) { ob.disconnect(); if (!decided) res(false); } }).observe(layer, { childList: true, subtree: true });
   });
   B.save = async (saveAs) => {
     B.cancelEdit();
@@ -219,7 +223,12 @@ export function installIO(B, { toast, stage }) {
   };
   const normalize = (doc) => {
     doc.assets = doc.assets || {};
-    doc.frames = (doc.frames || []).map((f) => ({ id: f.id || M.uid(), bg: M.BGS.some((b) => b.id === f.bg) ? f.bg : 'white', items: (f.items || []).filter((i) => i && i.t && Number.isFinite(i.x ?? 0)) }));
+    doc.frames = (doc.frames || []).map((f) => {
+      const o = { id: f.id || M.uid(), bg: M.BGS.some((b) => b.id === f.bg) ? f.bg : 'white', items: (f.items || []).filter((i) => i && i.t && Number.isFinite(i.x ?? 0)) };
+      if (f.fmt && f.fmt.w > 0 && f.fmt.h > 0) o.fmt = { id: M.FORMATS.some((x) => x.id === f.fmt.id) ? f.fmt.id : 'custom', w: Math.min(6000, Math.round(f.fmt.w)), h: Math.min(6000, Math.round(f.fmt.h)) };
+      if (f.mold && M.MOLDS.some((m) => m.id === f.mold)) o.mold = f.mold;
+      return o;
+    });
     if (!doc.frames.length) doc.frames = [M.newFrame()];
     for (const f of doc.frames) for (const i of f.items) { i.id = i.id || M.uid(); i.r = i.r || 0; if (i.w == null) i.w = 1; if (i.h == null) i.h = 1; if (i.x == null) i.x = 0; if (i.y == null) i.y = 0; }
     return doc;

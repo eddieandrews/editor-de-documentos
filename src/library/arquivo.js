@@ -61,7 +61,15 @@ export async function openArquivo(section = 'local') {
   if (!el.dataset.bound) {
     el.dataset.bound = '1';
     el.addEventListener('mousedown', (e) => { if (e.target === el) closeArquivo(); });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeArquivo(); } });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); closeArquivo(); return; }
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { // a gaveta cobre a tela: o foco não pode escapar para a Biblioteca atrás dela
+        const f = [...el.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.getClientRects().length);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i < 0 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+      }
+    });
     el.addEventListener('change', async (e) => {
       const t = e.target;
       if (t.name === 'arScope') { exp.scope = t.value; exp.ref = ''; paint(); return; }

@@ -90,9 +90,14 @@ export function buildRail(nav, { main = [], bottom = [], onSelect, onHome, palet
 }
 
 // âncora para abrir um menu suspenso ao lado de um item do menu lateral (em vez de embaixo dele)
+const railAnchors = new WeakMap(); // uma âncora estável por botão: menuOpenFor(railAnchor(b)) deixa o segundo clique fechar o menu
 export function railAnchor(btn) {
-  const r = btn.getBoundingClientRect();
-  return { getBoundingClientRect: () => ({ left: r.right + 6, right: r.right + 6, top: r.top, bottom: r.top - 2 }), classList: btn.classList, contains: (n) => btn.contains(n) };
+  let an = railAnchors.get(btn);
+  if (!an) {
+    an = { getBoundingClientRect: () => { const r = btn.getBoundingClientRect(); return { left: r.right + 6, right: r.right + 6, top: r.top, bottom: r.top - 2 }; }, classList: btn.classList, contains: (n) => btn.contains(n) };
+    railAnchors.set(btn, an);
+  }
+  return an;
 }
 
 // acabamentos que só os modos sem faixa precisam (o resto vem de shell.css.js)

@@ -138,9 +138,29 @@ function buildMore() {
   ribbon.append(more, pop);
   hydrateIcons(more);
   more.addEventListener('click', () => setPop(pop.hidden));
-  document.addEventListener('mousedown', (e) => {
-    if (!pop.hidden && !pop.contains(e.target) && !more.contains(e.target) && !e.target.closest('.menu')) setPop(false);
+  // um comando comum escolhido no "Mais" fecha a janelinha (os que abrem menu a mantêm, o menu se ancora nela); Esc também fecha
+  // um menu aberto a partir da lista leva a lista junto ao fechar (Esc, clique fora ou item escolhido): sem camada esquecida
+  let popMenu = false;
+  const layerEl = document.getElementById('layer');
+  if (layerEl) new MutationObserver(() => {
+    const open = !!layerEl.querySelector(':scope > .menu');
+    if (open && pop.querySelector('.on-menu')) popMenu = true;
+    else if (!open && popMenu) { popMenu = false; setPop(false); }
+  }).observe(layerEl, { childList: true });
+  pop.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.dataset.menu && !b.classList.contains('dd')) setTimeout(() => setPop(false), 0); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || pop.hidden || e.defaultPrevented || document.querySelector('.menu, .overlay')) return;
+    e.preventDefault(); e.stopPropagation();
+    const had = pop.contains(document.activeElement);
+    setPop(false);
+    if (had) more.focus();
   }, true);
+  for (const ev of ['mousedown', 'pointerdown']) {
+    document.addEventListener(ev, (e) => {
+      if (!pop.hidden && !pop.contains(e.target) && !more.contains(e.target) && !e.target.closest('.menu')) setPop(false);
+    }, true);
+  }
+  document.addEventListener('click', (e) => { if (!pop.hidden && e.target instanceof Element && e.target.closest('#layer .menu .mi, #layer .menu .swatch')) setPop(false); }, true);
 }
 function setPop(open) { pop.hidden = !open || !pop.children.length; more.classList.toggle('on', !pop.hidden); }
 function restoreGroups() {
@@ -182,7 +202,7 @@ function buildDrawer() {
   bs.appendChild(d);
   const back = d.querySelector('.bs-back');
   if (back) { back.title = 'Fechar (Esc)'; back.innerHTML = '<span>Arquivo</span><span class="bs-x"><i data-icon="close"></i></span>'; hydrateIcons(back); }
-  bs.addEventListener('mousedown', (e) => { if (e.target === bs) d.querySelector('[data-act="closeBackstage"]')?.click(); });
+  bs.addEventListener('mousedown', (e) => { if (e.target === bs) { e.preventDefault(); d.querySelector('[data-act="closeBackstage"]')?.click(); } });
 }
 
 // ---------- paleta ----------
@@ -240,8 +260,10 @@ function collectCommands() {
 async function runEl(sec, el) {
   if (sec !== active) select(sec);
   await frame(); await frame();
-  if (!el.getClientRects().length) { setPop(true); await frame(); }
+  const viaPop = !el.getClientRects().length;
+  if (viaPop) { setPop(true); await frame(); }
   if (el.matches('input:not([type=checkbox]), select')) { el.focus(); el.select?.(); } else el.click();
+  if (viaPop && !el.dataset.menu && !el.matches('input, select')) setPop(false); // comando comum vindo do "Mais": a lista fecha
 }
 
 // ---------- início ----------

@@ -4,7 +4,7 @@ import { setPalette } from '../theme.js';
 // em addDialog.js. Os dados vêm de window.api.library (library/index.js).
 import { hydrateIcons } from '../icons.js';
 import './icons.js';
-import { menu, dialog, dialogOpen, esc } from '../menu.js';
+import { menu, dialog, dialogOpen, esc, closeMenu, menuOpenFor } from '../menu.js';
 import { initLiteShell, buildRail, railAnchor } from '../shell/lite.js';
 import { checkUpdatesUi } from '../update/notice.js';
 import { openDefaultAppDialog } from '../update/defaultApp.js';
@@ -35,7 +35,7 @@ export async function go(view, { quiet } = {}) {
   host.className = `view view-${view}`;
   main.replaceChildren(host);
   rail.setActive(view === 'collections' ? 'collections' : view);
-  document.title = `${({ overview: 'Visão geral', library: 'Biblioteca', projects: 'Projetos', collections: 'Pastas', reading: 'Leitura', study: 'Estudo' })[view]} — Biblioteca`;
+  document.title = `${({ overview: 'Visão geral', library: 'Biblioteca', projects: 'Projetos', collections: 'Pastas', reading: 'Acompanhamento', study: 'Estudo' })[view]} — Biblioteca`;
   await VIEWS[view].mount(host);
   if (!quiet) host.dispatchEvent(new Event('lib:shown'));
 }
@@ -80,7 +80,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (b && act[b.dataset.act]) { e.preventDefault(); act[b.dataset.act](); return; }
   const m = b ? null : e.target.closest('[data-menu]');
-  if (m && MENUS[m.dataset.menu]) { e.preventDefault(); MENUS[m.dataset.menu](m.closest('.rail') ? railAnchor(m) : m); }
+  if (m && MENUS[m.dataset.menu]) { e.preventDefault(); const anchor = m.closest('.rail') ? railAnchor(m) : m; if (menuOpenFor(anchor)) { closeMenu(); return; } MENUS[m.dataset.menu](anchor); }
 });
 const viewMenu = (anchor) => {
   const inLib = () => (S.view === 'library' ? Promise.resolve() : go('library'));
@@ -107,7 +107,7 @@ rail = buildRail($('#tabs'), {
     { id: 'library', icon: 'lbBooks', label: 'Biblioteca', title: 'Biblioteca: todas as referências' },
     { id: 'projects', icon: 'lbProject', label: 'Projetos', title: 'Projetos: referências e documentos de cada trabalho' },
     { id: 'collections', icon: 'lbFolder', label: 'Pastas', title: 'Pastas: coleções por tema' },
-    { id: 'reading', icon: 'lbBookOpen', label: 'Leitura', title: 'Leitura: fila e andamento' },
+    { id: 'reading', icon: 'lbBookOpen', label: 'Acompanhamento', title: 'Acompanhamento: continuar lendo, metas e andamento dos trabalhos' },
     { id: 'study', icon: 'lbStudy', label: 'Estudo', title: 'Estudo: destaques, notas e revisão' },
     { act: 'import', icon: 'lbImport', label: 'Importar', title: 'Importar PDFs, BibTeX, RIS ou CSL-JSON' },
     { menu: 'view', icon: 'shView', label: 'Ver', title: 'Ver: lista, grade e painéis' },
@@ -130,7 +130,7 @@ function commands() {
     cmd('search', 'Buscar na biblioteca', 'Biblioteca', act.search, { kbd: 'Ctrl+F', icon: 'search' }),
     cmd('dups', 'Procurar referências duplicadas', 'Biblioteca', findDuplicates, { icon: 'lbDup' }),
     cmd('all', 'Selecionar todas as referências', 'Biblioteca', () => { if (S.view === 'library') selectAll(); }, { kbd: 'Ctrl+A' }),
-    ...[['overview', 'Visão geral'], ['library', 'Biblioteca'], ['projects', 'Projetos'], ['collections', 'Pastas'], ['reading', 'Leitura'], ['study', 'Estudo']].map(([v, l], i) => cmd(`go-${v}`, `Ir para ${l}`, 'Navegar', () => go(v), { kbd: `Ctrl+${i + 1}`, icon: { overview: 'lbOverview', library: 'lbBooks', projects: 'lbProject', collections: 'lbFolder', reading: 'lbBookOpen', study: 'lbStudy' }[v] })),
+    ...[['overview', 'Visão geral'], ['library', 'Biblioteca'], ['projects', 'Projetos'], ['collections', 'Pastas'], ['reading', 'Acompanhamento'], ['study', 'Estudo']].map(([v, l], i) => cmd(`go-${v}`, `Ir para ${l}`, 'Navegar', () => go(v), { kbd: `Ctrl+${i + 1}`, icon: { overview: 'lbOverview', library: 'lbBooks', projects: 'lbProject', collections: 'lbFolder', reading: 'lbBookOpen', study: 'lbStudy' }[v] })),
     cmd('listmode', 'Ver como lista', 'Exibir', () => { S.mode = 'list'; persist(); go('library'); }, { icon: 'lbList' }),
     cmd('gridmode', 'Ver como grade de capas', 'Exibir', () => { S.mode = 'grid'; persist(); go('library'); }, { icon: 'lbGrid' }),
     cmd('tree', 'Mostrar ou ocultar o painel de pastas', 'Exibir', () => { S.treeOpen = !S.treeOpen; persist(); if (S.view === 'library') rerenderLibrary(); else go('library'); }, { kbd: 'Ctrl+B' }),
@@ -210,6 +210,7 @@ window.addEventListener('drop', async (e) => {
 // ---------- teclado ----------
 document.addEventListener('keydown', (e) => {
   if (arquivoOpen()) { if (e.key === 'Escape') { closeArquivo(); e.preventDefault(); } return; }
+  if (document.querySelector('.rd[data-tool]')) return; // leitor aberto: os atalhos são dele (Ctrl+F, Ctrl+N, Ctrl+1..6 não podem agir na Biblioteca por trás)
   if (dialogOpen() || (palette && palette.isOpen())) return;
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();

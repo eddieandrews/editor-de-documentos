@@ -416,6 +416,26 @@ t('IPC/preload: lista de métodos consistente e todos existem na Library', () =>
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'library', 'csl', 'associacao-brasileira-de-normas-tecnicas.csl')));
 });
 
+t('Acompanhamento: metas, tempo por dia, data de conclusão e arquivos empacotados', () => {
+  const L = fresh();
+  assert.deepStrictEqual(L.settings().goals, { weeklyMinutes: 0, yearlyItems: 0 });
+  assert.deepStrictEqual(L.setSettings({ goals: { weeklyMinutes: 90, yearlyItems: 4 } }).goals, { weeklyMinutes: 90, yearlyItems: 4 });
+  const a = L.add({ item: { type: 'book', title: 'Livro de acompanhamento', author: [{ family: 'Teste', given: 'A' }], issued: { 'date-parts': [[2020]] } } }).item;
+  L.setProgress({ id: a.id, page: 2, pages: 10, addMinutes: 7.5 });
+  L.setProgress({ id: a.id, page: 3, addMinutes: 2.5 });
+  const log = L.stats().readingLog; const vals = Object.values(log);
+  assert.strictEqual(vals.length, 1); assert.strictEqual(vals[0], 10);
+  assert.strictEqual(L.get(a.id).readStatus, 'lendo');
+  L.setProgress({ id: a.id, page: 10 });
+  assert.strictEqual(L.get(a.id).readStatus, 'lido'); assert.ok(L.get(a.id).finishedAt > 0);
+  assert.strictEqual(L.stats().finished.length, 1);
+  const b = L.add({ item: { type: 'book', title: 'Outro livro marcado', author: [{ family: 'Silva', given: 'B' }], issued: { 'date-parts': [[2021]] } } }).item;
+  L.update({ id: b.id, patch: { readStatus: 'lido' } });
+  assert.ok(L.get(b.id).finishedAt > 0);
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  for (const f of ['library.html', 'library.css', 'library.bundle.js', 'library/**']) assert.ok(pkg.build.files.includes(f), `${f} precisa estar no pacote instalado`);
+});
+
 t('LIVE: DOI real 10.1038/nature14539 (somente com LIVE=1)', async () => {
   if (process.env.LIVE !== '1') return 'pulado';
   resolvers.setFetch(null);

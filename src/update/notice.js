@@ -2,7 +2,7 @@
 //   * pílula discreta no cabeçalho ("Nova versão X") -> popover com Novidades (Markdown simples) e os botões
 //     Atualizar agora / Depois / Pular esta versão; barra de progresso durante o download;
 //   * na tela inicial, um cartão no topo (mode: 'banner');
-//   * "Verificar atualizações" (Ajuda e paleta Ctrl+K) mostra o resultado: atualizado / disponível / gh ausente ou sem login.
+//   * "Verificar atualizações" (Ajuda e paleta Ctrl+K) mostra o resultado: atualizado / disponível / erro.
 // O estado vem do processo principal (updater/updater.js) por window.api.getUpdateState / onUpdateState.
 import { hydrateIcons } from '../icons.js';
 import { dialog, esc } from '../menu.js';
@@ -73,7 +73,6 @@ let banner = null;
 const api = () => window.api;
 const live = () => !!(api() && api().getUpdateState);
 const shown = (s) => !!s && (['downloading', 'installing'].includes(s.status) || (s.status === 'available' && !s.dismissed && s.skipped !== s.version) || (s.status === 'ready' && !s.dismissed));
-const GH_HELP = 'Instale o GitHub CLI e rode `gh auth login` uma vez.';
 
 function body(s) {
   const dl = s.status === 'downloading';
@@ -206,12 +205,6 @@ export async function checkUpdatesUi() {
       title: 'Atualização disponível', width: 460, onOpen,
       body: wrap(`<b>Nova versão ${esc(s.version)}</b> (você está na ${esc(s.current)})<div class="upd-notes" style="max-height:220px;margin-top:6px;padding:0">${renderMarkdown(s.notes)}</div>`),
       buttons: [{ label: s.status === 'ready' ? 'Reiniciar para atualizar' : 'Atualizar agora', primary: true, run: () => { api().downloadAndInstall(); } }, { label: 'Depois', cancel: true }],
-    });
-  } else if (s.status === 'nogh' || s.status === 'noauth') {
-    dialog({
-      title: 'Verificar atualizações', width: 460, onOpen,
-      body: wrap(`${s.status === 'nogh' ? 'O GitHub CLI (<code>gh</code>) não foi encontrado.' : 'O GitHub CLI não está conectado a uma conta.'}<br>${esc(GH_HELP).replace(/`([^`]+)`/g, '<code>$1</code>')}`),
-      buttons: [{ label: 'Abrir página de versões', run: () => { api().openReleasePage(); return false; } }, ok],
     });
   } else if (s.status === 'error') {
     dialog({ title: 'Verificar atualizações', width: 460, onOpen, body: wrap(esc(s.message || 'Não foi possível verificar agora.')), buttons: [ok] });

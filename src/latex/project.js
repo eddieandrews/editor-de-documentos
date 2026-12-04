@@ -184,6 +184,15 @@ export async function refreshSymbols() {
   try { S.symbols = await call('latex:symbols', { root: S.root }); } catch { /* ignora */ }
 }
 
+// SyncTeX precisa do programa synctex (TeX Live/MiKTeX); com o Tectonic embutido os botões ficam desativados
+function setSyncAvailable(ok) {
+  document.querySelectorAll('[data-act="syncToPdf"], [data-act="syncToCode"]').forEach((b) => {
+    if (!b.dataset.title) b.dataset.title = b.title;
+    b.disabled = !ok;
+    b.title = ok ? b.dataset.title : 'Indisponível com o compilador embutido (Tectonic). Instale o MiKTeX ou o TeX Live para usar o SyncTeX.';
+  });
+}
+
 // ---------- compilação ----------
 let again = false;
 export async function compile() {
@@ -199,11 +208,15 @@ export async function compile() {
   document.body.classList.add('compiling');
   $('compileLabel').textContent = 'Compilando...';
   const root = S.root;
+  let info = null;
   try {
+    info = await call('latex:engine-info', { engine: S.settings.engine }).catch(() => null);
+    if (info && info.kind === 'tectonic' && info.firstUse) $('compileLabel').textContent = 'Baixando pacotes LaTeX (só na primeira vez)…';
     const r = await call('latex:compile', { root, main: S.settings.main, engine: S.settings.engine, halt: S.settings.haltOnError, links: S.settings.links || 'off' });
     if (S.root !== root) return; // outro projeto foi aberto enquanto compilava
     (S.compileLog ||= []).push({ at: Date.now(), errors: r.problems.filter((p) => p.type === 'error').length, pdf: !!r.pdfData, seconds: r.seconds });
     S.lastCompile = r;
+    setSyncAvailable(!info || info.synctex);
     S.problems = r.problems;
     if (r.pdfData) {
       // o que está no visualizador (o pdf.js toma posse dos bytes: guarda só caminho e tamanho para apresentar)
@@ -238,6 +251,7 @@ export function toggleLogs(show) {
   $('logView').hidden = !v;
   $('pdfView').hidden = v;
   document.querySelector('#titlebar .logs-btn').classList.toggle('on', v);
+  if (!v && !document.activeElement?.closest?.('#cm') && (!document.activeElement || document.activeElement === document.body || $('logView').contains(document.activeElement))) S.editor?.view?.focus(); // o botão Fechar some: o foco volta ao editor
 }
 export function renderLogs() {
   const errs = S.problems.filter((p) => p.type === 'error');
@@ -248,12 +262,13 @@ export function renderLogs() {
   $('badgeWarn').hidden = !warns.length;
   $('badgeWarn').textContent = warns.length;
   const r = S.lastCompile;
-  $('sbCompile').textContent = errs.length ? `${errs.length} erro(s), ${warns.length} aviso(s)` : r ? `Compilado em ${String(r.seconds).replace('.', ',')} s${warns.length ? ` · ${warns.length} aviso(s)` : ''}` : '';
+  $('sbCompile').textContent = errs.length ? `${errs.length} erro(s), ${warns.length} aviso(s)` : r ? `Compilado em ${String(r.seconds).replace('.', ',')} s${warns.length ? ` · ${warns.length} aviso(s)` : ''}${r.engine === 'tectonic' ? ' · Tectonic (embutido)' : ''}` : '';
   const card = (p, i) => `<div class="log-card ${p.type}" data-problem="${i}">
     <div class="where">${p.file ? esc(p.file) : 'Documento'}${p.line ? `, linha ${p.line}` : ''}</div>
     <div>${esc(p.message)}</div>${p.context ? `<div class="ctx">${esc(p.context)}</div>` : ''}</div>`;
   const all = [...errs, ...warns, ...boxes];
   $('logView').innerHTML = `<div class="log-head"><b>Logs e saída</b><span>
+      <button class="btn" data-act="logs" title="Fechar os logs (Esc)">Fechar</button>
       ${errs.length ? '<button class="btn log-fix" data-act="claudeFix"><i data-icon="claude"></i>Corrigir com o Claude</button>' : ''}
       <button class="btn" data-act="clean">Limpar arquivos auxiliares</button>
       <button class="btn" data-act="toggleRaw">Log bruto</button></span></div>
@@ -499,7 +514,10 @@ export function initProjectUI() {
       if (kind === 'sidebar') document.body.style.setProperty('--side', `${Math.min(500, Math.max(160, ev.clientX - main.left - 10))}px`);
       else document.body.style.setProperty('--pdfw', `${Math.min(main.width - 380, Math.max(220, main.right - ev.clientX - 10))}px`);
     };
-    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    const up = () => {
+      document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+      try { localStorage.setItem(`latex-w-${kind === 'sidebar' ? 'side' : 'pdfw'}`, document.body.style.getPropertyValue(kind === 'sidebar' ? '--side' : '--pdfw')); } catch { /* indisponível */ }
+    };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
   }));

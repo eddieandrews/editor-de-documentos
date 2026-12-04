@@ -13,7 +13,7 @@ module.exports = (win) => {
   const until = async (code, ms = 20000) => { for (let t = 0; t < ms; t += 150) { try { if (await js(code)) return true; } catch { /* carregando */ } await wait(150); } return false; };
   const shotDir = process.env.SHOTS || path.join(os.tmpdir(), 'pdf-shots');
   fs.mkdirSync(shotDir, { recursive: true });
-  const shot = async (name) => { const f = path.join(shotDir, `fundo-${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
+  const shot = async (name) => { const f = path.join(shotDir, `fundo-${name}.png`); try { fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log("captura:", f); } catch (e) { console.log("captura indisponível:", e.message); } };
   const consoleErr = [];
   win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) consoleErr.push(msg); });
   const btn = (t) => js(`(() => { const b = [...document.querySelectorAll('button:not(.rail-item)')].find((x) => x.textContent.trim() === ${JSON.stringify(t)} && x.offsetParent); if (!b) return false; b.click(); return true; })()`);

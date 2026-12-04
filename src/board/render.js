@@ -1,5 +1,6 @@
 // Desenho do quadro em canvas 2D: fundo, itens, textos, miniaturas e exportação.
-import { inkColor, isDark, bounds, unionBounds, connPath, lineEnds, strokeLocalPts, shapeOutline } from './model.js';
+import { inkColor, isDark, bounds, unionBounds, connPath, lineEnds, strokeLocalPts, shapeOutline, artboard } from './model.js';
+import { TEXTURES, fillTexture, BRUSH_FN, drawBrush, drawMold, moldUnder, moldClip } from './paint.js';
 
 // ---------- imagens (cache por id do arquivo) ----------
 const imgs = new Map();
@@ -69,6 +70,7 @@ export function drawBackground(ctx, bg, view, W, H) {
   ctx.fillStyle = dark ? '#1f2c29' : '#ffffff';
   ctx.fillRect(0, 0, W, H);
   if (bg === 'white' || bg === 'dark') return;
+  if (TEXTURES.has(bg)) { fillTexture(ctx, bg, view, 0, 0, W, H); return; }
   const z = view.z;
   let S = bg === 'lines' ? 40 : 32;
   while (S * z < 13) S *= 2;
@@ -183,11 +185,17 @@ export function drawItem(ctx, it, env) {
   ctx.translate(cx, cy);
   if (it.r) ctx.rotate(it.r);
   ctx.translate(-it.w / 2, -it.h / 2);
+  const mk = it.mold && it.mold !== 'none' && it.t !== 'stroke' ? it.mold : null;
+  const MR = { x: 0, y: 0, w: it.w, h: it.h };
+  if (mk) { moldUnder(ctx, mk, MR); if (mk === 'round') { ctx.save(); moldClip(ctx, mk, MR); } }
   if (it.t === 'stroke') {
     const col = inkColor(it.color, dark);
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = it.sw;
-    if (it.kind === 'hl') { ctx.globalAlpha = 0.38; ctx.globalCompositeOperation = dark ? 'lighter' : 'multiply'; }
-    strokePath(ctx, strokeLocalPts(it), it);
+    if (BRUSH_FN[it.kind]) drawBrush(ctx, strokeLocalPts(it), it, col);
+    else {
+      if (it.kind === 'hl') { ctx.globalAlpha = 0.38; ctx.globalCompositeOperation = dark ? 'lighter' : 'multiply'; } else if (it.alpha != null && it.alpha < 1) ctx.globalAlpha = it.alpha;
+      strokePath(ctx, strokeLocalPts(it), it);
+    }
   } else if (it.t === 'shape') {
     const col = inkColor(it.color, dark);
     ctx.strokeStyle = col; ctx.lineWidth = it.sw; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -222,33 +230,69 @@ export function drawItem(ctx, it, env) {
     if (img) ctx.drawImage(img, 0, 0, it.w, it.h);
     else { ctx.fillStyle = dark ? '#33423e' : '#ececec'; ctx.fillRect(0, 0, it.w, it.h); }
   }
+  if (mk) { if (mk === 'round') ctx.restore(); drawMold(ctx, mk, MR, { inside: false }); }
   ctx.restore();
 }
 
 // desenha o quadro inteiro. view = { x, y, z }; W, H em pixels CSS do canvas (o chamador já aplicou o dpr)
+// o.clip = true: só a área de arte (exportação, miniatura, apresentação); senão mostra a área de arte sobre a mesa de trabalho
 export function drawFrame(ctx, frame, doc, view, W, H, o = {}) {
-  drawBackground(ctx, frame.bg, view, W, H);
+  const ab = artboard(frame);
   const dark = isDark(frame.bg);
-  ctx.save();
-  ctx.scale(view.z, view.z);
-  ctx.translate(-view.x, -view.y);
   const env = { frame, doc, dark, editingId: o.editingId, flat: o.flat };
   const vx0 = view.x - 40, vy0 = view.y - 40, vx1 = view.x + W / view.z + 40, vy1 = view.y + H / view.z + 40;
-  for (const it of frame.items) {
-    if (o.hide && o.hide.has(it.id)) continue;
-    if (it.t !== 'conn') {
-      const b = bounds(it, frame);
-      if (b.x1 < vx0 || b.x0 > vx1 || b.y1 < vy0 || b.y0 > vy1) continue;
+  const world = () => { ctx.scale(view.z, view.z); ctx.translate(-view.x, -view.y); };
+  const unworld = () => { ctx.translate(view.x, view.y); ctx.scale(1 / view.z, 1 / view.z); };
+  const items = (skip) => {
+    for (const it of frame.items) {
+      if (o.hide && o.hide.has(it.id)) continue;
+      if (it.t !== 'conn') {
+        const b = bounds(it, frame);
+        if (b.x1 < vx0 || b.x0 > vx1 || b.y1 < vy0 || b.y0 > vy1) continue;
+        if (skip && b.x0 >= ab.x && b.y0 >= ab.y && b.x1 <= ab.x + ab.w && b.y1 <= ab.y + ab.h) continue;
+      }
+      drawItem(ctx, it, env);
     }
-    drawItem(ctx, it, env);
+    if (!skip) { if (o.live) for (const it of o.live) drawItem(ctx, it, env); if (o.ink) for (const it of o.ink) drawItem(ctx, it, env); }
+  };
+  if (!ab) {
+    drawBackground(ctx, frame.bg, view, W, H);
+    ctx.save(); world(); items(false); ctx.restore();
+    return;
   }
-  if (o.live) for (const it of o.live) drawItem(ctx, it, env);
-  if (o.ink) for (const it of o.ink) drawItem(ctx, it, env);
+  const round = frame.mold === 'round';
+  const abPath = () => { ctx.beginPath(); if (round && ctx.roundRect) ctx.roundRect(ab.x, ab.y, ab.w, ab.h, Math.min(ab.w, ab.h) * 0.08); else ctx.rect(ab.x, ab.y, ab.w, ab.h); };
+  if (!o.clip) {
+    // mesa de trabalho + sombra da área de arte
+    ctx.fillStyle = dark ? '#141c1a' : '#dedad0'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); world(); abPath();
+    ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 18 * view.z; ctx.shadowOffsetY = 4 * view.z;
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  }
+  // conteúdo dentro da área de arte
+  ctx.save(); world(); abPath(); ctx.clip(); unworld();
+  drawBackground(ctx, frame.bg, view, W, H);
+  world(); items(false);
+  if (frame.mold && frame.mold !== 'none' && frame.mold !== 'round') drawMold(ctx, frame.mold, ab, { inside: true });
   ctx.restore();
+  if (round) { ctx.save(); world(); drawMold(ctx, 'round', ab, { inside: true }); ctx.restore(); }
+  if (!o.clip) {
+    // o que passa da área de arte aparece esmaecido
+    ctx.save(); world();
+    ctx.beginPath(); ctx.rect(view.x - 10, view.y - 10, W / view.z + 20, H / view.z + 20); ctx.rect(ab.x, ab.y, ab.w, ab.h); ctx.clip('evenodd');
+    ctx.globalAlpha = 0.4; items(true);
+    ctx.restore();
+    ctx.save(); world(); ctx.strokeStyle = 'rgba(70,64,50,.55)'; ctx.lineWidth = 1 / view.z; ctx.strokeRect(ab.x, ab.y, ab.w, ab.h); ctx.restore();
+  }
 }
 
 // ---------- vistas ----------
 export function fitView(frame, W, H, pad = 50, maxZ = 1.6) {
+  const ab = artboard(frame);
+  if (ab) {
+    const z = Math.max(0.03, Math.min(maxZ, (W - pad * 2) / ab.w, (H - pad * 2) / ab.h));
+    return { x: ab.x + ab.w / 2 - W / 2 / z, y: ab.y + ab.h / 2 - H / 2 / z, z };
+  }
   const b = frame.items.length ? unionBounds(frame.items, frame) : null;
   if (!b) { const z = Math.min(W / 1400, H / 800, 1); return { x: -W / 2 / z, y: -H / 2 / z, z }; }
   const bw = Math.max(1, b.x1 - b.x0), bh = Math.max(1, b.y1 - b.y0);
@@ -259,15 +303,17 @@ export function fitView(frame, W, H, pad = 50, maxZ = 1.6) {
 // imagem PNG do quadro (conteúdo + margem). Retorna { data, w, h }.
 export async function renderFramePng(doc, frame, { scale = 2, margin = 48, maxSide = 7000 } = {}) {
   await ensureImages(doc, [frame]);
-  const b = frame.items.length ? unionBounds(frame.items, frame) : { x0: -640, y0: -360, x1: 640, y1: 360 };
+  const ab = artboard(frame);
+  const b = ab ? { x0: 0, y0: 0, x1: ab.w, y1: ab.h } : frame.items.length ? unionBounds(frame.items, frame) : { x0: -640, y0: -360, x1: 640, y1: 360 };
+  if (ab) { margin = 0; scale = 1; } // com formato definido o arquivo sai exatamente no tamanho da tela
   const x0 = b.x0 - margin, y0 = b.y0 - margin;
-  let bw = Math.max(320, b.x1 - b.x0 + margin * 2), bh = Math.max(200, b.y1 - b.y0 + margin * 2);
+  let bw = ab ? ab.w : Math.max(320, b.x1 - b.x0 + margin * 2), bh = ab ? ab.h : Math.max(200, b.y1 - b.y0 + margin * 2);
   const s = Math.min(scale, maxSide / Math.max(bw, bh));
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(bw * s); cv.height = Math.ceil(bh * s);
   const ctx = cv.getContext('2d');
   ctx.scale(s, s);
-  drawFrame(ctx, frame, doc, { x: x0, y: y0, z: 1 }, bw, bh);
+  drawFrame(ctx, frame, doc, { x: x0, y: y0, z: 1 }, bw, bh, { clip: !!ab });
   return { data: cv.toDataURL('image/png'), w: cv.width, h: cv.height, lw: bw, lh: bh };
 }
 

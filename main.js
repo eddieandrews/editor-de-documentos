@@ -21,7 +21,7 @@ let forceClose = false;
 const DOCX = [{ name: 'Documento do Word', extensions: ['docx'] }];
 
 // testes automáticos usam um perfil separado (não misturam rascunhos/recentes com o uso real)
-if (process.env.SMOKE) app.setPath('userData', path.join(os.tmpdir(), 'editor-smoke-profile' + (/^(claude-)?pdf-/.test(process.env.SMOKE_MODE || '') ? '-' + process.env.SMOKE_MODE : '')));
+if (process.env.SMOKE) app.setPath('userData', path.join(os.tmpdir(), 'editor-smoke-profile' + (/^(claude-)?pdf-/.test(process.env.SMOKE_MODE || '') ? '-' + process.env.SMOKE_MODE : '') + (process.env.SMOKE_PROFILE ? '-' + process.env.SMOKE_PROFILE : '')));
 
 function createWindow() {
   win = new BrowserWindow({
@@ -49,7 +49,7 @@ function createWindow() {
   // (no Linux o %U pode entregar file:///caminho em vez do caminho; extractPaths trata os dois)
   const route = routeArgv(process.argv.slice(1), { appDir: __dirname });
   if (route) { launch = route; load(route.mode); }
-  else if (process.env.SMOKE) { const sm = String(process.env.SMOKE_MODE || '').replace(/^(claude|cloud)-/, '').replace(/^pdf-.*/, 'pdf'); load(PAGES[sm] ? sm : 'word'); }
+  else if (process.env.SMOKE) { const sm = String(process.env.SMOKE_MODE || '').replace(/^(claude|cloud|nav)-/, '').replace(/^pdf-.*/, 'pdf'); load(PAGES[sm] ? sm : 'word'); }
   else load('start');
   win.once('ready-to-show', () => {
     if (!process.env.SMOKE) win.maximize();
@@ -350,7 +350,7 @@ app.whenReady().then(() => {
   createWindow();
   if (process.env.SMOKE) {
     try {
-      require(/^pdf(-[a-z]+)?$/.test(process.env.SMOKE_MODE) ? './smoke-' + process.env.SMOKE_MODE : process.env.SMOKE_MODE === 'board' ? './smoke-board' : process.env.SMOKE_MODE === 'library' ? './smoke-library' : process.env.SMOKE_MODE === 'library-reader' ? './smoke-library-reader' : process.env.SMOKE_MODE === 'slides' ? './smoke-slides' : process.env.SMOKE_MODE === 'claude-pdf' ? './smoke-claude-pdf' : process.env.SMOKE_MODE === 'claude-sheet' ? './smoke-claude-sheet' : /^cloud-/.test(process.env.SMOKE_MODE) ? './smoke-cloud' : process.env.SMOKE_MODE === 'sheet' ? './smoke-sheet' : process.env.SMOKE_MODE === 'present' ? './smoke-present' : /^claude-/.test(process.env.SMOKE_MODE) ? './smoke-claude' : process.env.SMOKE_MODE === 'latex' ? './smoke-latex' : process.env.SMOKE_MODE === 'start' ? './smoke-start' : './smoke')(win);
+      require(/^nav-/.test(process.env.SMOKE_MODE) ? './smoke-nav' : /^pdf(-[a-z]+)?$/.test(process.env.SMOKE_MODE) ? './smoke-' + process.env.SMOKE_MODE : process.env.SMOKE_MODE === 'board' ? './smoke-board' : process.env.SMOKE_MODE === 'library' ? './smoke-library' : process.env.SMOKE_MODE === 'library-reader' ? './smoke-library-reader' : process.env.SMOKE_MODE === 'slides' ? './smoke-slides' : process.env.SMOKE_MODE === 'claude-pdf' ? './smoke-claude-pdf' : process.env.SMOKE_MODE === 'claude-sheet' ? './smoke-claude-sheet' : /^cloud-/.test(process.env.SMOKE_MODE) ? './smoke-cloud' : process.env.SMOKE_MODE === 'sheet' ? './smoke-sheet' : process.env.SMOKE_MODE === 'present' ? './smoke-present' : /^claude-/.test(process.env.SMOKE_MODE) ? './smoke-claude' : process.env.SMOKE_MODE === 'latex' ? './smoke-latex' : process.env.SMOKE_MODE === 'start' ? './smoke-start' : './smoke')(win);
     } catch (e) {
       console.error('FALHOU: o teste não carregou:', e);
       app.exit(1);

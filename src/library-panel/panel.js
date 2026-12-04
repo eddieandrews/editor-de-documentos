@@ -92,6 +92,12 @@ function build() {
   root.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; st.tab = b.dataset.t; root.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); root.querySelector('.lb-q').style.display = st.tab === 'doc' ? 'none' : ''; root.querySelector('.lb-scope').closest('.row').style.display = st.tab === 'doc' ? 'none' : ''; load(); });
   root.querySelector('.lb-proj').addEventListener('change', onProject);
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+  // Esc também fecha o painel quando o foco não está num campo de texto (ex.: logo depois de abri-lo pelo botão lateral)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !isOpen() || root.contains(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], .menu, .overlay, .cmdk')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); close();
+  });
   off = window.api.library.onChange(() => { if (isOpen()) { clearTimeout(timer); timer = setTimeout(() => refresh(false), 250); } });
   placeTop();
   window.addEventListener('resize', placeTop);
@@ -237,8 +243,10 @@ export async function open() {
 }
 export function close() {
   if (!root) return;
+  const had = root.contains(document.activeElement);
   root.hidden = true;
   document.querySelectorAll('[data-lib-toggle]').forEach((b) => b.classList.remove('active'));
+  if (had) document.querySelector('.ProseMirror, [data-focus-home]')?.focus?.(); // o foco não fica no vazio
 }
 export function toggle() { return isOpen() ? close() : open(); }
 

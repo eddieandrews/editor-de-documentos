@@ -31,8 +31,11 @@ echo "[build-linux] node $(node -v), npm $(npm -v)"
 
 # --- sincroniza o projeto (sem node_modules, dist*, .git) ---
 mkdir -p "$DEST"
-rsync -a --delete --exclude='/node_modules' --exclude='/dist' --exclude='/dist-*' --exclude='/.git' --exclude='/bin/ant.exe' "$SRC/" "$DEST/"
+rsync -a --delete --exclude='/node_modules' --exclude='/dist' --exclude='/dist-*' --exclude='/.git' --exclude='/bin/ant.exe' --exclude='/vendor/*/win32-*' "$SRC/" "$DEST/"
 cd "$DEST"
+# --- binarios embutidos do Linux (Tectonic, gh): confere/baixa com versao fixa e SHA256 ---
+node scripts/fetch-vendor.js --only linux
+chmod +x vendor/*/linux-x64/tectonic vendor/*/linux-x64/bin/* 2>/dev/null || true
 
 # --- dependencias (so reinstala quando o package-lock muda) ---
 STAMP="node_modules/.lock-hash"

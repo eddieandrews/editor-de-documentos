@@ -16,7 +16,7 @@ export function installFrames(B, { list }) {
     cv.width = TW * d; cv.height = TH * d;
     const c = cv.getContext('2d');
     c.setTransform(d, 0, 0, d, 0, 0);
-    drawFrame(c, f, B.doc, fitView(f, TW, TH, 8, 1.2), TW, TH, { flat: true });
+    drawFrame(c, f, B.doc, fitView(f, TW, TH, 8, 1.2), TW, TH, { flat: true, clip: true });
   }
   function build() {
     list.replaceChildren();

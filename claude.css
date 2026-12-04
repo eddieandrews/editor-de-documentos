@@ -180,3 +180,5 @@ body.drop-pdf::after { content: "Solte o PDF para apresentar"; position: fixed; 
 .cl-rib-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; flex: none; }
 .cl-rib-status .dot.ok { background: #2e7d32; }
 .cl-rib-status .dot.bad { background: #c62828; }
+.cl-opt-box { width: 100%; border: 1px solid #e1dad2; border-radius: 8px; padding: 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.cl-opt-box .cl-keybox { display: flex; flex-direction: column; }

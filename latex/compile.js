@@ -5,6 +5,10 @@ const fs = require('fs');
 const path = require('path');
 
 const OUT = '.saida-latex';
+const { bundledTectonic, tectonicCache, tectonicFirstUse } = require('./engine');
+const { findInPath } = require('./tools');
+// EDITOR_LATEX_ENGINE=tectonic força o embutido (testes); =system ignora o embutido
+const hasSystem = (exe) => process.env.EDITOR_LATEX_ENGINE !== 'tectonic' && !!findInPath(exe);
 const ENGINES = { pdflatex: 'pdflatex', xelatex: 'xelatex', lualatex: 'lualatex' };
 
 // processos em execução (para o botão "Parar")
@@ -119,6 +123,12 @@ function hyperrefWrapper(links, file) {
 }
 async function compile(root, mainFile, engine = 'pdflatex', { halt = false, links = 'off' } = {}) {
   const exe = ENGINES[engine] || 'pdflatex';
+  // TeX do sistema (MiKTeX/TeX Live) tem prioridade; sem ele, usa o Tectonic embutido automaticamente
+  const tect = hasSystem(exe) ? null : bundledTectonic();
+  if (tect) return compileTectonic(tect, root, mainFile, { halt });
+  if (!hasSystem(exe) && process.env.EDITOR_LATEX_ENGINE !== 'system') {
+    return { stopped: false, engine: 'none', ok: false, pdf: null, synctex: null, log: '', transcript: '', seconds: 0, problems: [{ type: 'error', file: null, line: null, message: 'Nenhum compilador LaTeX foi encontrado: o Tectonic embutido não está na instalação do Editor. Reinstale o Editor de Documentos (ou instale o MiKTeX/TeX Live).' }] };
+  }
   const outDir = path.join(root, OUT);
   fs.mkdirSync(outDir, { recursive: true });
   const base = path.basename(mainFile).replace(/\.tex$/i, '');
@@ -196,10 +206,45 @@ async function compile(root, mainFile, engine = 'pdflatex', { halt = false, link
   };
 }
 
+// Tectonic embutido: um único passo cuida de BibTeX, repetições e download de pacotes (sem SyncTeX/biber).
+// Informa ao app qual compilador será usado (para o texto de status e para o SyncTeX).
+function engineInfo(engine = 'pdflatex') {
+  const exe = ENGINES[engine] || 'pdflatex';
+  if (hasSystem(exe)) return { kind: 'system', synctex: true, firstUse: false };
+  if (bundledTectonic()) return { kind: 'tectonic', synctex: !!findInPath('synctex'), firstUse: tectonicFirstUse() };
+  return { kind: 'none', synctex: false, firstUse: false };
+}
+
+async function compileTectonic(exe, root, mainFile, { halt }) {
+  const outDir = path.join(root, OUT);
+  fs.mkdirSync(outDir, { recursive: true });
+  const base = path.basename(mainFile).replace(/\.tex$/i, '');
+  const cwd = path.join(root, path.dirname(mainFile));
+  const env = {};
+  const cache = tectonicCache();
+  if (cache) { try { fs.mkdirSync(cache, { recursive: true }); env.TECTONIC_CACHE_DIR = cache; } catch { /* usa o padrão */ } }
+  const args = ['-X', 'compile', '--synctex', '--keep-logs', '--keep-intermediates', '--outdir', outDir, path.basename(mainFile)];
+  stopped = false;
+  const started = Date.now();
+  const r = await run(exe, args, cwd, env, 600000); // o primeiro uso baixa pacotes
+  const log = read(path.join(outDir, `${base}.log`));
+  const pdf = path.join(outDir, `${base}.pdf`);
+  const hasPdf = fs.existsSync(pdf) && fs.statSync(pdf).mtimeMs >= started - 1000;
+  const problems = parseLog(log, cwd).map((p) => ({ ...p, file: p.file ? path.relative(root, path.join(cwd, p.file)).split(path.sep).join('/') : null }));
+  if (/biber/i.test(r.out + log) && /(not found|Please \(re\)run|backend=biber|biber)/i.test(r.out + log) && !hasPdf) problems.push({ type: 'error', file: null, line: null, message: 'O compilador embutido (Tectonic) não tem o Biber. Use \\usepackage[backend=bibtex]{biblatex} (ou natbib/BibTeX), ou instale o MiKTeX/TeX Live para usar o Biber.' });
+  if (!hasPdf && !problems.some((p) => p.type === 'error')) {
+    const offline = /(network|download|dns|resolve|connect|timed out|tls|certificate|offline)/i.test(r.out);
+    problems.push({ type: 'error', file: null, line: null, message: offline ? 'Não foi possível baixar os pacotes LaTeX. O primeiro uso precisa de internet (os pacotes ficam guardados no computador); verifique a conexão e compile de novo.' : `O compilador embutido (Tectonic) falhou: ${r.out.trim().split(/\r?\n/).slice(-3).join(' ')}` });
+  }
+  if (stopped) problems.unshift({ type: 'warning', file: null, line: null, message: 'Compilação interrompida pelo botão Parar.' });
+  return { stopped, engine: 'tectonic', ok: hasPdf && !problems.some((p) => p.type === 'error'), pdf: hasPdf ? pdf : null, synctex: path.join(outDir, `${base}.synctex.gz`), log: log || r.out, transcript: r.out, problems, seconds: Math.round((Date.now() - started) / 100) / 10 };
+}
+
 // ---------- SyncTeX ----------
 // Código -> PDF: devolve { page, x, y (ponto exato), box: { left, top, w, h } } em pontos PDF
 // (origem no canto superior esquerdo).
 async function forward(root, mainFile, file, line, column = 0) {
+  if (!engineInfo().synctex) throw new Error('O SyncTeX não está disponível com o compilador embutido (Tectonic). Instale o MiKTeX ou o TeX Live para usá-lo.');
   const base = path.basename(mainFile).replace(/\.tex$/i, '');
   const pdf = path.join(root, OUT, `${base}.pdf`);
   const r = await run('synctex', ['view', '-i', `${line}:${column}:${path.join(root, file)}`, '-o', pdf], path.join(root, path.dirname(mainFile)), {}, 15000);
@@ -210,6 +255,7 @@ async function forward(root, mainFile, file, line, column = 0) {
 }
 // PDF -> código: devolve { file (relativo ao projeto), line }.
 async function backward(root, mainFile, page, x, y) {
+  if (!engineInfo().synctex) throw new Error('O SyncTeX não está disponível com o compilador embutido (Tectonic). Instale o MiKTeX ou o TeX Live para usá-lo.');
   const base = path.basename(mainFile).replace(/\.tex$/i, '');
   const pdf = path.join(root, OUT, `${base}.pdf`);
   const r = await run('synctex', ['edit', '-o', `${page}:${x}:${y}:${pdf}`], path.join(root, path.dirname(mainFile)), {}, 15000);
@@ -220,4 +266,4 @@ async function backward(root, mainFile, page, x, y) {
   return { file: path.relative(root, abs).split(path.sep).join('/'), line: +line };
 }
 
-module.exports = { compile, stop, forward, backward, parseLog, OUT };
+module.exports = { compile, engineInfo, stop, forward, backward, parseLog, OUT };

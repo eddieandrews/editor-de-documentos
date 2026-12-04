@@ -5,6 +5,8 @@ import { toggleComment, indentMore, indentLess, undo, redo } from '@codemirror/c
 import { foldCode, unfoldCode } from '@codemirror/language';
 import { S, $, call, flash, ENGINE_NAMES, projectFiles, on } from './state.js';
 import { openProject, openFile, refreshTree, compile, toggleLogs, setSettings, newFile, newFolder, upload, showPane, flushSave, renderLogs, clearProject } from './project.js';
+import { buildTable } from './table.js';
+import { openGithubHub } from './githubHub.js';
 import { esc, menu, openMenu, fillItems, dialog, alertBox, closeMenu, menuOpenFor } from '../menu.js';
 import { hydrateIcons } from '../icons.js';
 import { select as shellSelect } from '../shell/shell.js';
@@ -104,8 +106,9 @@ export const actions = {
   ghOpen: () => S.git?.github ? window.api.openExternal(`https://github.com/${S.git.github}`) : alertBox('GitHub', 'Este projeto ainda não está vinculado a um repositório do GitHub.'),
   ghCreate: () => ghCreateDialog(),
   ghLink: () => ghLinkDialog(),
-  ghPull: () => ghPull(),
-  ghPush: () => ghPushDialog(),
+  github: () => ghHub(),
+  ghPull: () => ghHub(),
+  ghPush: () => ghHub(),
   ghImport: () => ghImportDialog(),
   ghLogin: () => ghAccountDialog(),
   layoutSplit: () => setLayout(''),
@@ -213,10 +216,40 @@ function insertTable(rows, cols) {
   ed().insert(`\\begin{table}[h]\n  \\centering\n  \\begin{tabular}{${'l'.repeat(cols)}}\n    \\hline\n    ${header} \\\\\n    \\hline\n${body}\n    \\hline\n  \\end{tabular}\n  \\caption{Legenda}\n  \\label{tab:rotulo}\n\\end{table}\n`);
 }
 function tableDialog() {
+  const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   dialog({
-    title: 'Inserir Tabela', width: 320,
-    body: '<fieldset><legend>Tamanho</legend><span>Colunas:</span><input type="number" id="tc" value="3" min="1" max="20"><span>Linhas:</span><input type="number" id="tr" value="4" min="1" max="200"></fieldset>',
-    buttons: [{ label: 'OK', primary: true, run: (d) => insertTable(+d.$('#tr').value || 2, +d.$('#tc').value || 2) }, { label: 'Cancelar', cancel: true }],
+    title: 'Inserir Tabela', width: 620,
+    body: `<div class="tb-top"><label>Linhas: <input type="number" id="tb-r" value="3" min="1" max="50"></label><label>Colunas: <input type="number" id="tb-c" value="3" min="1" max="12"></label>
+      <label>Bordas: ${sel('tb-border', [['horizontal', 'Linhas horizontais'], ['all', 'Todas as bordas'], ['booktabs', 'Estilo booktabs'], ['none', 'Sem bordas']], 'booktabs')}</label>
+      <label><input type="checkbox" id="tb-head" checked> Primeira linha em negrito</label><label><input type="checkbox" id="tb-center" checked> Centralizar</label></div>
+      <div class="tb-wrap"><table id="tb-grid"></table></div>
+      <div class="grid2"><span>Legenda:</span><input type="text" id="tb-cap" placeholder="(opcional)"><span>Rótulo:</span><input type="text" id="tb-lab" value="tab:" placeholder="tab:nome"></div>
+      <div class="hint">A linha de alinhamento define cada coluna (esquerda, centro, direita). Caracteres especiais são escapados.</div>`,
+    onOpen: (d) => {
+      const grid = d.$('#tb-grid');
+      let data = [];
+      let aligns = [];
+      const read = () => { data = [...grid.querySelectorAll('tr.tb-row')].map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value)); aligns = [...grid.querySelectorAll('select')].map((x) => x.value); };
+      const draw = () => {
+        const R = Math.min(50, Math.max(1, +d.$('#tb-r').value || 1));
+        const C = Math.min(12, Math.max(1, +d.$('#tb-c').value || 1));
+        grid.innerHTML = `<tr class="tb-al">${Array.from({ length: C }, (_, c) => `<td>${sel(`tb-al${c}`, [['l', 'Esquerda'], ['c', 'Centro'], ['r', 'Direita']], aligns[c] || 'l')}</td>`).join('')}</tr>`
+          + Array.from({ length: R }, (_, r) => `<tr class="tb-row">${Array.from({ length: C }, (_, c) => `<td><input type="text" data-r="${r}" data-c="${c}" aria-label="Linha ${r + 1}, coluna ${c + 1}" value="${esc(data[r]?.[c] ?? '')}"></td>`).join('')}</tr>`).join('');
+      };
+      const redraw = () => { read(); draw(); };
+      d.$('#tb-r').addEventListener('change', redraw);
+      d.$('#tb-c').addEventListener('change', redraw);
+      draw();
+      d.$('#tb-grid input')?.focus();
+    },
+    buttons: [{ label: 'OK', primary: true, run: (d) => {
+      const rows = [...d.$('#tb-grid').querySelectorAll('tr.tb-row')].map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value));
+      const aligns = [...d.$('#tb-grid').querySelectorAll('.tb-al select')].map((x) => x.value);
+      const border = d.$('#tb-border').value;
+      const lab = d.$('#tb-lab').value.trim();
+      ed().insert(buildTable({ cells: rows, aligns, border, header: d.$('#tb-head').checked, center: d.$('#tb-center').checked, caption: d.$('#tb-cap').value, label: lab === 'tab:' ? '' : lab }));
+      if (border === 'booktabs') ensurePackage('booktabs');
+    } }, { label: 'Cancelar', cancel: true }],
   });
 }
 
@@ -584,6 +617,23 @@ function pickProjectAccount(info) {
     buttons: [{ label: 'OK', primary: true, run: (d) => call('git:set-project-account', { root: S.root, login: d.$('#pa').value }).then(refreshGit) }, { label: 'Cancelar', cancel: true }],
   });
 }
+// depois de receber do GitHub: recarrega a árvore, o arquivo aberto e recompila
+async function ghAfterPull() {
+  await refreshTree();
+  if (S.file) {
+    const cur = await call('latex:read', { root: S.root, file: S.file }).catch(() => null);
+    if (cur && cur.text != null) ed().replaceIfOpen(S.file, cur.text);
+  }
+  compile();
+}
+// ponto único de entrada do GitHub: conectar, escolher/criar repositório, enviar e receber
+export function ghHub() {
+  return openGithubHub({
+    S, call, flash, esc, dialog, alertBox, refreshGit, flushSave, repoName, normalizeRepoUrl,
+    afterPull: ghAfterPull, loginDialog: ghLoginDialog, accountsDialog: ghAccountDialog, importDialog: ghImportDialog,
+    openExternal: (u) => window.api.openExternal(u),
+  });
+}
 async function ghPull() {
   if (!needProject()) return;
   await refreshGit();
@@ -774,7 +824,7 @@ async function showBs(pane) {
   } else if (pane === 'github') {
     await refreshGit();
     const g = S.git;
-    c.innerHTML = `<h1>GitHub</h1><div style="margin-bottom:16px">${g?.repo ? `Vinculado a <b>${esc(g.github || g.remote || 'repositório local')}</b> · ramo ${esc(g.branch)} · ${g.changes.length} alteração(ões)` : 'Este projeto ainda não está no GitHub.'}</div>
+    c.innerHTML = `<h1>GitHub</h1><button class="bs-big" data-do="gh-hub"><i data-icon="rowAbove"></i><span><b>Enviar e receber (painel do GitHub)</b><br><small style="color:#616161">Conectar, escolher ou criar o repositório, enviar alterações e receber atualizações</small></span></button><div style="margin:16px 0">${g?.repo ? `Vinculado a <b>${esc(g.github || g.remote || 'repositório local')}</b> · ramo ${esc(g.branch)} · ${g.changes.length} alteração(ões)` : 'Este projeto ainda não está no GitHub.'}</div>
       ${g?.remote ? '<button class="bs-big" data-do="gh-pull"><i data-icon="rowBelow"></i>Puxar alterações do GitHub</button><button class="bs-big" data-do="gh-push"><i data-icon="rowAbove"></i>Enviar alterações para o GitHub</button><button class="bs-big" data-do="gh-open"><i data-icon="webLayout"></i>Abrir no GitHub</button>'
         : '<button class="bs-big" data-do="gh-create"><i data-icon="plus"></i>Criar um repositório no GitHub</button><button class="bs-big" data-do="gh-link"><i data-icon="link"></i>Vincular a um repositório existente</button>'}
       <button class="bs-big" data-do="gh-account"><i data-icon="keyboard"></i>Conta do GitHub</button>`;
@@ -814,6 +864,7 @@ export function initUI() {
       menus[b.dataset.menu]?.(b);
       return;
     }
+    if (b.dataset.act === 'presentMenu' && menuOpenFor(b)) { closeMenu(); return; } // segundo clique fecha o menu em vez de reabrir
     const fn = actions[b.dataset.act];
     if (fn) { closeMenu(); fn(); }
   });
@@ -829,7 +880,7 @@ export function initUI() {
       pdf: actions.downloadPdf, 'zip-out': () => call('latex:save-zip', { root: S.root }).then((p) => p && flash(`ZIP salvo em ${p}`)).catch(fail('Baixar')),
       showFolder: () => call('latex:show-folder', { root: S.root }),
       'delete-project': actions.deleteProject,
-      'gh-pull': () => { closeBackstage(); ghPull(); }, 'gh-push': () => { closeBackstage(); ghPushDialog(); }, 'gh-open': actions.ghOpen,
+      'gh-pull': () => { closeBackstage(); ghHub(); }, 'gh-push': () => { closeBackstage(); ghHub(); }, 'gh-hub': () => { closeBackstage(); ghHub(); }, 'gh-open': actions.ghOpen,
       'gh-create': () => { closeBackstage(); ghCreateDialog(); }, 'gh-link': () => { closeBackstage(); ghLinkDialog(); }, 'gh-account': () => ghAccountDialog(),
     };
     acts[k]?.();
@@ -845,7 +896,7 @@ export function initUI() {
   $('pdfLinks').addEventListener('change', (e) => setSettings({ links: e.target.value }).then(compile));
   $('viewMode').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setViewMode(b.dataset.mode); });
   $('mainFile').addEventListener('change', (e) => setSettings({ main: e.target.value }).then(compile));
-  $('showSidebar').addEventListener('change', (e) => document.body.classList.toggle('no-side', !e.target.checked));
+  $('showSidebar').addEventListener('change', (e) => { document.body.classList.toggle('no-side', !e.target.checked); $('app').querySelector('[data-act="toggleSidebar"]')?.classList.toggle('on', e.target.checked); savePref('sidebar', e.target.checked ? '1' : '0'); ed().view.requestMeasure(); });
   $('optComplete').addEventListener('change', (e) => ed().setOption('complete', e.target.checked));
   $('optBrackets').addEventListener('change', (e) => ed().setOption('brackets', e.target.checked));
   const savePref = (k, v) => { try { localStorage.setItem(`latex-${k}`, v); } catch { /* indisponível */ } };
@@ -854,13 +905,15 @@ export function initUI() {
   const applyTheme = (v) => { document.body.classList.toggle('ed-dark', v === 'dark'); $('edTheme').value = v; ed().setTheme(v === 'dark'); };
   $('edFont').addEventListener('change', (e) => { applyFont(e.target.value); savePref('font', e.target.value); });
   $('edTheme').addEventListener('change', (e) => { applyTheme(e.target.value); savePref('theme', e.target.value); });
+  if (pref('sidebar', '1') === '0') { $('showSidebar').checked = false; document.body.classList.add('no-side'); }
+  for (const [k, v] of [['side', '--side'], ['pdfw', '--pdfw']]) { const w = pref(`w-${k}`, ''); if (w) document.body.style.setProperty(v, w); }
   applyFont(pref('font', '14'));
   applyTheme(pref('theme', 'light'));
   setViewMode(pref('mode', 'code'));
   $('sbPos').addEventListener('click', actions.gotoLine);
   $('sbCompile').addEventListener('click', () => toggleLogs(true));
-  $('sbGit').addEventListener('click', () => selectTab('github'));
-  $('sbEngine').addEventListener('click', (e) => menus.compileOpts(e.currentTarget));
+  $('sbGit').addEventListener('click', () => ghHub());
+  $('sbEngine').addEventListener('click', (e) => (menuOpenFor(e.currentTarget) ? closeMenu() : menus.compileOpts(e.currentTarget)));
   $('zoom').addEventListener('input', (e) => S.pdf.setScale(e.target.value / 100));
   on('compiled', () => { if (S.git) setTimeout(refreshGit, 300); });
   on('saved', () => { clearTimeout(refreshGit.t); refreshGit.t = setTimeout(refreshGit, 4000); });

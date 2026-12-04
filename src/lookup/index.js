@@ -310,7 +310,7 @@ export function attachLookup(root, opts = {}) {
     const t = getText().trim();
     if (t && selRect()) show(); else hide();
   };
-  const onDown = (e) => { if (pop && pop.contains(e.target)) return; down = true; if (pop) hide(); };
+  const onDown = (e) => { if (pop && pop.contains(e.target)) return; down = true; if (pop) { hide(); try { window.getSelection().removeAllRanges(); } catch { /* ok */ } } }; // clicar fora fecha e solta a seleção (senão o balão reaparece ao soltar o mouse)
   const onUp = (e) => { if (pop && pop.contains(e.target)) return; if (!down) return; down = false; setTimeout(evaluate, 12); };
   const onKey = (e) => { if (e.key === 'Escape') hide(); else if (e.shiftKey || /^(Arrow|Home|End)/.test(e.key)) setTimeout(() => { down = false; evaluate(); }, 30); };
   const onSel = () => { const s = window.getSelection(); if (s && s.isCollapsed && pop && !down) hide(); };
@@ -321,7 +321,7 @@ export function attachLookup(root, opts = {}) {
   document.addEventListener('selectionchange', onSel);
   window.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', onScroll);
-  const onDocDown = (e) => { if (pop && !pop.contains(e.target) && !root.contains(e.target)) hide(); };
+  const onDocDown = (e) => { if (pop && !pop.contains(e.target) && !root.contains(e.target)) { hide(); try { window.getSelection().removeAllRanges(); } catch { /* ok */ } } };
   document.addEventListener('mousedown', onDocDown, true);
 
   return {

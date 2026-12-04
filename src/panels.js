@@ -257,7 +257,9 @@ export function openNav(focusSearch) {
   setTimeout(drawRuler, 0);
 }
 export function closeNav() {
+  const had = $('navpane').contains(document.activeElement);
   $('navpane').hidden = true;
+  if (had) ed().commands.focus();
   $('showNav').checked = false;
   ed().commands.setSearch('');
   setTimeout(drawRuler, 0);
@@ -296,6 +298,8 @@ function renderNav() {
 export function openBackstage(pane = 'home') {
   $('backstage').hidden = false;
   showPane(pane);
+  // o foco entra na gaveta (item da tela atual) e fica presa nela até fechar
+  ($('backstage').querySelector('.bs-nav [data-bs].active') || $('backstage').querySelector('.bs-nav [data-bs]'))?.focus();
 }
 export function closeBackstage() {
   $('backstage').hidden = true;
@@ -421,7 +425,15 @@ export function initPanels() {
     if (app.hfEdit && !e.target.closest('.hf')) (await import('./app.js')).exitHF();
   });
 
-  // backstage
+  // backstage: Tab/Shift+Tab giram dentro da gaveta
+  $('backstage').addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey) return;
+    const f = [...$('backstage').querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])')].filter((x) => x.getClientRects().length);
+    if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+  });
+  document.addEventListener('focusin', (e) => { if (!$('backstage').hidden && e.target instanceof Element && !$('backstage').contains(e.target) && !e.target.closest('.overlay, .menu, .cmdk')) $('backstage').querySelector('.bs-nav button')?.focus(); });
   document.querySelector('.bs-nav').addEventListener('click', (e) => {
     const b = e.target.closest('[data-bs]');
     if (b) showPane(b.dataset.bs);

@@ -89,6 +89,7 @@ module.exports = function codeEngine() {
   function openLogin() {
     const cmd = findClaude();
     if (!cmd) throw new Error('O Claude Code não está instalado neste computador.');
+    if (process.env.SMOKE) { global.__smokeLoginOpened = true; return true; }
     if (process.platform !== 'win32') {
       // abre um terminal do ambiente gráfico; "bash -c" mantém a janela aberta até o usuário terminar
       const line = `"$1" auth login; echo; read -r -p "Pressione Enter para fechar..." _`;
@@ -103,7 +104,19 @@ module.exports = function codeEngine() {
     spawn('cmd.exe', ['/c', 'start', 'Claude Code - entrar', 'cmd', '/k', cmd[0], 'auth', 'login'], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
     return true;
   }
-  function install() { shell.openExternal('https://code.claude.com/docs/en/setup'); return true; }
+  function install() { if (!process.env.SMOKE) shell.openExternal('https://code.claude.com/docs/en/setup'); return true; }
+  // abre o site oficial de login (conta Claude) no navegador do sistema
+  function openSite() { if (process.env.SMOKE) return 'https://claude.ai/login'; shell.openExternal('https://claude.ai/login'); return 'https://claude.ai/login'; }
+  function logout() {
+    const cmd = findClaude();
+    if (!cmd) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const p = run(cmd, ['auth', 'logout']);
+      const t = setTimeout(() => p.kill(), 15000);
+      p.on('error', () => { clearTimeout(t); resolve(false); });
+      p.on('close', () => { clearTimeout(t); resolve(true); });
+    });
+  }
 
   // ---------- fotografia dos arquivos (para desfazer) ----------
   function snapshot(root) {
@@ -243,5 +256,5 @@ module.exports = function codeEngine() {
     });
   }
 
-  return { status, openLogin, install, ask, restore, findClaude };
+  return { status, openLogin, openSite, logout, install, ask, restore, findClaude };
 };

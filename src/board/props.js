@@ -49,17 +49,52 @@ export function installProps(B, bar) {
     return s;
   };
   const icoBtn = (icon, title, fn, on) => btn(`<i data-icon="${icon}"></i>`, title, on, fn);
+  // lista de opções { id, nome } como menu suspenso
+  const pick = (opts, cur, fn, title, disabled) => {
+    const s = el(`<select class="psel" title="${esc(title)}"${disabled ? ' disabled' : ''}>${opts.map((o) => `<option value="${o.id}"${o.id === cur ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`);
+    s.addEventListener('change', () => fn(s.value));
+    return s;
+  };
+  // controle deslizante (0..100). Atualiza o rótulo sem refazer a barra, para o arrasto não se perder
+  const slider = (cur, min, max, fn, title, unit = '%') => {
+    const w = el(`<span class="prange"><input type="range" min="${min}" max="${max}" value="${cur}" title="${esc(title)}" aria-label="${esc(title)}"><b>${cur}${unit}</b></span>`);
+    const i = w.querySelector('input'), b = w.querySelector('b');
+    i.addEventListener('input', () => { b.textContent = `${i.value}${unit}`; fn(Number(i.value)); });
+    return w;
+  };
+  // formato e moldura da tela
+  const formatPick = (all) => pick(M.FORMATS.map((f) => ({ id: f.id, nome: f.w ? `${f.nome} (${f.w}×${f.h})` : f.nome })), B.frame().fmt?.id || 'free', (v) => { if (v === 'custom') B.customFormat?.(all); else B.setFormat(v, { all }); }, 'Formato da tela');
+  const colorGroups = (cur, fn) => [
+    group('Paleta', swatches(M.PALETTE, cur, fn, { custom: true })),
+    B.recent.length ? group('Recentes', swatches(B.recent, cur, fn, { custom: false })) : null,
+  ];
 
   function render() {
     bar.replaceChildren();
     const t = B.tool;
     const add = (...n) => bar.append(...n.filter(Boolean));
-    if (['pen', 'marker', 'hl'].includes(t)) {
+    if (t === 'hl') {
       const p = B.pen[t];
-      add(el(`<span class="ptitle">${t === 'pen' ? 'Caneta' : t === 'marker' ? 'Marcador' : 'Marca-texto'}</span>`), sep(),
+      add(el('<span class="ptitle">Marca-texto</span>'), sep(),
         group('Cor', swatches(M.COLORS, p.color, (c) => { p.color = c; render(); })), sep(),
         group('Espessura', sizes(M.PEN_SIZES[t], p.sw, (s) => { p.sw = s; render(); })),
         el('<span class="phint">Segure Shift para traçar linhas retas</span>'));
+    } else if (M.PAINT_TOOLS.includes(t)) {
+      const p = B.pen[t];
+      const setC = (c) => { p.color = c; B.rememberColor(c); render(); };
+      add(el(`<span class="ptitle">${esc(M.BRUSHES.find((b) => b.id === t).nome)}</span>`),
+        group('Pincel', ...M.BRUSHES.map((b) => btn(esc(b.nome), `${b.nome} (${b.tecla})`, t === b.id, () => B.setTool(b.id), 'txt'))), sep(),
+        ...(t === 'pen' || t === 'marker' ? [group('Cor', swatches(['auto', ...M.PALETTE], p.color, setC)), B.recent.length ? group('Recentes', swatches(B.recent, p.color, setC, { custom: false })) : null] : colorGroups(p.color, setC)), sep(),
+        group('Espessura', sizes(M.PEN_SIZES[t], p.sw, (s) => { p.sw = s; render(); })),
+        group('Opacidade', slider(Math.round((p.alpha ?? 1) * 100), 10, 100, (v) => { p.alpha = v / 100; }, 'Opacidade do pincel')),
+        el('<span class="phint">Segure Shift para traçar linhas retas</span>'));
+    } else if (t === 'fill') {
+      const F = B.fill;
+      const setC = (c) => { F.color = c; B.rememberColor(c); render(); };
+      add(el('<span class="ptitle">Preencher com tinta</span>'), sep(), ...colorGroups(F.color, setC), sep(),
+        group('Tolerância', slider(F.tol, 0, 100, (v) => { F.tol = v; }, 'Tolerância: quanto mais alta, mais a tinta atravessa linhas finas')),
+        group('Opacidade', slider(Math.round((F.alpha ?? 1) * 100), 10, 100, (v) => { F.alpha = v / 100; }, 'Opacidade da tinta')),
+        el('<span class="phint">Clique numa área fechada (Enter preenche sob o ponteiro) · Ctrl+Z desfaz</span>'));
     } else if (t === 'eraser') {
       add(el('<span class="ptitle">Borracha</span>'), sep(),
         group('Modo', btn('Por traço', 'Apaga o item inteiro tocado', B.eraser.mode === 'stroke', () => { B.eraser.mode = 'stroke'; render(); }, 'txt'), btn('Por área', 'Apaga só o pedaço do traço sob a borracha', B.eraser.mode === 'area', () => { B.eraser.mode = 'area'; render(); }, 'txt')),
@@ -94,9 +129,11 @@ export function installProps(B, bar) {
     const sel = B.selItems();
     if (!sel.length) {
       const f = B.frame();
-      const locked = f.items.filter((i) => i.lock).length;
+      const locked = f.items.filter((i) => i.lock && !i.paint).length;
       add(el('<span class="ptitle">Quadro</span>'), sep(),
-        group('Fundo', ...M.BGS.map((b) => btn(`<i class="bgt ${b.id}"></i>`, b.nome, f.bg === b.id, () => B.setBg(b.id), 'bgb'))),
+        group('Fundo', ...M.BGS.map((b) => btn(`<i class="bgt ${b.id}"></i>`, b.nome, f.bg === b.id, () => B.setBg(b.id), 'bgb'))), sep(),
+        group('Formato', formatPick(false)),
+        group('Moldura', pick(M.MOLDS, f.mold || 'none', (v) => { if (!B.setMold(v)) B.toast('Escolha um formato de tela para usar uma moldura.'); render(); }, 'Moldura da tela', !f.fmt)),
         locked ? btn(`<i data-icon="bdUnlock"></i>Destravar ${locked} ${locked > 1 ? 'itens' : 'item'}`, 'Destravar os itens travados (como as páginas de PDF)', false, () => B.unlockAll(), 'txt') : null,
         el('<span class="phint">Selecione itens para editar cor, tamanho e ordem · P caneta · N nota · T texto · S forma</span>'));
       return;
@@ -115,6 +152,7 @@ export function installProps(B, bar) {
       add(sep());
     }
     if (types.has('conn')) add(btn('Seta', 'Alternar seta no fim do conector', sel.some((i) => i.arrow), () => B.setProp('arrow', !sel.find((i) => i.t === 'conn')?.arrow, { label: 'Seta' }), 'txt'), sep());
+    if (sel.some((i) => i.t !== 'stroke' && i.t !== 'conn')) add(group('Moldura', pick(M.MOLDS, cur('mold') || 'none', (v) => B.setItemMold(v), 'Moldura da seleção')), sep());
     const grouped = sel.some((i) => i.g);
     add(
       icoBtn('bdDuplicate', 'Duplicar (Ctrl+D)', () => B.dupSel()),

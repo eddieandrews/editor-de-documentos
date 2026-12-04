@@ -44,6 +44,7 @@ class Ctx {
     this.page = page;
     this.rels = [];
     this.media = [];
+    this.footnotes = [];
     this.nums = [{ id: 1, ordered: false }];
     this.docPr = 1;
     this.commentDefs = Array.isArray(page.comments) ? page.comments : [];
@@ -187,6 +188,7 @@ function inlines(nodes = [], ctx, extra = {}) {
     else if (n.type === 'hardBreak') run = '<w:r><w:br/></w:r>';
     else if (n.type === 'image') run = imageRun(n, ctx, marks);
     else if (n.type === 'formula') run = formulaXml(n.attrs || {}, ctx, false);
+    else if (n.type === 'footnote') { ctx.footnotes.push(String((n.attrs && n.attrs.text) || '')); run = `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${ctx.footnotes.length}"/></w:r>`; }
     else if (n.type === 'citation') run = citationXml(n.attrs || {}, marks, extra);
     const link = marks.find((m) => m.type === 'link');
     if (link && link.attrs && link.attrs.href && run) {
@@ -363,6 +365,8 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   const sect = `<w:sectPr>${hdrId ? `<w:headerReference w:type="default" r:id="${hdrId}"/>` : ''}${ftrId ? `<w:footerReference w:type="default" r:id="${ftrId}"/>` : ''}<w:pgSz w:w="${cmToTw(w)}" w:h="${cmToTw(h)}"${land ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${cmToTw(m.top)}" w:right="${cmToTw(m.right)}" w:bottom="${cmToTw(m.bottom)}" w:left="${cmToTw(m.left)}" w:header="${cmToTw(page.headerDist)}" w:footer="${cmToTw(page.footerDist)}" w:gutter="0"/><w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr>`;
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${P.W_NS} xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect}</w:body></w:document>`;
 
+  const hasFootnotes = ctx.footnotes.length > 0;
+  if (hasFootnotes) ctx.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes', 'footnotes.xml');
   const hasComments = ctx.commentUsed.length > 0;
   if (hasComments) ctx.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments', 'comments.xml');
   const rels = [
@@ -373,7 +377,7 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   ];
 
   const zip = new JSZip();
-  zip.file('[Content_Types].xml', P.contentTypes([...new Set(ctx.media.map((x) => x.ext))], hasHeader, hasFooter, hasComments));
+  zip.file('[Content_Types].xml', P.contentTypes([...new Set(ctx.media.map((x) => x.ext))], hasHeader, hasFooter, hasComments, hasFootnotes));
   zip.file('_rels/.rels', P.ROOT_RELS);
   zip.file('docProps/core.xml', P.core(esc(title)));
   zip.file('docProps/app.xml', P.APP);
@@ -385,6 +389,7 @@ async function exportDocx(doc, pageIn = {}, title = '') {
   if (hasHeader) zip.file('word/header1.xml', hdrFtr('hdr', page.header, false));
   if (hasFooter) zip.file('word/footer1.xml', hdrFtr('ftr', page.footer, page.pageNumbers));
   if (hasComments) zip.file('word/comments.xml', P.comments(ctx.commentUsed, esc));
+  if (hasFootnotes) zip.file('word/footnotes.xml', P.footnotes(ctx.footnotes, esc));
   for (const md of ctx.media) zip.file(`word/media/${md.name}`, md.buf);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }

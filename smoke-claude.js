@@ -109,10 +109,17 @@ module.exports = (win) => {
       delete process.env.ANTHROPIC_API_KEY;
       await until('document.readyState === "complete" && !!window.__claude', 20000);
       await run("document.querySelector('.tb-claude').click()");
-      const ok = await until("!!document.querySelector('.cl-login') && !!document.querySelector('.cl-show-key')");
+      process.env.CLAUDE_CODE_CMD = JSON.stringify([process.env.SMOKE_NODE, require('path').join(__dirname, 'scripts', 'fake-claude.js')]);
+      const ok = await until("!!document.querySelector('.cl-use-code') && !!document.querySelector('.cl-key')");
       if (process.env.SHOTS) require('fs').writeFileSync(require('path').join(process.env.SHOTS, 'claude-login.png'), (await win.webContents.capturePage()).toPNG());
-      await run("document.querySelector('.cl-show-key').click()");
-      const key = await run("!document.querySelector('.cl-keybox').hidden");
+      const html = await run("document.querySelector('.cl-setup').innerHTML");
+      const links = /href="https:\/\/claude\.ai\/login"/.test(html) && /href="https:\/\/console\.anthropic\.com\/settings\/keys"/.test(html) && !/platform\.claude\.com/.test(html);
+      await run("document.querySelector('.cl-use-code').click()");
+      const key = await until("/Claude Code/.test(document.querySelector('.cl-model-name').textContent)");
+      const cc = await run("window.api.call('claude:cc-status').then(r => r.value)");
+      const logged = cc && cc.loggedIn && cc.email === 'teste@exemplo.com';
+      await run("window.api.call('claude:save-settings', { patch: { engine: 'api' } })");
+      if (!links || !logged) { console.error('FALHOU: links=' + links + ' logged=' + JSON.stringify(cc)); server.close(); app.exit(1); return; }
       console.log(ok && key ? 'SMOKE CLAUDE LOGIN OK' : 'FALHOU: tela de login');
       server.close(); app.exit(ok && key ? 0 : 1); return;
     }

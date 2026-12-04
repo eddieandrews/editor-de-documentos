@@ -123,7 +123,7 @@ body.librarymode .hd-ico.sm .ic { width: 15px; height: 15px; }
 .pbar { height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); display: flex; overflow: hidden; }
 .pbar.thin { height: 4px; margin-top: 5px; }
 .pbar i { display: block; height: 100%; }
-.pbar .done { background: var(--ok); } .pbar .rd { background: var(--accent); }
+.pbar .done { background: var(--ok); } .pbar .rdg { background: var(--accent); }
 .dchip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: var(--chrome); color: var(--muted); }
 .dchip b { color: var(--text); font-weight: 650; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dchip.ok { background: #e3f2e8; color: #1f6b3e; } .dchip.ok b { color: #174f2f; }
@@ -466,3 +466,18 @@ body.dragging-items .tr[data-drop] { outline: 1px dashed var(--accent-mid); outl
 .frm { display: flex; gap: 14px; flex-wrap: wrap; } .frm label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); } .frm input { height: 34px; border: 1px solid var(--ctl-bd); border-radius: 9px; padding: 0 10px; width: 120px; font: inherit; }
 .chk { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; font-size: 13.5px; } .chk label { display: flex; align-items: center; gap: 8px; }
 .blist { display: flex; flex-direction: column; } .brow2 { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); } .brow2 > div { flex: 1; } .brow2 small { display: block; color: var(--muted); font-size: 12px; } .brow2 .ic { width: 18px; height: 18px; color: var(--muted); }
+
+/* Acompanhamento: estante com capas, metas e andamento dos trabalhos */
+.bcover.has-img { background-size: cover; background-position: center top; background-repeat: no-repeat; box-shadow: 0 2px 7px rgba(0,0,0,.28), inset 3px 0 0 rgba(0,0,0,.14); } .bcover.has-img b, .bcover.has-img i { visibility: hidden; }
+.bcover.lg { width: 104px; height: 140px; } .bcover.lg b { font-size: 28px; } .bcover.lg i { font-size: 12px; }
+.acomp-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin: 4px 0 8px; } @media (max-width: 900px) { .acomp-top { grid-template-columns: 1fr; } }
+.shelf-box, .goals-box { background: var(--card); box-shadow: var(--sh-card); border-radius: 14px; padding: 12px 16px 16px; min-width: 0; }
+.shelf { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 8px; }
+.shelf-book { flex: none; width: 112px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; border-radius: 10px; padding: 4px; } .shelf-book:hover { background: var(--accent-soft2); } .shelf-book:focus-visible { outline: 2px solid var(--accent); }
+.shelf-book b { font-size: 12px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .shelf-book small { color: var(--muted); font-size: 11px; }
+.goal { margin: 6px 0 14px; } .goal-h { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 5px; } .goal-h span { color: var(--muted); }
+.goal-form { display: flex; flex-direction: column; gap: 12px; } .goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .goal-form input { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border, #ccc); background: var(--card); color: inherit; }
+.pp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.pp { background: var(--card); box-shadow: var(--sh-card); border-radius: 12px; padding: 10px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; border-left: 4px solid var(--pc); } .pp:hover { background: var(--accent-soft2); } .pp:focus-visible { outline: 2px solid var(--accent); }
+.pp-h { display: flex; align-items: center; gap: 8px; } .pp-h b { font-size: 14px; } .pp-pct { font-weight: 700; color: var(--pc); } .pp small { color: var(--muted); font-size: 11.5px; }
+.rstat { margin-right: 4px; } .rstat button { font-size: 11px; padding: 3px 8px; } .rstat button.on { background: var(--accent); color: #fff; }

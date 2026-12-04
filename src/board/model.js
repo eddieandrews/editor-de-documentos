@@ -3,7 +3,8 @@
 // Documento: { name, assets: { id: dataURL }, frames: [{ id, bg, items: [...] }] }
 // Todo item tem { id, t, x, y, w, h, r } (caixa em coordenadas do mundo, r = giro em radianos em torno do centro)
 // e, opcionalmente, g (id do grupo) e lock (travado). Tipos (t):
-//   stroke  traço: pts [[u,v,pressão]] normalizados na caixa (0..1), color, sw, kind 'pen' | 'marker' | 'hl'
+//   stroke  traço: pts [[u,v,pressão]] normalizados na caixa (0..1), color, sw, kind 'pen' | 'marker' | 'hl' | 'gouache' | 'oil' | 'pencil', alpha (opacidade 0..1), seed
+//   Quadro (frame): bg (fundo/textura), fmt { id, w, h } (formato da tela; ausente = livre), mold (moldura da tela). Item: mold (moldura do item). Imagem com paint = preenchimento de tinta.
 //   shape   forma: shape 'rect' | 'ellipse' | 'tri' | 'diamond' | 'line' | 'arrow', color, fill, sw, fx, fy (espelhamento das linhas)
 //   note    nota adesiva: text, color (cor do papel), fs
 //   text    caixa de texto: text, color, fs, bold, align (altura se ajusta ao texto)
@@ -16,11 +17,49 @@ export const NOTE_COLORS = ['#fff2a8', '#ffc9d6', '#c8f0c0', '#bfe3ff', '#ffd8a8
 export const FILLS = ['none', '#fff2a8', '#ffc9d6', '#c8f0c0', '#bfe3ff', '#ffd8a8', '#e2cff7', '#ffffff', '#2b2b2b'];
 export const BGS = [
   { id: 'white', nome: 'Branco' },
+  { id: 'paper', nome: 'Papel liso' },
+  { id: 'watercolor', nome: 'Papel aquarela' },
+  { id: 'canvas', nome: 'Tela (canvas)' },
+  { id: 'kraft', nome: 'Kraft' },
   { id: 'dots', nome: 'Pontilhado' },
   { id: 'grid', nome: 'Quadriculado' },
   { id: 'lines', nome: 'Pautado' },
   { id: 'dark', nome: 'Quadro-negro' },
 ];
+// formatos da tela (área de arte com tamanho fixo, em pixels). 'free' = tela infinita
+export const FORMATS = [
+  { id: 'free', nome: 'Livre (infinita)' },
+  { id: 'stories', nome: 'Stories 9:16', w: 1080, h: 1920 },
+  { id: 'feed45', nome: 'Feed 4:5', w: 1080, h: 1350 },
+  { id: 'feed11', nome: 'Feed quadrado 1:1', w: 1080, h: 1080 },
+  { id: 'yt', nome: 'Capa YouTube', w: 1280, h: 720 },
+  { id: 'fb', nome: 'Capa Facebook', w: 820, h: 312 },
+  { id: 'in', nome: 'Capa LinkedIn', w: 1584, h: 396 },
+  { id: 'a4p', nome: 'A4 retrato', w: 794, h: 1123 },
+  { id: 'a4l', nome: 'A4 paisagem', w: 1123, h: 794 },
+  { id: 'custom', nome: 'Personalizado...' },
+];
+export const MOLDS = [
+  { id: 'none', nome: 'Sem moldura' },
+  { id: 'simple', nome: 'Simples' },
+  { id: 'wood', nome: 'Madeira' },
+  { id: 'gold', nome: 'Dourada' },
+  { id: 'polaroid', nome: 'Polaroid' },
+  { id: 'shadow', nome: 'Sombra' },
+  { id: 'round', nome: 'Arredondada' },
+];
+// pincéis com paleta: Guache, Óleo e Lápis, além de caneta e marcador
+export const BRUSHES = [
+  { id: 'pen', nome: 'Normal', tecla: 'P' },
+  { id: 'gouache', nome: 'Guache', tecla: 'G' },
+  { id: 'oil', nome: 'Óleo', tecla: 'O' },
+  { id: 'pencil', nome: 'Lápis', tecla: 'K' },
+  { id: 'marker', nome: 'Marcador', tecla: 'M' },
+];
+export const PAINT_TOOLS = ['pen', 'marker', 'gouache', 'oil', 'pencil'];
+export const PALETTE = ['#1f1f1f', '#6d6d6d', '#ffffff', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#00897b', '#1e88e5', '#3949ab', '#8e24aa', '#d81b60', '#8d6e63', '#f4a6b7', '#a5d6a7', '#90caf9'];
+// retângulo da área de arte do quadro (ou null na tela livre)
+export const artboard = (frame) => (frame && frame.fmt && frame.fmt.w > 0 ? { x: 0, y: 0, w: frame.fmt.w, h: frame.fmt.h } : null);
 export const SHAPES = [
   { id: 'rect', nome: 'Retângulo', icon: 'rectShape' },
   { id: 'ellipse', nome: 'Elipse', icon: 'ellipseShape' },
@@ -29,12 +68,12 @@ export const SHAPES = [
   { id: 'line', nome: 'Linha', icon: 'lineShape' },
   { id: 'arrow', nome: 'Seta', icon: 'arrowShape' },
 ];
-export const PEN_SIZES = { pen: [2, 4, 7, 12], marker: [8, 14, 22, 32], hl: [16, 24, 36, 52] };
+export const PEN_SIZES = { pen: [2, 4, 7, 12], marker: [8, 14, 22, 32], hl: [16, 24, 36, 52], gouache: [6, 12, 22, 40], oil: [10, 18, 30, 48], pencil: [1, 2, 4, 8] };
 
 export const isDark = (bg) => bg === 'dark';
 export const inkColor = (c, dark) => (c === 'auto' ? (dark ? '#f4f4f0' : '#1f1f1f') : c);
 
-export const newFrame = (bg = 'white') => ({ id: uid(), bg, items: [] });
+export const newFrame = (bg = 'white', fmt, mold) => { const f = { id: uid(), bg, items: [] }; if (fmt) f.fmt = { ...fmt }; if (mold) f.mold = mold; return f; };
 export const newDoc = () => ({ name: 'Quadro sem título', assets: {}, frames: [newFrame()] });
 
 // ---------- geometria ----------
@@ -115,9 +154,11 @@ export function bounds(it, frame) {
     return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
   }
   const cs = corners(it);
-  const pad = it.t === 'stroke' ? it.sw / 2 : 0;
+  const pad = it.t === 'stroke' ? (it.kind === 'oil' || it.kind === 'gouache' ? it.sw * 0.7 : it.sw / 2) : it.mold && it.mold !== 'none' ? moldPad(it) : 0;
   return { x0: Math.min(...cs.map((p) => p[0])) - pad, y0: Math.min(...cs.map((p) => p[1])) - pad, x1: Math.max(...cs.map((p) => p[0])) + pad, y1: Math.max(...cs.map((p) => p[1])) + pad };
 }
+// espessura da moldura de um item (em unidades do mundo)
+export const moldPad = (it) => Math.max(8, Math.min(30, Math.min(it.w, it.h) * 0.06));
 export function unionBounds(list, frame) {
   let b = null;
   for (const it of list) {
@@ -162,12 +203,12 @@ export function pointInPoly(x, y, poly) {
 }
 
 // ---------- criação de itens ----------
-export function makeStroke(kind, color, sw, absPts) {
+export function makeStroke(kind, color, sw, absPts, extra = {}) {
   // absPts: [[x, y, p]] em coordenadas do mundo -> caixa + pontos normalizados
   const xs = absPts.map((p) => p[0]), ys = absPts.map((p) => p[1]);
   const x = Math.min(...xs), y = Math.min(...ys);
   const w = Math.max(1, Math.max(...xs) - x), h = Math.max(1, Math.max(...ys) - y);
-  return { id: uid(), t: 'stroke', kind, color, sw, x, y, w, h, r: 0, pts: absPts.map(([px, py, p]) => [round((px - x) / w), round((py - y) / h), p == null ? 0.5 : Math.round(p * 100) / 100]) };
+  return { id: uid(), t: 'stroke', kind, color, sw, ...extra, x, y, w, h, r: 0, pts: absPts.map(([px, py, p]) => [round((px - x) / w), round((py - y) / h), p == null ? 0.5 : Math.round(p * 100) / 100]) };
 }
 const round = (n) => Math.round(n * 10000) / 10000;
 // reduz pontos quase colineares (Ramer–Douglas–Peucker), mantendo a pressão

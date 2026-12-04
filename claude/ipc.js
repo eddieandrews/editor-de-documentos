@@ -43,7 +43,8 @@ module.exports = function register(ipcMain, getWin) {
   // ---------- login com a conta da Anthropic (ferramenta oficial "ant", sem chave) ----------
   // O login fica no perfil padrão do Windows (%APPDATA%\Anthropic); o SDK o lê sozinho quando não há chave.
   const antName = process.platform === 'win32' ? 'ant.exe' : 'ant'; // no Linux só existe se o binário oficial foi incluído em bin/
-  const antPath = app.isPackaged ? path.join(process.resourcesPath, 'bin', antName) : path.join(__dirname, '..', 'bin', antName);
+  const antPath0 = app.isPackaged ? path.join(process.resourcesPath, 'bin', antName) : path.join(__dirname, '..', 'bin', antName);
+  const antPath = process.env.SMOKE_CLAUDE_SETUP ? path.join(dir, 'sem-ant.exe') : antPath0; // teste: sem login da conta na máquina
   const antEnv = () => { const e = { ...process.env }; delete e.ANTHROPIC_API_KEY; delete e.ANTHROPIC_AUTH_TOKEN; return e; };
   const ant = (args) => new Promise((resolve) => {
     if (!fs.existsSync(antPath)) { resolve({ code: -1, out: '' }); return; }
@@ -134,6 +135,8 @@ module.exports = function register(ipcMain, getWin) {
   handle('claude:cc-status', () => cc.status());
   handle('claude:cc-login', () => cc.openLogin());
   handle('claude:cc-install', () => cc.install());
+  handle('claude:cc-site', () => cc.openSite());
+  handle('claude:cc-logout', async () => { await cc.logout(); return cc.status(); });
   handle('claude:cc-restore', ({ turn }) => cc.restore(turn));
   handle('claude:set-key', async ({ key }) => {
     key = String(key || '').trim();
@@ -349,7 +352,7 @@ module.exports = function register(ipcMain, getWin) {
     if (e instanceof Anthropic.RateLimitError) return 'Limite de uso da API atingido. Espere um pouco e tente de novo.';
     if (e instanceof Anthropic.BadRequestError) {
       const m = e.error?.error?.message || e.message;
-      if (/credit balance/i.test(m)) return 'Sem créditos de API na conta da Anthropic. Compre créditos em platform.claude.com (Billing) ou, se o seu plano Max/Ultra/Team inclui créditos de API, resgate em claude.ai > Configurações > Cobrança.';
+      if (/credit balance/i.test(m)) return 'Sem créditos de API na conta da Anthropic. Compre créditos em console.anthropic.com (Plans & Billing) ou, se o seu plano Max/Ultra/Team inclui créditos de API, resgate em claude.ai > Configurações > Cobrança.';
       return `Pedido recusado pela API: ${m}`;
     }
     if (e instanceof Anthropic.APIConnectionError) return 'Sem conexão com a API da Anthropic. Verifique a internet.';

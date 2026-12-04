@@ -35,7 +35,7 @@ export function installPresent(B, { root, toast }) {
     if (!P) return;
     ctx.setTransform(P.d, 0, 0, P.d, 0, 0);
     const f = frame();
-    drawFrame(ctx, f, B.doc, view(), P.W, P.H, { ink: [...inkOf(f), ...(drag?.live ? [drag.live] : [])] });
+    drawFrame(ctx, f, B.doc, view(), P.W, P.H, { clip: true, ink: [...inkOf(f), ...(drag?.live ? [drag.live] : [])] });
     const now = performance.now();
     pruneTrails(P.trails, now);
     if (P.trails.length) { drawLaser(ctx, P.trails, view(), now, toScreen); invalidate(); }

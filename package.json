@@ -4,8 +4,9 @@
   "main": "main.js",
   "scripts": {
     "build": "node scripts/build.js",
+    "fetch-vendor": "node scripts/fetch-vendor.js",
     "start": "npm run build && electron .",
-    "test": "node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js && node scripts/library-test.js && node scripts/integration-test.js",
+    "test": "node scripts/vendor-test.js && node scripts/docx-test.js && node scripts/latex-test.js && node scripts/git-test.js && node scripts/pdf-test.js && node scripts/pdf-compress-test.js && node scripts/update-test.js && node scripts/library-test.js && node scripts/integration-test.js && node scripts/sheet-import-test.js",
     "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
     "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
     "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
@@ -121,6 +122,9 @@
       "board/**",
       "pdfedit/**",
       "pdfjs/**",
+      "library.html",
+      "library.css",
+      "library.bundle.js",
       "library/**",
       "lookup/**",
       "src/library-core/**",
@@ -145,7 +149,10 @@
             "ant.exe",
             "ant-LICENSE.txt"
           ]
-        }
+        },
+        { "from": "vendor/tectonic/win32-x64", "to": "tectonic/win32-x64" },
+        { "from": "vendor/gh/win32-x64", "to": "gh/win32-x64" },
+        { "from": "vendor/git/win32-x64", "to": "git/win32-x64" }
       ],
       "legalTrademarks": "Editor de Documentos"
     },
@@ -200,6 +207,8 @@
             "ant-LICENSE.txt"
           ]
         },
+        { "from": "vendor/tectonic/linux-x64", "to": "tectonic/linux-x64" },
+        { "from": "vendor/gh/linux-x64", "to": "gh/linux-x64" },
         {
           "from": "build/icons",
           "to": "icons"
@@ -212,6 +221,9 @@
     },
     "deb": {
       "packageName": "editor-de-documentos",
+      "depends": [
+        "git"
+      ],
       "recommends": [
         "texlive-latex-extra",
         "texlive-xetex",

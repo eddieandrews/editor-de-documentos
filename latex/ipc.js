@@ -133,6 +133,7 @@ module.exports = function register(ipcMain, getWin) {
     running = null;
     return { ...r, pdfData: r.pdf ? fs.readFileSync(r.pdf) : null };
   });
+  handle('latex:engine-info', ({ engine }) => C.engineInfo(engine));
   handle('latex:stop', () => C.stop());
   handle('latex:clean', ({ root }) => fs.rmSync(path.join(root, C.OUT), { recursive: true, force: true }));
   handle('latex:forward', ({ root, main, file, line, column }) => C.forward(root, main, file, line, column));

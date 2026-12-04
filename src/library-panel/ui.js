@@ -54,7 +54,7 @@ export function modal({ title, body, buttons = [], hint = '', width, onClose } =
   ensureCss();
   const ov = document.createElement('div');
   ov.className = 'lbp-modal-ov';
-  ov.innerHTML = `<div class="lbp-modal" role="dialog" aria-label="${esc(title)}"${width ? ` style="width:min(${width}px, calc(100vw - 40px))"` : ''}><header><span>${esc(title)}</span><button class="lbp-x" title="Fechar (Esc)" type="button">×</button></header><div class="lbp-body"></div><footer></footer></div>`;
+  ov.innerHTML = `<div class="lbp-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"${width ? ` style="width:min(${width}px, calc(100vw - 40px))"` : ''}><header><span>${esc(title)}</span><button class="lbp-x" title="Fechar (Esc)" type="button">×</button></header><div class="lbp-body"></div><footer></footer></div>`;
   const box = ov.firstElementChild;
   const bodyEl = box.querySelector('.lbp-body');
   if (typeof body === 'string') bodyEl.innerHTML = body; else if (body) bodyEl.appendChild(body);
@@ -67,7 +67,9 @@ export function modal({ title, body, buttons = [], hint = '', width, onClose } =
     closed = true;
     ov.remove();
     document.removeEventListener('keydown', key, true);
-    try { prev && prev.focus && prev.focus(); } catch { /* sem foco */ }
+    try { prev && prev.isConnected && prev.focus && prev.focus(); } catch { /* sem foco */ }
+    // se quem tinha o foco sumiu, o foco vai para o editor/área principal (nunca fica no vazio)
+    if (!document.activeElement || document.activeElement === document.body) { try { document.querySelector('[data-focus-home], .ProseMirror, .cm-content, [contenteditable=true]')?.focus(); } catch { /* sem foco */ } }
     onClose && onClose();
   };
   const api = { close, el: box, body: bodyEl, foot };
@@ -83,7 +85,12 @@ export function modal({ title, body, buttons = [], hint = '', width, onClose } =
   function key(e) {
     if (!document.body.contains(ov)) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && api.primary) { e.preventDefault(); e.stopPropagation(); api.primary.click(); }
+    else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { // o foco gira dentro do modal
+      const f = [...box.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter((x) => x.getClientRects().length);
+      if (!f.length) { e.preventDefault(); return; }
+      const i = f.indexOf(document.activeElement);
+      if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && api.primary) { e.preventDefault(); e.stopPropagation(); api.primary.click(); }
   }
   document.addEventListener('keydown', key, true);
   box.querySelector('.lbp-x').addEventListener('click', close);

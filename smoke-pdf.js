@@ -15,7 +15,7 @@ module.exports = (win) => {
   const until = async (code, ms = 20000) => { for (let t = 0; t < ms; t += 150) { try { if (await js(code)) return true; } catch { /* carregando */ } await wait(150); } return false; };
   const shotDir = process.env.SHOTS || path.join(os.tmpdir(), 'pdf-shots');
   fs.mkdirSync(shotDir, { recursive: true });
-  const shot = async (name) => { const f = path.join(shotDir, `${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
+  const shot = async (name) => { const f = path.join(shotDir, `${name}.png`); try { fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log("captura:", f); } catch (e) { console.log("captura indisponível:", e.message); } };
   const ready0 = (ms = 20000) => until(`(() => { const pg = document.querySelector('.pg[data-i="0"]'); if (!pg || !pg.querySelector('.textLayer span')) return false; const r = pg.getBoundingClientRect(); const c = document.getElementById('scroller').getBoundingClientRect(); return r.bottom > c.top + 100 && r.top < c.bottom - 100; })()`, ms);
   const consoleErr = [];
   win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) { consoleErr.push(msg); if (process.env.SMOKE_DEBUG) console.log('console:', msg); } });

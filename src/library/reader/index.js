@@ -908,7 +908,8 @@ function createReader(itemId, fileId, opts) {
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === 'Escape') {
       if (S.menu) { closeMenu(); e.preventDefault(); } else if (root.classList.contains('focus')) { setFocus(false); e.preventDefault(); }
-      else if (lookup) lookup.hide();
+      else if (lookup && document.querySelector('.lkp')) lookup.hide();
+      else if (S.tool !== 'select') { setTool('select'); e.preventDefault(); } // Esc sai da ferramenta de anotação
       return;
     }
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); const f = $('.rd-find input'); f.focus(); f.select(); root.classList.add('showbar'); return; }

@@ -5,11 +5,22 @@ import { textBoxHeight } from './render.js';
 export function createCore() {
   const B = {
     doc: M.newDoc(), path: null, dirty: false, fi: 0, views: {}, sel: new Set(), tool: 'select', handlers: {},
-    pen: { pen: { color: 'auto', sw: 4 }, marker: { color: '#e53935', sw: 14 }, hl: { color: '#fdd835', sw: 24 } },
+    pen: {
+      pen: { color: 'auto', sw: 4, alpha: 1 }, marker: { color: '#e53935', sw: 14, alpha: 1 }, hl: { color: '#fdd835', sw: 24 },
+      gouache: { color: '#1e88e5', sw: 22, alpha: 1 }, oil: { color: '#d81b60', sw: 30, alpha: 1 }, pencil: { color: '#1f1f1f', sw: 2, alpha: 1 },
+    },
+    recent: [],
     shape: { kind: 'rect', color: 'auto', fill: 'none', sw: 3 },
     noteColor: M.NOTE_COLORS[0], text: { color: 'auto', fs: 28 }, conn: { color: 'auto', sw: 3, arrow: true },
     eraser: { mode: 'stroke', r: 16 },
     hist: M.createHistory(), clip: null, live: [], W: 1000, H: 640,
+  };
+  try { const r = JSON.parse(localStorage.getItem('board-recent-colors') || '[]'); if (Array.isArray(r)) B.recent = r.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8); } catch { /* sem armazenamento */ }
+  // cores usadas recentemente (aparecem ao lado da paleta dos pincéis)
+  B.rememberColor = (c) => {
+    if (!/^#[0-9a-f]{6}$/i.test(c || '')) return;
+    B.recent = [c.toLowerCase(), ...B.recent.filter((x) => x !== c.toLowerCase())].slice(0, 8);
+    try { localStorage.setItem('board-recent-colors', JSON.stringify(B.recent)); } catch { /* sem armazenamento */ }
   };
   B.on = (ev, fn) => { (B.handlers[ev] ||= []).push(fn); };
   B.emit = (ev, ...a) => { for (const fn of B.handlers[ev] || []) fn(...a); };
@@ -162,7 +173,7 @@ export function createCore() {
     if (v) B.sel = new Set();
     B.commit(v ? 'Travar' : 'Destravar'); B.emit('sel');
   };
-  B.unlockAll = () => { const ids = B.items().filter((i) => i.lock).map((i) => i.id); if (ids.length) { B.setLock(false, ids); B.sel = new Set(ids); B.emit('sel'); } };
+  B.unlockAll = () => { const ids = B.items().filter((i) => i.lock && !i.paint).map((i) => i.id); if (ids.length) { B.setLock(false, ids); B.sel = new Set(ids); B.emit('sel'); } };
   B.order = (how) => {
     const items = B.items();
     const sel = items.filter((i) => B.sel.has(i.id));
@@ -223,7 +234,8 @@ export function createCore() {
     B.emit('frame'); B.emit('sel');
   };
   B.addFrame = (at, { bg, items } = {}) => {
-    const f = M.newFrame(bg || B.frame().bg);
+    const cur = B.frame();
+    const f = M.newFrame(bg || cur.bg, cur.fmt, cur.mold);
     if (items) f.items = items;
     const idx = at == null ? B.fi + 1 : at;
     B.doc.frames.splice(idx, 0, f);
@@ -244,7 +256,7 @@ export function createCore() {
   };
   B.deleteFrame = (i = B.fi) => {
     B.cancelEdit?.();
-    if (B.doc.frames.length === 1) { B.doc.frames[0] = M.newFrame(B.doc.frames[0].bg); B.fi = 0; }
+    if (B.doc.frames.length === 1) { B.doc.frames[0] = M.newFrame(B.doc.frames[0].bg, B.doc.frames[0].fmt, B.doc.frames[0].mold); B.fi = 0; }
     else { B.doc.frames.splice(i, 1); B.fi = Math.min(B.fi > i ? B.fi - 1 : B.fi, B.doc.frames.length - 1); }
     B.sel = new Set();
     B.pruneAssets();
@@ -263,6 +275,39 @@ export function createCore() {
   B.setBg = (bg, all) => {
     if (all) B.doc.frames.forEach((f) => { f.bg = bg; }); else B.frame().bg = bg;
     B.commit('Fundo'); B.emit('frame');
+  };
+
+  // ---------- formato da tela e molduras ----------
+  // id: 'free' (infinita) ou um formato de M.FORMATS; w/h só para 'custom'
+  B.setFormat = (id, { w, h, all = false } = {}) => {
+    const def = M.FORMATS.find((x) => x.id === id);
+    if (!def) return false;
+    let fmt = null;
+    if (id !== 'free') {
+      const W = Math.round(Math.max(64, Math.min(6000, id === 'custom' ? w : def.w))), H = Math.round(Math.max(64, Math.min(6000, id === 'custom' ? h : def.h)));
+      if (!Number.isFinite(W) || !Number.isFinite(H)) return false;
+      fmt = { id, w: W, h: H };
+    }
+    for (const f of all ? B.doc.frames : [B.frame()]) { if (fmt) f.fmt = { ...fmt }; else { delete f.fmt; delete f.mold; } }
+    B.commit('Formato da tela');
+    B.emit('frame');
+    B.fit();
+    return true;
+  };
+  // moldura da área de arte do quadro (precisa de um formato definido)
+  B.setMold = (kind, all = false) => {
+    const fr = all ? B.doc.frames : [B.frame()];
+    if (!fr.some((f) => f.fmt)) return false;
+    for (const f of fr) { if (!f.fmt) continue; if (kind && kind !== 'none') f.mold = kind; else delete f.mold; }
+    B.commit('Moldura da tela'); B.emit('frame');
+    return true;
+  };
+  // moldura dos itens selecionados (imagens, formas, notas, textos)
+  B.setItemMold = (kind) => {
+    let n = 0;
+    for (const i of B.selItems()) { if (i.t === 'stroke' || i.t === 'conn') continue; if (kind && kind !== 'none') i.mold = kind; else delete i.mold; n++; }
+    if (n) { B.commit('Moldura'); B.emit('sel'); }
+    return n;
   };
 
   // ---------- novo documento ----------

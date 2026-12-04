@@ -2,7 +2,7 @@ import '../theme.js';
 // Modo PDF (editor no estilo do Acrobat): casca da interface. O núcleo está em core.js e view.js;
 // as ferramentas ("Todas as ferramentas") estão em tools/. A API para outras ferramentas está em API.md.
 import { hydrateIcons } from '../icons.js';
-import { menu, dialog, alertBox, esc, dialogOpen } from '../menu.js';
+import { menu, dialog, alertBox, esc, dialogOpen, menuOpenFor, closeMenu } from '../menu.js';
 import { createCore } from './core.js';
 import { installView } from './view.js';
 import { installInteract } from './interact.js';
@@ -225,7 +225,7 @@ const RAIL = { edit: 'Editar', comment: 'Comentar', fillsign: 'Preencher', organ
 const rail = buildRail(el('tabs'), {
   bottom: [{ menu: 'file', icon: 'shFile', label: 'Arquivo', title: 'Arquivo: abrir, salvar, imprimir, propriedades' }],
   onHome: () => goHome(),
-  onSelect: (id) => { if (ctx.currentTool() === id) ctx.closeTool(); else ctx.openTool(id); },
+  onSelect: (id) => { if (ctx.currentTool() === id) { ctx.closeTool(); el('scroller').focus(); } else ctx.openTool(id); },
 });
 function drawToolList() {
   const main = document.querySelector('#tabs .rail-main');
@@ -282,7 +282,7 @@ const act = {
   claudeToggle: () => claude.toggle(),
   zoomIn: () => ctx.zoomIn(), zoomOut: () => ctx.zoomOut(), fitWidth: () => ctx.fitTo('width'), fitPage: () => ctx.fitTo('page'),
   prevPage: () => ctx.goTo(ctx.S.cur - 1), nextPage: () => ctx.goTo(ctx.S.cur + 1),
-  rotateView: () => ctx.rotateView(90), closeDoc, home: goHome, createBlank, toolsBack: () => ctx.closeTool(), print: () => ctx.print(),
+  rotateView: () => ctx.rotateView(90), closeDoc, home: goHome, createBlank, toolsBack: () => { ctx.closeTool(); el('scroller').focus(); }, print: () => ctx.print(),
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
@@ -351,7 +351,7 @@ const MENUS = {
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-menu]');
-  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); MENUS[b.dataset.menu](b.closest('.rail') ? railAnchor(b) : b); }
+  if (b && MENUS[b.dataset.menu]) { e.preventDefault(); if (!b.closest('.rail') && menuOpenFor(b)) { closeMenu(); return; } /* segundo clique no mesmo botão fecha o menu */ MENUS[b.dataset.menu](b.closest('.rail') ? railAnchor(b) : b); }
 });
 
 // ---------- estado da interface ----------
@@ -460,6 +460,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!el('findbar').hidden) { ctx.closeFind(); return; }
     if (A.current()) { A.setTool(null); return; }
+    if (ctx.selection().ids.length) { ctx.select(-1, []); return; }
+    if (ctx.currentTool()) { ctx.closeTool(); el('scroller').focus(); return; } // Esc também fecha o painel da ferramenta aberta
     ctx.select(-1, []);
     return;
   }

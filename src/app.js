@@ -20,6 +20,7 @@ import { FontSize, ParagraphFormat, TabKey, PageBreak, Cell, HeaderCell, Resizab
 import { pagination } from './pagination.js';
 import { Formula, FormulaBlock, Toc, Comment } from './docExtras.js';
 import { Citation, Bibliography } from './citeNodes.js';
+import { Footnote } from './footnotes.js';
 import { alertBox, dialog, esc } from './menu.js';
 import { DEFAULT_PAGE, PAGE_SIZES } from '../docx/common.js';
 
@@ -62,7 +63,7 @@ export function createEditor() {
       Table.configure({ resizable: true, cellMinWidth: 24 }), TableRow, Cell, HeaderCell,
       TaskList, TaskItem.configure({ nested: true }),
       CharacterCount,
-      Formula, FormulaBlock, Toc, Comment, Citation, Bibliography,
+      Formula, FormulaBlock, Toc, Comment, Citation, Bibliography, Footnote,
     ],
     content: '<p></p>',
     editorProps: { attributes: { spellcheck: 'true', lang: 'pt-BR' } },
@@ -214,6 +215,7 @@ let draftTimer = 0;
 let autoTimer = 0;
 export function markDirty() {
   app.dirty = true;
+  app.rev = (app.rev || 0) + 1;
   updateTitle();
   clearTimeout(draftTimer);
   draftTimer = setTimeout(saveDraft, 1000);
@@ -249,7 +251,7 @@ const DRAFT = 'editor-draft';
 function saveDraft() {
   try {
     localStorage.setItem(DRAFT, JSON.stringify({ doc: app.editor.getJSON(), page: app.page, name: app.name, path: app.path, dirty: app.dirty }));
-  } catch { /* rascunho grande demais (imagens) ou armazenamento indisponível */ }
+  } catch { clearDraft(); /* grande demais (imagens): melhor sem rascunho do que restaurar um antigo e desatualizado */ }
 }
 export function restoreDraft() {
   try {
@@ -352,16 +354,48 @@ export async function openDoc(path) {
   }
 }
 
+// Imagens coladas da web (http/blob) ou em WebP/SVG: o .docx só guarda PNG/JPEG/GIF/BMP, então converte para PNG antes de salvar.
+const OK_IMG = /^data:image\/(png|jpe?g|gif|bmp);base64,/i;
+async function toPng(src) {
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || 600; c.height = img.naturalHeight || 400;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } catch { return null; }
+}
+export async function inlineImages(json) {
+  const todo = [];
+  (function walk(n) {
+    if (!n || typeof n !== 'object') return;
+    if (n.type === 'image' && n.attrs && n.attrs.src && !OK_IMG.test(n.attrs.src)) todo.push(n);
+    (n.content || []).forEach(walk);
+  })(json);
+  if (!todo.length) return json;
+  const cache = new Map();
+  await Promise.all(todo.map(async (n) => {
+    const src = n.attrs.src;
+    if (!cache.has(src)) cache.set(src, toPng(src));
+    const out = await cache.get(src);
+    if (out) n.attrs = { ...n.attrs, src: out };
+  }));
+  return json;
+}
 export async function saveDoc(saveAs = false, silent = false, dir = null) {
   try {
-    const r = await window.api.saveDocx({ doc: app.editor.getJSON(), page: app.page, title: app.name, saveAs: saveAs || !!dir, suggested: `${app.name}.docx`, dir });
+    const rev = app.rev || 0;
+    const json = await inlineImages(app.editor.getJSON());
+    const r = await window.api.saveDocx({ doc: json, page: app.page, title: app.name, saveAs: saveAs || !!dir, suggested: `${app.name}.docx`, dir });
     if (!r) return false;
     app.name = r.name.replace(/\.docx$/i, '');
     app.path = r.path;
-    app.dirty = false;
+    // editou durante o salvamento (ex.: salvamento automático): continua com alterações pendentes
+    const edited = (app.rev || 0) !== rev;
+    app.dirty = edited;
     updateTitle();
     pushRecent(r.path);
-    clearDraft();
+    if (!edited) clearDraft();
     if (!silent) flash(`Salvo em ${r.path}`);
     app.emit('saved');
     return true;

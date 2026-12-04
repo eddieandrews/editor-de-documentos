@@ -219,6 +219,12 @@ export async function renderDetail(host) {
 }
 
 // ---------- eventos ----------
+// salva o título editado no lugar (Enter ou perda de foco); não depende só do evento de foco
+async function commitTitle(t) {
+  if (!full) return;
+  const v = t.textContent.trim();
+  if (v !== full.title) await patch(full.id, { title: v || 'Sem título' });
+}
 export function bindDetail(host) {
   el = host;
   // dicionário, tradução e destaque ao selecionar texto no resumo e nas notas
@@ -310,6 +316,7 @@ export function bindDetail(host) {
     if (t.id === 'cStyle') { S.style = t.value; persist(); fillCite(full); return; }
     if (t.id === 'cLoc') { S.locale = t.value; persist(); fillCite(full); return; }
     if (t.id === 'dFile') { for (const f of t.files) { const p = window.api.pathForFile(f); if (p) await safe(() => api.attachFile({ id: full.id, path: p })); } t.value = ''; toast('Arquivo anexado.'); return; }
+    if (t.dataset.cancel) { delete t.dataset.cancel; return; } // Esc cancelou a edição: o blur não pode salvar
     const f = t.dataset.f;
     if (f) {
       const v = t.value.trim();
@@ -333,15 +340,17 @@ export function bindDetail(host) {
   });
   host.addEventListener('keydown', (e) => {
     const t = e.target;
-    if (t.id === 'dTitle') { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } if (e.key === 'Escape') { t.textContent = full.title; t.blur(); } e.stopPropagation(); return; }
-    if (t.matches('input, textarea') && e.key === 'Escape') { t.blur(); e.stopPropagation(); }
+    if (t.id === 'dTitle') { if (e.key === 'Enter') { e.preventDefault(); commitTitle(t); t.blur(); } if (e.key === 'Escape') { t.textContent = full.title; t.blur(); } e.stopPropagation(); return; }
+    if (t.matches('input, textarea') && e.key === 'Escape') { if (t.dataset.f && full && t.dataset.f !== 'issued') { t.value = String(full[t.dataset.f] ?? ''); t.dataset.cancel = '1'; } t.blur(); e.stopPropagation(); } // Esc cancela a edição do campo
     if (t.matches('input:not([type=checkbox]), textarea, [contenteditable]')) e.stopPropagation();
   });
+  host.addEventListener('focusin', (e) => { const t = e.target; if (t.matches && t.matches('input:not([type=checkbox]), textarea')) { t.dataset.orig = t.value; delete t.dataset.cancel; } });
   host.addEventListener('focusout', async (e) => {
     if (e.target.id === 'dAbs' && full) { const v = e.target.textContent.trim(); if (v !== (full.abstract || '')) await patch(full.id, { abstract: v }); return; }
-    if (e.target.id === 'dTitle' && full) { const v = e.target.textContent.trim(); if (v !== full.title) await patch(full.id, { title: v || 'Sem título' }); }
+    if (e.target.id === 'dTitle') await commitTitle(e.target);
   });
   host.addEventListener('input', (e) => {
+    if (e.target.dataset && e.target.dataset.cancel) delete e.target.dataset.cancel;
     if (e.target.id === 'dNotes' && full) {
       const id = full.id; const html = sanitize(e.target.innerHTML);
       document.getElementById('nStat').textContent = 'Salvando…';

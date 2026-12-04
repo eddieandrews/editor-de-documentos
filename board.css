@@ -78,6 +78,13 @@ html body.shell #quickbar { margin: 0 16px; height: 52px; flex: none; display: f
 .bgt.dots { background: radial-gradient(#9d9484 1.2px, transparent 1.4px) 0 0 / 6px 6px #fff; }
 .bgt.grid { background: linear-gradient(#cfc7b6 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(90deg, #cfc7b6 1px, transparent 1px) 0 0 / 5px 5px, #fff; }
 .bgt.lines { background: linear-gradient(#a9c3e0 1px, transparent 1px) 0 0 / 100% 5px #fff; }
+.bgt.paper { background: #fbf9f3; }
+.bgt.watercolor { background: radial-gradient(circle at 30% 40%, #dad0be 0, transparent 60%), radial-gradient(circle at 75% 70%, #c4d0dc 0, transparent 55%), #fdfcf8; }
+.bgt.canvas { background: repeating-linear-gradient(0deg, rgba(120,100,70,.28) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(120,100,70,.28) 0 1px, transparent 1px 3px), #f2ecdf; }
+.bgt.kraft { background: repeating-linear-gradient(115deg, rgba(90,60,30,.2) 0 1px, transparent 1px 4px), #c8a574; }
+.prange { display: inline-flex; align-items: center; gap: 6px; }
+.prange input[type=range] { width: 96px; accent-color: var(--accent); }
+.prange b { min-width: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bgt.dark { background: #1f2c29; border-color: #1f2c29; }
 
 /* área de trabalho */

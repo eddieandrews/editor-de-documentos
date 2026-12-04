@@ -340,6 +340,167 @@ module.exports = (win) => {
       const z0 = await B('B.view().z');
       await B(`B.zoomAt(500, 300, B.view().z * 2); true`);
       check((await B('B.view().z')) > z0 * 1.9, 'zoom amplia');
+      // ---------- formatos de tela, texturas, pincéis, balde de tinta e molduras ----------
+      {
+      const pngSize = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+      const px = (wx, wy, n = 2) => js(`(() => { const B = window.__board.B, cv = document.getElementById('cv'), d = cv.width / B.W, s = B.toScreen(${wx}, ${wy}); const im = cv.getContext('2d').getImageData(Math.round(s[0] * d) - ${n}, Math.round(s[1] * d) - ${n}, ${2 * n}, ${2 * n}).data; let r = 0, g = 0, b = 0, k = 0; const l = []; for (let i = 0; i < im.length; i += 4) { r += im[i]; g += im[i + 1]; b += im[i + 2]; k++; l.push(im[i] * 0.3 + im[i + 1] * 0.6 + im[i + 2] * 0.1); } const m = l.reduce((a, c) => a + c, 0) / k; return { r: r / k, g: g / k, b: b / k, v: l.reduce((a, c) => a + (c - m) * (c - m), 0) / k }; })()`);
+      const repaint = async () => { await B('B.invalidate(); true'); await wait(200); };
+      await B(`B.setTool('select'); B.addFrame(); true`);
+      const fmtPng = path.join(outDir, 'quadro.png');
+      for (const [id, w, h] of [['stories', 1080, 1920], ['feed45', 1080, 1350], ['feed11', 1080, 1080], ['yt', 1280, 720], ['fb', 820, 312], ['in', 1584, 396], ['a4p', 794, 1123], ['a4l', 1123, 794]]) {
+        await B(`B.setFormat('${id}'); true`);
+        await B(`B.exportPng()`);
+        const sz = fs.existsSync(fmtPng) ? pngSize(fmtPng) : [0, 0];
+        check(sz[0] === w && sz[1] === h && (await B('B.frame().fmt.w')) === w, `formato ${id}: exporta PNG de ${w}×${h} (${sz.join('×')})`);
+        try { fs.unlinkSync(fmtPng); } catch { /* já removido */ }
+      }
+      await B(`B.setFormat('custom', { w: 500, h: 300 }); B.items().push(window.__board.M.makeShape('rect', 4000, 4000, 300, 300, {})); B.commit('t'); true`);
+      await B(`B.exportPng()`);
+      check(JSON.stringify(pngSize(fmtPng)) === '[500,300]', 'formato personalizado 500×300: o conteúdo fora da tela é cortado da exportação');
+      await B(`B.frame().items.length = 0; B.setFormat('free'); true`);
+      check((await B('B.frame().fmt === undefined')), 'formato Livre remove a área de arte');
+      await B(`B.setFormat('stories'); true`);
+      await B(`B.setFormat('feed11'); true`);
+      await B(`B.undo(); true`);
+      check((await B('B.frame().fmt.id')) === 'stories', 'desfazer volta ao formato anterior');
+      await B(`B.redo(); true`);
+      check((await B('B.frame().fmt.id')) === 'feed11', 'refazer reaplica o formato');
+      await B(`B.setFormat('feed11'); true`);
+      await js(`document.querySelector('#quickbar [data-menu="format"]').click(); true`);
+      check(await until(`[...document.querySelectorAll('.menu .mi')].some((m) => /Stories 9:16/.test(m.textContent))`, 4000), 'menu de formatos lista Stories 9:16');
+      await js(`document.querySelectorAll('.menu').forEach((m) => m.remove()); true`);
+      await shot('board-formato');
+
+      // texturas de fundo
+      await B(`B.setBg('white'); true`); await repaint();
+      const base = await px(540, 540, 30);
+      check(base.v < 0.01, 'fundo branco é liso');
+      for (const t of ['paper', 'watercolor', 'canvas', 'kraft']) {
+        await B(`B.setBg('${t}'); true`); await repaint();
+        const q = await px(540, 540, 30);
+        check(q.v > 0.2, `textura ${t} tem variação de pixels (variância ${q.v.toFixed(2)})`);
+        if (t === 'kraft') check(q.r > q.g && q.g > q.b && q.r > 150 && q.r < 235, `textura kraft é marrom (${Math.round(q.r)},${Math.round(q.g)},${Math.round(q.b)})`);
+        await shot(`board-textura-${t}`);
+      }
+      await B(`B.setBg('white'); true`); await repaint();
+
+      // pincéis
+      await key('g'); check((await B('B.tool')) === 'gouache', 'tecla G ativa o guache');
+      await key('o'); check((await B('B.tool')) === 'oil', 'tecla O ativa o óleo');
+      await key('k'); check((await B('B.tool')) === 'pencil', 'tecla K ativa o lápis');
+      await key('b'); check((await B('B.tool')) === 'fill', 'tecla B ativa o balde de tinta');
+      await B(`B.pen.gouache.color = '#1e88e5'; B.pen.gouache.sw = 40; B.pen.oil.color = '#d81b60'; B.pen.oil.sw = 48; B.pen.pen.color = '#000000'; B.pen.pen.sw = 12; B.setTool('gouache'); true`);
+      check(await js(`!!document.querySelector('#propbar input[type=range]') && document.querySelectorAll('#propbar .sw').length >= 17`), 'barra do pincel mostra paleta, cor personalizada e opacidade');
+      const n0 = await count('stroke');
+      let [a0x, a0y] = await at(150, 200), [a1x, a1y] = await at(750, 200);
+      await drag(a0x, a0y, a1x, a1y, 16);
+      await B(`B.setTool('oil')`);
+      [a0x, a0y] = await at(150, 400); [a1x, a1y] = await at(750, 400);
+      await drag(a0x, a0y, a1x, a1y, 16);
+      await B(`B.setTool('pen')`);
+      [a0x, a0y] = await at(150, 600); [a1x, a1y] = await at(750, 600);
+      await drag(a0x, a0y, a1x, a1y, 16);
+      await B(`B.pen.pen.alpha = 0.5; B.setTool('pen')`);
+      [a0x, a0y] = await at(150, 800); [a1x, a1y] = await at(750, 800);
+      await drag(a0x, a0y, a1x, a1y, 16);
+      await B(`B.setTool('pencil')`);
+      [a0x, a0y] = await at(150, 950); [a1x, a1y] = await at(750, 950);
+      await drag(a0x, a0y, a1x, a1y, 16);
+      await B(`B.setTool('select'); true`); await repaint();
+      const ks = await B(`B.items().filter((i) => i.t === 'stroke').map((i) => i.kind + (i.alpha != null ? ':' + i.alpha : ''))`);
+      check((await count('stroke')) === n0 + 5 && ['gouache', 'oil', 'pen', 'pen:0.5', 'pencil'].every((k) => ks.includes(k)), `cinco traços de pincel criados (${ks.join(',')})`);
+      const g1 = await px(450, 200, 3);
+      check(g1.b > g1.r + 60 && g1.b > 150, `guache é opaco e azul (${Math.round(g1.r)},${Math.round(g1.g)},${Math.round(g1.b)})`);
+      const profile = async (wy, span) => { const l = []; for (let k = -4; k <= 4; k++) { const q = await px(450 + k * 3, wy + (k * span) / 4, 1); l.push(q.r * 0.3 + q.g * 0.6 + q.b * 0.1); } const m = l.reduce((a, c) => a + c, 0) / l.length; return l.reduce((a, c) => a + (c - m) * (c - m), 0) / l.length; };
+      const oilV = await profile(400, 18), penV = await profile(600, 3);
+      check(oilV > 4 && oilV > penV * 3, `óleo tem cerdas e relevo (variação ${oilV.toFixed(1)} contra ${penV.toFixed(1)} da caneta)`);
+      const o1 = await px(450, 400, 3);
+      check(o1.r > o1.g + 40, `óleo usa a cor da paleta (${Math.round(o1.r)},${Math.round(o1.g)},${Math.round(o1.b)})`);
+      const al = await px(450, 800, 2);
+      check(al.r > 90 && al.r < 200 && Math.abs(al.r - al.b) < 12, `opacidade 50% mistura com o fundo (${Math.round(al.r)})`);
+      const pc = await px(450, 950, 2);
+      check(pc.r < 235, `lápis deixa marca (${Math.round(pc.r)})`);
+      await shot('board-pinceis');
+      check((await B('B.recent.includes("#1e88e5")')), 'cor usada vai para as cores recentes');
+      await B(`B.undo(); B.undo(); true`);
+      check((await count('stroke')) === n0 + 3, 'desfazer remove traços de pincel');
+      await B(`B.redo(); B.redo(); true`);
+      check((await count('stroke')) === n0 + 5, 'refazer traz os traços de volta');
+
+      // balde de tinta
+      await B(`B.frame().items.length = 0; B.items().push(window.__board.M.makeShape('rect', 300, 600, 300, 200, { sw: 6 })); B.commit('forma'); B.fill.color = '#43a047'; B.fill.tol = 25; B.setTool('fill'); true`);
+      await repaint();
+      const inside = await px(420, 700, 3);
+      check(inside.r > 240 && inside.g > 240 && inside.b > 240, 'área fechada começa sem tinta');
+      await click(...(await at(450, 700)));
+      check((await B(`B.items().filter((i) => i.paint).length`)) === 1, 'clique no balde cria um preenchimento');
+      await repaint();
+      const fi = await px(420, 700, 3), fo = await px(420, 500, 3), fb = await px(300, 700, 1);
+      check(fi.g > fi.r + 40 && fi.g > fi.b + 40, `tinta preenche dentro da forma (${Math.round(fi.r)},${Math.round(fi.g)},${Math.round(fi.b)})`);
+      check(fo.r > 240 && fo.g > 240 && fo.b > 240, 'a tinta não vaza para fora do contorno');
+      check(fb.r < 110, `o contorno continua por cima da tinta (${Math.round(fb.r)})`);
+      await shot('board-balde');
+      await B(`B.undo(); true`); await repaint();
+      check((await B(`B.items().filter((i) => i.paint).length`)) === 0 && (await px(420, 700, 3)).r > 240, 'desfazer remove o preenchimento');
+      await B(`B.redo(); true`); await repaint();
+      check((await B(`B.items().filter((i) => i.paint).length`)) === 1 && (await px(420, 700, 3)).g > 150, 'refazer devolve o preenchimento');
+      await B(`B.fill.tol = 0; B.fill.color = '#8e24aa'; true`);
+      await B(`B.fillAt(450, 700); true`); await repaint();
+      check((await B(`B.items().filter((i) => i.paint).length`)) === 2 && (await px(420, 700, 3)).b > 100, 'novo preenchimento sobre a mesma área troca a cor');
+      await B(`B.setFormat('free'); B.setTool('fill'); true`);
+      const np = await B(`B.items().length`);
+      await B(`B.fillAt(1500, 1500); true`);
+      check((await B(`B.items().length`)) === np, 'na tela livre, área aberta não é preenchida');
+      await B(`B.fillAt(450, 700); true`);
+      check((await B(`B.items().length`)) === np + 1, 'na tela livre, área fechada é preenchida');
+      await B(`B.setTool('select'); B.setFormat('feed11'); true`);
+
+      // molduras
+      await B(`B.setBg('white'); true`); await repaint();
+      const m0 = await px(15, 540, 2);
+      check(m0.r > 240 && m0.b > 240, 'tela sem moldura');
+      for (const [mk, test] of [['wood', (q) => q.r > q.b + 25 && q.r < 200], ['gold', (q) => q.r > q.b + 50], ['simple', (q) => q.r < 80], ['polaroid', (q) => q.r > 235]]) {
+        check(await B(`B.setMold('${mk}')`), `moldura ${mk} aplicada à tela`);
+        await repaint();
+        const q = await px(mk === 'polaroid' ? 540 : 15, mk === 'polaroid' ? 1050 : 540, 2);
+        check(test(q), `moldura ${mk} aparece na tela (${Math.round(q.r)},${Math.round(q.g)},${Math.round(q.b)})`);
+      }
+      await B(`B.setMold('round'); true`); await repaint();
+      check((await px(3, 3, 1)).b < 235, 'moldura arredondada recorta os cantos');
+      await B(`B.setMold('none'); true`); await repaint();
+      check((await px(15, 540, 2)).r > 240, 'sem moldura volta ao normal');
+      await B(`B.frame().items.length = 0; const n = window.__board.M.makeNote(700, 100, '#ffffff'); B.items().push(n); B.select([n.id]); B.setItemMold('gold'); true`);
+      await repaint();
+      await B(`B.clearSel(); true`); await repaint();
+      await shot('board-moldura-item');
+      const im = await px(694, 200, 1);
+      check(im.r > im.b + 50, `moldura dourada em torno do item selecionado (${Math.round(im.r)},${Math.round(im.g)},${Math.round(im.b)})`);
+      await B(`B.select([B.items()[0].id]); B.setItemMold('none'); B.clearSel(); true`); await repaint();
+      check((await px(694, 200, 1)).b > 200, 'remover moldura do item');
+      await B(`B.select([B.items()[0].id]); B.setItemMold('polaroid'); B.clearSel(); true`);
+      check(await B(`B.items()[0].mold === 'polaroid'`), 'moldura polaroid no item');
+      await B(`B.select([B.items()[0].id]); B.setItemMold('shadow'); B.clearSel(); true`); await repaint();
+      await shot('board-moldura-sombra');
+
+      // salvar e reabrir: formato, textura, moldura, pincéis e preenchimento
+      await B(`B.frame().items.length = 0; B.setFormat('stories'); B.setMold('gold'); B.setBg('kraft'); true`);
+      await B(`B.setTool('select'); true`);
+      const M0 = `window.__board.M`;
+      await B(`B.items().push(${M0}.makeStroke('oil', '#d81b60', 30, [[100, 200, 0.5], [500, 260, 0.5], [900, 200, 0.5]], { alpha: 0.8, seed: 5 }), ${M0}.makeStroke('gouache', '#1e88e5', 20, [[100, 500, 0.5], [900, 560, 0.5]], { seed: 9 }), ${M0}.makeShape('rect', 200, 800, 400, 300, { sw: 6 })); B.commit('tests'); B.fill.color = '#fb8c00'; B.fillAt(400, 950); true`);
+      const fid = await B('B.frame().id');
+      const sv2 = await js(`window.__board.B.save(false)`);
+      check(sv2 && fs.existsSync(out), 'salvou o quadro com formato, pincéis e preenchimento');
+      await js(`window.__board.B.openPath(${JSON.stringify(out)})`);
+      await until(`!!window.__board.B.doc.frames.find((f) => f.id === ${JSON.stringify(fid)})`, 8000);
+      const fr = await js(`(() => { const B = window.__board.B; const f = B.doc.frames.find((x) => x.id === ${JSON.stringify(fid)}); return { fmt: f.fmt, mold: f.mold, bg: f.bg, kinds: f.items.map((i) => i.kind || i.t), alpha: (f.items.find((i) => i.kind === 'oil') || {}).alpha, paint: f.items.filter((i) => i.paint).length, asset: f.items.filter((i) => i.paint).every((i) => String(B.doc.assets[i.asset] || '').startsWith('data:image/png')) }; })()`);
+      check(fr.fmt && fr.fmt.id === 'stories' && fr.fmt.w === 1080 && fr.fmt.h === 1920 && fr.mold === 'gold' && fr.bg === 'kraft', `formato, moldura e textura persistem no .quadro (${JSON.stringify(fr.fmt)}, ${fr.mold}, ${fr.bg})`);
+      check(fr.kinds.includes('oil') && fr.kinds.includes('gouache') && fr.alpha === 0.8 && fr.paint === 1 && fr.asset, 'traços de pincel, opacidade e preenchimento persistem no .quadro');
+      await B(`B.gotoFrame(B.doc.frames.findIndex((f) => f.id === ${JSON.stringify(fid)})); B.fit(); true`);
+      await repaint();
+      await shot('board-formato-reaberto');
+      await B(`B.setFormat('free'); B.setBg('white'); true`);
+      }
+
       // ---------- shell: menu lateral, cabeçalho e paleta Ctrl+K ----------
       if (process.env.SMOKE_PALETTE) { await js(`localStorage.setItem('app-palette', ${JSON.stringify(process.env.SMOKE_PALETTE)}); location.reload(); true`); await wait(1500); await until('!!window.__board && !!window.__board.B'); await wait(500); }
       check(await js(`['file', 'edit', 'insert', 'arrange', 'view'].every((m) => !!document.querySelector('#tabs [data-menu="' + m + '"]'))`), 'menu lateral tem Arquivo, Editar, Inserir, Organizar e Exibir');
@@ -384,6 +545,7 @@ module.exports = (win) => {
       app.exit(0);
     } catch (e) {
       console.error('FALHOU:', e.stack || e);
+      if (consoleErr.length) console.error('console:', consoleErr.slice(0, 3).join(' | '));
       try { await shot('board-erro'); } catch { /* sem captura */ }
       app.exit(1);
     }

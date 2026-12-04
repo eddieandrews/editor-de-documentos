@@ -6,7 +6,7 @@ import { initCloud, cloudCall } from '../cloud.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
 import { initShell, select as shellSelect } from '../shell/shell.js';
 import { initClaudeSlides } from '../claude/slides.js';
-import { menu, openMenu, closeMenu, dialog, alertBox, esc, dialogOpen } from '../menu.js';
+import { menu, openMenu, closeMenu, menuOpenFor, dialog, alertBox, esc, dialogOpen } from '../menu.js';
 import {
   THEMES, LAYOUTS, SIZES, SHAPES, TRANSITIONS, ANIMATIONS, ANIM_KIND, animName, themeOf, themeById, uid, newDeck, newSlide,
   layoutElements, applyTheme, textEl, shapePath, plainText, clone, migrateAnims, hasAnims,
@@ -753,6 +753,8 @@ function colorMenu(anchor, onPick, noneLabel) {
   });
 }
 let fontList = null;
+// a lista de fontes do sistema pode demorar (registro do Windows): carrega em segundo plano e o menu abre na hora
+const fontsLoading = new Promise((res) => setTimeout(res, 300)).then(() => window.api.listFonts()).then((r) => { fontList = Array.isArray(r) ? r : [...new Set([...(r?.system || []), ...(r?.cloud || []).map((f) => f.family)])].sort((x, y) => x.localeCompare(y, 'pt-BR')); }).catch(() => { fontList = FONTS_DEFAULT; });
 const FONTS_DEFAULT = ['Aptos', 'Aptos Display', 'Calibri', 'Calibri Light', 'Arial', 'Segoe UI', 'Times New Roman', 'Georgia', 'Century Gothic', 'Trebuchet MS', 'Verdana', 'Tahoma', 'Consolas', 'Tw Cen MT', 'Cambria'];
 let lastFont = '#c00000'; let lastFill = '#156082';
 const SYMBOLS = ['★', '☆', '✓', '✔', '✗', '✘', '➜', '➔', '⇨', '←', '↑', '↓', '♥', '☺', '☀', '☁', '☂', '❄', '✉', '☎', '⚑', '⚠', '⚙', '♪', '✈', '⌛', '✿', '♛', '⚡', '∞', '✚', '●', '■', '▲', '◆', '①', '②', '③', '④', '⑤', '€', '©', '°', '±', '×', '÷', '≈', '≠', '≤', '≥', 'π', 'Σ', 'Ω', 'α', 'β', 'λ', 'μ'];
@@ -811,11 +813,14 @@ const menus = {
   ]),
   newSlide: (a) => layoutGallery(a, (l) => addSlide(l)),
   layout: (a) => layoutGallery(a, setLayout),
-  font: async (a) => {
-    fontList ||= await window.api.listFonts().then((r) => (Array.isArray(r) ? r : [...new Set([...(r?.system || []), ...(r?.cloud || []).map((f) => f.family)])].sort((a, b) => a.localeCompare(b, 'pt-BR')))).catch(() => FONTS_DEFAULT);
-    const t = themeOf(deck);
-    const item = (f) => ({ label: f, style: `font-family:"${f}"`, run: () => setFont(f) });
-    menu(a, [{ head: 'Fontes do Tema' }, { label: t.fontTitle, sub: 'Títulos', style: `font-family:"${t.fontTitle}"`, run: () => setFont(t.fontTitle) }, { label: t.fontBody, sub: 'Corpo', style: `font-family:"${t.fontBody}"`, run: () => setFont(t.fontBody) }, '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(item)]);
+  font: (a) => {
+    const render = () => {
+      const t = themeOf(deck);
+      const item = (f) => ({ label: f, style: `font-family:"${f}"`, run: () => setFont(f) });
+      menu(a, [{ head: 'Fontes do Tema' }, { label: t.fontTitle, sub: 'Títulos', style: `font-family:"${t.fontTitle}"`, run: () => setFont(t.fontTitle) }, { label: t.fontBody, sub: 'Corpo', style: `font-family:"${t.fontBody}"`, run: () => setFont(t.fontBody) }, '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(item)]);
+    };
+    render();
+    if (!fontList) fontsLoading.then(() => { if (menuOpenFor(a)) render(); });
   },
   size: (a) => menu(a, FONT_SIZES.map((s) => ({ label: String(s).replace('.', ','), run: () => setFontSize(s) }))),
   case: (a) => menu(a, [
@@ -1222,7 +1227,7 @@ function setView(v) {
   $('stage').hidden = sorter;
   $('thumbs').hidden = sorter;
   $('notesWrap').hidden = sorter || !$('showNotes').checked;
-  if (sorter) { renderSorter(); focusArea = 'thumbs'; } else { stage.render(); focusArea = 'stage'; }
+  if (sorter) { renderSorter(); focusArea = 'thumbs'; $('sorter').tabIndex = -1; $('sorter').focus({ preventScroll: true }); } else { stage.render(); focusArea = 'stage'; $('stage').focus({ preventScroll: true }); }
   syncUI();
 }
 
@@ -1238,7 +1243,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act], [data-menu]');
   if (!b || b.closest('.dialog') || b.closest('.menu') || b.closest('#bsContent') || b.closest('.cl-panel')) return;
   if (b.closest('#backstage') && !b.dataset.act) return;
-  if (b.dataset.menu && menus[b.dataset.menu]) { menus[b.dataset.menu](b); return; }
+  if (b.dataset.menu && menus[b.dataset.menu]) { if (menuOpenFor(b)) { closeMenu(); return; } menus[b.dataset.menu](b); return; }
   const fn = actions[b.dataset.act];
   if (fn) { closeMenu(); if (b.closest('#backstage') && b.dataset.act !== 'closeBackstage') closeBackstage(); fn(); }
 });
@@ -1266,12 +1271,13 @@ $('zoom').addEventListener('input', () => { stage.setZoom(+$('zoom').value / 100
 for (const g of ['themeGallery', 'transGallery', 'animGallery']) { const el = $(g); const fade = () => { el.classList.toggle('fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2); el.classList.toggle('fade-l', el.scrollLeft > 2); }; el.addEventListener('scroll', fade, { passive: true }); new ResizeObserver(fade).observe(el); new MutationObserver(fade).observe(el, { childList: true }); }
 for (const g of ['themeGallery', 'transGallery', 'animGallery', 'styleGallery']) $(g).addEventListener('wheel', (e) => { if (e.deltaY && !e.shiftKey && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) { e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY; } }, { passive: false });
 $('stage').addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); stage.setZoom(stage.zoom + (e.deltaY < 0 ? 0.1 : -0.1)); syncUI(); }, { passive: false });
-$('doctitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { updateTitle(); e.target.blur(); } });
-$('doctitle').addEventListener('blur', () => {
+$('doctitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); commitTitle(); $('stage').focus({ preventScroll: true }); } else if (e.key === 'Escape') { e.target.textContent = S.name; e.target.blur(); $('stage').focus({ preventScroll: true }); } });
+function commitTitle() {
   const t = $('doctitle').textContent.replace(/\s+/g, ' ').trim();
   if (!S.path && t && t !== S.name) { S.name = t.slice(0, 120); markDirty(); }
   updateTitle();
-});
+}
+$('doctitle').addEventListener('blur', commitTitle);
 // anotações: uma entrada de desfazer por edição
 let notesSnap = null;
 $('notes').addEventListener('focus', () => { notesSnap = snap(); });

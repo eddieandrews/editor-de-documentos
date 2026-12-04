@@ -14,7 +14,7 @@ module.exports = (win) => {
   const until = async (code, ms = 20000) => { for (let t = 0; t < ms; t += 150) { try { if (await js(code)) return true; } catch { /* carregando */ } await wait(150); } return false; };
   const shotDir = process.env.SHOTS || path.join(os.tmpdir(), 'pdf-shots');
   fs.mkdirSync(shotDir, { recursive: true });
-  const shot = async (name) => { const f = path.join(shotDir, `organize-${name}.png`); fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log('captura:', f); };
+  const shot = async (name) => { const f = path.join(shotDir, `organize-${name}.png`); try { fs.writeFileSync(f, (await win.webContents.capturePage()).toPNG()); console.log("captura:", f); } catch (e) { console.log("captura indisponível:", e.message); } };
   const consoleErr = [];
   win.webContents.on('console-message', (_e, level, msg) => { if (level >= 3) consoleErr.push(msg); });
   const mouse = (type, x, y, extra = {}) => win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, ...extra });
@@ -153,7 +153,7 @@ module.exports = (win) => {
       // zoom da grade
       await js('(() => { const z = document.querySelector(".pdf-org-zoom input"); z.value = 120; z.dispatchEvent(new Event("input")); return true; })()');
       await wait(500);
-      const zw = await js('[...document.querySelectorAll(".pdf-org-frame")].map((f) => Math.round(f.getBoundingClientRect().width))');
+      const zw = await js('[...document.querySelectorAll(".pdf-org-frame")].map((f) => parseInt(f.style.width, 10))');
       check(Math.max(...zw) <= 125, 'zoom reduz as miniaturas ' + JSON.stringify(zw));
       await js('(() => { const z = document.querySelector(".pdf-org-zoom input"); z.value = 190; z.dispatchEvent(new Event("input")); return true; })()');
       await wait(400);

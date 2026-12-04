@@ -260,7 +260,7 @@ export function renderStudy(container, opts = {}) {
   function onKey(e) {
     if (S.destroyed || S.tab !== 'review' || !root.isConnected) return;
     const t = e.target; if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return;
-    if (document.querySelector('.rd')) return; // leitor aberto por cima
+    if (document.querySelector('.rd[data-tool]')) return; // leitor aberto por cima
     const R = S.review; if (!R) return;
     if (!R.shown && (e.key === ' ' || e.key === 'Enter') && R.queue[R.i]) { e.preventDefault(); R.shown = true; paint(true); }
     else if (R.shown && /^[1-4]$/.test(e.key)) { e.preventDefault(); grade(+e.key); }

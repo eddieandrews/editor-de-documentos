@@ -20,7 +20,7 @@ export function installStage(B, { stage, cv, textLayer }) {
   // ---------- vista ----------
   B.view = () => {
     const f = B.frame();
-    return (B.views[f.id] ||= f.items.length ? fitView(f, B.W, B.H, 70, 1) : { x: -B.W / 2, y: -B.H / 2, z: 1 });
+    return (B.views[f.id] ||= f.items.length || f.fmt ? fitView(f, B.W, B.H, 70, 1) : { x: -B.W / 2, y: -B.H / 2, z: 1 });
   };
   const toWorld = (sx, sy) => { const v = B.view(); return [v.x + sx / v.z, v.y + sy / v.z]; };
   const toScreen = (x, y) => { const v = B.view(); return [(x - v.x) * v.z, (y - v.y) * v.z]; };
@@ -236,7 +236,7 @@ export function installStage(B, { stage, cv, textLayer }) {
     let c = 'default';
     const t = B.tool;
     if (space || t === 'hand') c = drag?.type === 'pan' ? 'grabbing' : 'grab';
-    else if (['pen', 'marker', 'hl', 'shape', 'connector', 'lasso'].includes(t)) c = 'crosshair';
+    else if (['pen', 'marker', 'hl', 'gouache', 'oil', 'pencil', 'fill', 'shape', 'connector', 'lasso'].includes(t)) c = 'crosshair';
     else if (t === 'eraser' || t === 'laser') c = 'none';
     else if (t === 'text') c = 'text';
     else if (t === 'note') c = 'copy';
@@ -353,7 +353,7 @@ export function installStage(B, { stage, cv, textLayer }) {
 
   // ---------- ferramentas ----------
   const TOOLS = {};
-  const startedPens = ['pen', 'marker', 'hl'];
+  const startedPens = ['pen', 'marker', 'hl', 'gouache', 'oil', 'pencil'];
 
   // selecionar
   TOOLS.select = {
@@ -479,6 +479,8 @@ export function installStage(B, { stage, cv, textLayer }) {
       down(sx, sy, wx, wy, e) {
         const p = penFor(t);
         const live = { id: 'live', t: 'stroke', kind: t, color: p.color, sw: p.sw, x: 0, y: 0, w: 1, h: 1, r: 0, pts: [[wx, wy, pressure(e)]] };
+        if (p.alpha != null && p.alpha < 1 && t !== 'hl') live.alpha = p.alpha;
+        if (['gouache', 'oil', 'pencil'].includes(t)) live.seed = 1 + Math.floor(Math.random() * 1e6);
         B.live = [live];
         drag = { tool: t, type: 'draw', live };
       },
@@ -495,8 +497,9 @@ export function installStage(B, { stage, cv, textLayer }) {
         let pts = d.live.pts;
         if (pts.length === 1) pts = [pts[0], [pts[0][0] + 0.01, pts[0][1] + 0.01, pts[0][2]]];
         pts = M.simplify(pts, 0.35 / z);
-        const s = M.makeStroke(t, d.live.color, d.live.sw, pts);
+        const s = M.makeStroke(t, d.live.color, d.live.sw, pts, { ...(d.live.alpha != null ? { alpha: d.live.alpha } : {}), ...(d.live.seed ? { seed: d.live.seed } : {}) });
         B.frame().items.push(s);
+        B.rememberColor?.(d.live.color);
         B.commit('Desenhar');
       },
     };
@@ -509,7 +512,7 @@ export function installStage(B, { stage, cv, textLayer }) {
       const tol = 4 / z;
       for (let i = f.items.length - 1; i >= 0; i--) {
         const it = f.items[i];
-        if (it.lock || drag.gone.has(it.id)) continue;
+        if ((it.lock && !it.paint) || drag.gone.has(it.id)) continue;
         if (M.hit(it, wx, wy, tol, f)) { drag.gone.add(it.id); M.removeItems(f, [it.id]); drag.n++; B.sel.delete(it.id); return; }
       }
       return;
@@ -525,7 +528,7 @@ export function installStage(B, { stage, cv, textLayer }) {
       if (!wpts.some((p) => Math.hypot(p[0] - wx, p[1] - wy) <= R + it.sw / 2)) { out.push(it); continue; }
       changed = true;
       let run = [];
-      const flush = () => { if (run.length >= 2) { const s = M.makeStroke(it.kind, it.color, it.sw, run); if (it.g) s.g = it.g; out.push(s); } run = []; };
+      const flush = () => { if (run.length >= 2) { const s = M.makeStroke(it.kind, it.color, it.sw, run, { ...(it.alpha != null ? { alpha: it.alpha } : {}), ...(it.seed ? { seed: it.seed } : {}) }); if (it.g) s.g = it.g; out.push(s); } run = []; };
       for (const p of wpts) { if (Math.hypot(p[0] - wx, p[1] - wy) <= R + it.sw / 2) flush(); else run.push(p); }
       flush();
     }
@@ -544,6 +547,15 @@ export function installStage(B, { stage, cv, textLayer }) {
     move(sx, sy, wx, wy) { eraseAt(wx, wy); },
     up(d) { if (d.n) { B.emit('sel'); B.commit('Apagar'); } },
   };
+
+  // balde de tinta: clique numa área fechada para preenchê-la
+  TOOLS.fill = {
+    down() { drag = { tool: 'fill', type: 'fill' }; },
+    move() {},
+    up(d, sx, sy, wx, wy, e, cancel) { if (!cancel) B.fillAt(wx, wy); },
+  };
+  // pelo teclado: preenche no ponto sob o ponteiro (ou no centro da vista)
+  B.fillHere = () => (hover ? B.fillAt(...toWorld(hover.x, hover.y)) : B.fillAt(...B.viewCenter()));
 
   // laser
   const laserPoint = (wx, wy, newTrail) => {

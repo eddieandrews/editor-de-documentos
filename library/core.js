@@ -15,7 +15,7 @@ const pdfmeta = require('./pdfmeta');
 const ids = require('../src/library-core/identifiers');
 const { makeCiteKey, validCiteKey } = require('../src/library-core/citekey');
 
-const DEFAULT_SETTINGS = { defaultStyle: 'abnt', defaultLocale: 'pt-BR', backups: 10, renameFiles: true, autoEnrich: true, watchFolders: [] };
+const DEFAULT_SETTINGS = { defaultStyle: 'abnt', defaultLocale: 'pt-BR', backups: 10, renameFiles: true, autoEnrich: true, watchFolders: [], goals: { weeklyMinutes: 0, yearlyItems: 0 } };
 const DOC_KINDS = { docx: 'docx', doc: 'docx', tex: 'tex', pptx: 'pptx', ppsx: 'pptx', xlsx: 'xlsx', xlsm: 'xlsx', csv: 'xlsx', quadro: 'quadro', pdf: 'pdf' };
 const REF_EXT = /\.(bib|bibtex|ris|json|enw|xml)$/i;
 
@@ -150,6 +150,7 @@ class Library extends EventEmitter {
     const old = this._need(a.id);
     const patch = { ...(a.patch || {}) };
     delete patch.id; delete patch.addedAt;
+    if (patch.readStatus === 'lido' && old.readStatus !== 'lido' && !patch.finishedAt) patch.finishedAt = Date.now();
     const merged = model.normalizeItem({ ...old, ...patch, ext: { ...(old.ext || {}), ...(patch.ext || {}) }, id: old.id, addedAt: old.addedAt, modifiedAt: Date.now() });
     merged.id = old.id;
     if (!merged.citeKey || !validCiteKey(merged.citeKey)) merged.citeKey = old.citeKey;
@@ -271,7 +272,13 @@ class Library extends EventEmitter {
     if (a.pages != null) p.pages = Number(a.pages) || 0;
     if (a.addMinutes) p.minutes = Math.round((p.minutes + Number(a.addMinutes)) * 100) / 100;
     p.lastOpened = Date.now();
-    if (p.pages && p.page >= p.pages && it.readStatus !== 'lido') it.readStatus = 'lido';
+    if (a.addMinutes || a.page != null) {
+      const log = (this.data.meta.readingLog = this.data.meta.readingLog || {});
+      const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      log[day] = Math.round(((log[day] || 0) + (Number(a.addMinutes) || 0)) * 100) / 100;
+      const keys = Object.keys(log).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete log[k];
+    }
+    if (p.pages && p.page >= p.pages && it.readStatus !== 'lido') { it.readStatus = 'lido'; it.finishedAt = Date.now(); }
     else if (p.page > 1 && it.readStatus === 'não lido') it.readStatus = 'lendo';
     this._commit('items', [it.id], { progress: true });
     return p;
@@ -678,7 +685,7 @@ class Library extends EventEmitter {
   stats() {
     this._sync();
     const live = this.data.items.filter((i) => !i.deletedAt);
-    return { items: live.length, trash: this.data.items.length - live.length, collections: this.data.collections.length, projects: this.data.projects.length, annotations: live.reduce((n, i) => n + i.annotations.length, 0), withFile: live.filter((i) => i.files.length).length, unread: live.filter((i) => i.readStatus === 'não lido').length, rev: this.data.rev };
+    return { items: live.length, trash: this.data.items.length - live.length, collections: this.data.collections.length, projects: this.data.projects.length, annotations: live.reduce((n, i) => n + i.annotations.length, 0), withFile: live.filter((i) => i.files.length).length, unread: live.filter((i) => i.readStatus === 'não lido').length, readingLog: { ...(this.data.meta.readingLog || {}) }, finished: live.filter((i) => i.readStatus === 'lido').map((i) => i.finishedAt || i.modifiedAt || 0), rev: this.data.rev };
   }
   backups() { return this.store.backups().map((f) => ({ file: f, name: path.basename(f), mtime: fs.statSync(f).mtimeMs })); }
   restoreBackup(a = {}) {

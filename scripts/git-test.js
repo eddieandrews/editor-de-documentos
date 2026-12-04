@@ -51,7 +51,7 @@ const P = require('../latex/project');
   check(fs.readFileSync(path.join(a, 'main.tex'), 'utf8').includes('Autor A') && !fs.readFileSync(path.join(a, 'main.tex'), 'utf8').includes('<<<<<<<'), 'conflito deixou o arquivo bagunçado');
   let pushErr = null;
   try { await G.push(a, 'tentativa'); } catch (e) { pushErr = e.message; }
-  check(pushErr && /Puxar do GitHub/.test(pushErr), `envio rejeitado sem explicação: ${pushErr}`);
+  check(pushErr && /Receber atualizações/.test(pushErr), `envio rejeitado sem explicação: ${pushErr}`);
 
   // histórico, diferença e restauração
   const h = await G.history(a, 'main.tex');
@@ -81,6 +81,10 @@ const P = require('../latex/project');
   s = await G.status(c);
   check(s.ahead === 0 && s.changes.length === 0, `envio após vincular: ${JSON.stringify(s)}`);
   check(G.friendly('fatal: unable to access ... Could not resolve host: github.com').includes('internet'), 'mensagem amigável de rede');
+  check(/Git .*não foi encontrado/.test(G.friendly('spawn git ENOENT')), 'mensagem amigável: sem git');
+  check(/não está conectado/.test(G.friendly('To get started with GitHub CLI, please run:  gh auth login')), 'mensagem amigável: sem login');
+  check(/mesmas linhas/.test(G.friendly('CONFLICT (content): Merge conflict in main.tex')), 'mensagem amigável: conflito');
+  check(/Puxar|Receber/.test(G.friendly('! [rejected] main -> main (fetch first)')), 'mensagem amigável: envio rejeitado');
 
   fs.rmSync(base, { recursive: true, force: true });
   if (errors.length) { console.error('FALHOU:\n - ' + errors.join('\n - ')); process.exit(1); }

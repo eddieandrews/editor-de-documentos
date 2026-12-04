@@ -6,6 +6,12 @@ const path = require('path');
 const ExcelJS = require('exceljs');
 const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
+const { readDrawings, placeItems, injectDrawings } = require('./drawings');
+const pxAt = (px, size) => { let i = 0; let acc = 0; for (; i < 20000; i++) { const w = size(i); if (acc + w > px) return i + (w ? (px - acc) / w : 0); acc += w; } return i; };
+const ATPX = {
+  col: (s, px) => pxAt(px, (c) => (s.hiddenCols?.includes(c) ? 0 : s.cols?.[c] ?? s.defW ?? 72)),
+  row: (s, px) => pxAt(px, (r) => (s.hiddenRows?.includes(r) ? 0 : s.rows?.[r] ?? s.defH ?? 20)),
+};
 
 const XLSX = [{ name: 'Pasta de Trabalho do Excel', extensions: ['xlsx', 'xlsm'] }, { name: 'CSV (separado por vírgulas ou ponto e vírgula)', extensions: ['csv', 'txt'] }];
 const META = '_editor_meta'; // planilha oculta com o que o .xlsx não guarda (gráficos, regras completas)
@@ -30,6 +36,38 @@ const argb = (hex) => ({ argb: `FF${String(hex).replace('#', '').toUpperCase()}`
 const toSerial = (d) => (d.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
 const colLetters = (c) => { let s = ''; c++; while (c > 0) { const r = (c - 1) % 26; s = String.fromCharCode(65 + r) + s; c = Math.floor((c - 1) / 26); } return s; };
 const splitAddr = (a) => { const m = /^([A-Z]+)(\d+)$/.exec(a); let c = 0; for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64; return { r: +m[2] - 1, c: c - 1 }; };
+
+// referência de gráfico ('Planilha 1'!$A$2:$B$5) -> { sheet, range }
+function parseSheetRef(f) {
+  const m = /^(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(String(f || '').trim().replace(/^=/, ''));
+  if (!m) return null;
+  const sheet = (m[1] ? m[1].replace(/''/g, "'") : m[2]);
+  return { sheet, range: m[5] ? `${m[3]}${m[4]}:${m[5]}${m[6]}` : `${m[3]}${m[4]}` };
+}
+// posições/tamanhos em px a partir das âncoras e vínculo dos gráficos importados com o intervalo de dados
+function attachDrawings(sheets, drawn, meta) {
+  sheets.forEach((s, idx) => {
+    const items = placeItems(s, drawn[s.name] || [], `xl${idx}_`);
+    const m = meta?.sheets?.[s.name];
+    const fromMeta = m?.charts?.length ? m.charts : null;
+    const keep = fromMeta ? [...items.filter((i) => i.kind === 'image'), ...fromMeta.filter((c) => c.kind !== 'image')] : items;
+    for (const def of keep) {
+      if (def.kind !== 'chart' || def.range !== undefined) continue;
+      const refs = def.series.flatMap((x) => [x.nameRef, x.cat?.f, x.val?.f]).filter(Boolean).map(parseSheetRef);
+      def.range = '';
+      if (!refs.length || refs.some((r) => !r)) continue;
+      const names = new Set(refs.map((r) => r.sheet.toLowerCase()));
+      const di = sheets.findIndex((x) => x.name.toLowerCase() === [...names][0]);
+      if (names.size !== 1 || di < 0) continue;
+      let r1 = 1e9; let c1 = 1e9; let r2 = -1; let c2 = -1;
+      for (const r of refs) for (const a of r.range.split(':')) { const q = splitAddr(a); r1 = Math.min(r1, q.r); c1 = Math.min(c1, q.c); r2 = Math.max(r2, q.r); c2 = Math.max(c2, q.c); }
+      def.range = `${colLetters(c1)}${r1 + 1}:${colLetters(c2)}${r2 + 1}`;
+      def.seriesRange = def.range;
+      if (di !== idx) def.sheet = di;
+    }
+    s.charts = keep;
+  });
+}
 
 // ---------- ler ----------
 let DEF = { font: 'Aptos Narrow', size: 11 };
@@ -215,6 +253,8 @@ async function readXlsxBasic(buf) {
   const text = (el) => (el ? all(el, 't').map((t) => t.textContent).join('') : '');
   const attrR = (el, n) => el.getAttribute(n) || el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', n.split(':').pop()) || el.getAttribute(`r:${n.split(':').pop()}`);
   const shared = all(await parse('xl/sharedStrings.xml'), 'si').map((si) => kids(si, 't').length ? kids(si, 't').map((t) => t.textContent).join('') : text(si));
+  const extras = await readExtras(buf);
+  THEME = extras.theme; DEF = extras.def;
   const wbx = await parse('xl/workbook.xml');
   if (!wbx) throw new Error('Este arquivo não é uma planilha do Excel (.xlsx).');
   const rels = {};
@@ -226,7 +266,7 @@ async function readXlsxBasic(buf) {
   const stx = await parse('xl/styles.xml');
   const customFmt = {};
   for (const n of all(stx, 'numFmt')) customFmt[n.getAttribute('numFmtId')] = n.getAttribute('formatCode');
-  const rgb = (el) => { const a = el && el.getAttribute('rgb'); return a ? `#${a.slice(-6).toLowerCase()}` : undefined; };
+  const rgb = (el) => { const a = el && el.getAttribute('rgb'); if (a) return `#${a.slice(-6).toLowerCase()}`; const th = el && el.getAttribute('theme'); return th !== null && th !== undefined && th !== '' ? readColor({ theme: +th, tint: +(el.getAttribute('tint') || 0) }) : undefined; };
   const fontsEl = all(stx, 'fonts')[0]; const fillsEl = all(stx, 'fills')[0]; const xfsEl = all(stx, 'cellXfs')[0];
   const fonts = kids(fontsEl, 'font').map((f) => ({ b: kids(f, 'b').length > 0 && kids(f, 'b')[0].getAttribute('val') !== '0', i: kids(f, 'i').length > 0, u: kids(f, 'u').length > 0, s: kids(f, 'strike').length > 0, color: rgb(kids(f, 'color')[0]), size: +(kids(f, 'sz')[0]?.getAttribute('val') || 0), name: kids(f, 'name')[0]?.getAttribute('val') }));
   const fills = kids(fillsEl, 'fill').map((f) => { const p = kids(f, 'patternFill')[0]; return p && p.getAttribute('patternType') === 'solid' ? rgb(kids(p, 'fgColor')[0]) : undefined; });
@@ -235,7 +275,7 @@ async function readXlsxBasic(buf) {
     const fid = xf.getAttribute('numFmtId'); const code = customFmt[fid] || BUILTIN_FMT[fid];
     if (code && code !== 'General') st.fmt = code;
     const f = fonts[+xf.getAttribute('fontId')];
-    if (f) { if (f.b) st.b = true; if (f.i) st.i = true; if (f.u) st.u = true; if (f.s) st.s = true; if (f.color && f.color !== '#000000') st.color = f.color; if (f.size && f.size !== 11) st.size = f.size; }
+    if (f) { if (f.b) st.b = true; if (f.i) st.i = true; if (f.u) st.u = true; if (f.s) st.s = true; if (f.color && f.color !== '#000000') st.color = f.color; if (f.size && f.size !== DEF.size) st.size = f.size; if (f.name && f.name !== DEF.font) st.font = f.name; }
     const fill = fills[+xf.getAttribute('fillId')]; if (fill) st.fill = fill;
     const al = kids(xf, 'alignment')[0];
     if (al) { if (['left', 'center', 'right'].includes(al.getAttribute('horizontal'))) st.h = al.getAttribute('horizontal'); if (/^(1|true)$/.test(al.getAttribute('wrapText') || '')) st.wrap = true; }
@@ -285,10 +325,16 @@ async function readXlsxBasic(buf) {
     s.merges = all(doc, 'mergeCell').map((m) => m.getAttribute('ref')).filter(Boolean);
     const pane = all(doc, 'pane')[0];
     if (pane && /frozen/.test(pane.getAttribute('state') || '')) s.freeze = { r: +(pane.getAttribute('ySplit') || 0), c: +(pane.getAttribute('xSplit') || 0) };
+    for (const h of all(doc, 'hyperlink')) {
+      const loc = h.getAttribute('location'); const ref = (h.getAttribute('ref') || '').split(':')[0];
+      if (loc && ref) { const c = (s.cells[ref] ||= {}); c.s = { ...(c.s || {}), link: `#${loc}`, color: '#0563c1', u: true }; }
+    }
     sheets.push(s);
   }
   if (!sheets.length) throw new Error('O arquivo não tem planilhas.');
-  return { model: { sheets, active: 0, names: [], defaults: { font: 'Calibri', size: 11 } }, warnings: [] };
+  const dr = await readDrawings(buf, extras.theme).catch(() => ({ out: {}, warnings: [] }));
+  attachDrawings(sheets, dr.out, null);
+  return { model: { sheets, active: 0, names: [], defaults: { font: DEF.font, size: DEF.size } }, warnings: dr.warnings };
 }
 
 async function readXlsxFull(buf) {
@@ -325,7 +371,9 @@ async function readXlsxFull(buf) {
         if (rich && rich.some((x) => x.font && (x.font.color || x.font.bold || x.font.italic || x.font.underline))) {
           (s.cells[cell.address] ||= {}).rt = rich.map((x) => { const f = x.font || {}; const run = { t: x.text }; const c = readColor(f.color); if (c && c !== '#000000') run.color = c; if (f.bold) run.b = true; if (f.italic) run.i = true; if (f.underline) run.u = true; if (f.strike) run.s = true; if (f.size && f.size !== DEF.size) run.size = f.size; if (f.name && f.name !== DEF.font) run.font = f.name; return run; });
         }
-        if (st) (s.cells[cell.address] ||= {}).s = { ...(s.cells[cell.address]?.s || {}), ...st };
+        const note = cell.note && (typeof cell.note === 'string' ? cell.note : (cell.note.texts || []).map((x) => x.text).join(''));
+        if (note) { const ss = (s.cells[cell.address] ||= {}); ss.s = { ...(ss.s || {}), ...(st || {}), note: String(note).split(String.fromCharCode(13)).join('') }; }
+        else if (st) (s.cells[cell.address] ||= {}).s = { ...(s.cells[cell.address]?.s || {}), ...st };
       });
     });
     (ws.columns || []).forEach((col, i) => {
@@ -371,8 +419,11 @@ async function readXlsxFull(buf) {
     }
     // validação de dados (listas)
     const lists = new Map();
+    const rangeLists = [];
+    s._rangeLists = rangeLists;
     for (const [a, dv] of Object.entries(ws.dataValidations?.model || {})) {
-      if (dv.type !== 'list' || !dv.formulae?.[0] || !/^"/.test(dv.formulae[0])) continue;
+      if (dv.type !== 'list' || !dv.formulae?.[0]) continue;
+      if (!/^"/.test(dv.formulae[0])) { rangeLists.push([a, dv.formulae[0]]); continue; }
       const list = dv.formulae[0].replace(/^"|"$/g, '').split(',');
       for (const ref of a.split(' ')) lists.set(ref, list);
     }
@@ -391,7 +442,6 @@ async function readXlsxFull(buf) {
       const m = meta.sheets?.[s.name];
       if (!m) continue;
       if (m.cf) s.cf = m.cf;
-      if (m.charts) s.charts = m.charts;
       if (m.filter) s.filter = m.filter;
       if (m.validation) s.validation = m.validation;
     }
@@ -403,8 +453,22 @@ async function readXlsxFull(buf) {
       names.push({ name: d.name, ref: d.ranges[0] });
     }
   } catch { /* sem nomes */ }
-  const charts = wb.model?.media?.length && !meta ? 1 : 0;
-  if (charts) warnings.push('Imagens e gráficos criados no Excel não são exibidos neste editor.');
+  const dr = await readDrawings(buf, extras.theme).catch(() => { warnings.push('Não foi possível ler as imagens e os gráficos desta planilha.'); return { out: {}, warnings: [] }; });
+  warnings.push(...dr.warnings);
+  attachDrawings(sheets, dr.out, meta);
+  // listas de validação que apontam para um intervalo: traz os valores das células
+  for (const s of sheets) {
+    for (const [a, f] of s._rangeLists || []) {
+      const ref = parseSheetRef(/!/.test(f) ? f : `'${s.name.replace(/'/g, "''")}'!${f}`) || parseSheetRef(`${s.name}!${f.replace(/\$/g, '')}`);
+      const src = ref && sheets.find((x) => x.name === ref.sheet);
+      const [q1, q2 = q1] = ref ? ref.range.split(':') : [];
+      if (!src) continue;
+      const p = splitAddr(q1); const q = splitAddr(q2); const list = [];
+      for (let r = p.r; r <= q.r && list.length < 500; r++) for (let c = p.c; c <= q.c; c++) { const v = src.cells[`${colLetters(c)}${r + 1}`]?.v; if (v !== undefined && v !== null && v !== '') list.push(String(v)); }
+      if (list.length) (s.validation ||= []).push(...a.split(' ').map((range) => ({ range, list })));
+    }
+    delete s._rangeLists;
+  }
   return { model: { sheets, active: 0, names, page: meta?.page, defaults: { font: DEF.font, size: DEF.size } }, warnings };
 }
 
@@ -443,6 +507,7 @@ function writeStyle(cell, st, def = { font: 'Aptos Narrow', size: 11 }) {
   if (st.s) font.strike = true;
   if (st.color) font.color = argb(st.color);
   cell.font = { name: def.font, size: def.size, ...font };
+  if (st.note) cell.note = String(st.note);
   if (st.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: argb(st.fill) };
   const al = {};
   if (st.h) al.horizontal = st.h;
@@ -509,7 +574,16 @@ async function writeXlsx(model) {
       if ((b.r - a.r + 1) * (b.c - a.c + 1) > 5000) continue;
       for (let r = a.r; r <= b.r; r++) for (let c = a.c; c <= b.c; c++) ws.getCell(r + 1, c + 1).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${v.list.join(',')}"`] };
     }
-    meta.sheets[s.name] = { cf: s.cf, charts: s.charts, filter: s.filter, validation: s.validation };
+    // imagens vão como imagens de verdade no .xlsx (o Excel mostra); gráficos e formas ficam na planilha oculta
+    const colW = (c) => (s.hiddenCols?.includes(c) ? 0 : s.cols?.[c] ?? s.defW ?? 72);
+    const rowH = (r) => (s.hiddenRows?.includes(r) ? 0 : s.rows?.[r] ?? s.defH ?? 20);
+    const at = (px, size) => { let i = 0; let acc = 0; for (; i < 20000; i++) { const w = size(i); if (acc + w > px) return i + (w ? (px - acc) / w : 0); acc += w; } return i; };
+    for (const im of (s.charts || []).filter((c) => c.kind === 'image' && /^data:image\/(png|jpeg|gif);base64,/.test(c.png || ''))) {
+      const ext = /image\/(png|jpeg|gif)/.exec(im.png)[1];
+      const id = wb.addImage({ base64: im.png.replace(/^data:[^,]*,/, ''), extension: ext });
+      ws.addImage(id, { tl: { col: at(im.x, colW), row: at(im.y, rowH) }, ext: { width: im.w, height: im.h } });
+    }
+    meta.sheets[s.name] = { cf: s.cf, charts: (s.charts || []).filter((c) => c.kind !== 'image' || !/^data:image\/(png|jpeg|gif);base64,/.test(c.png || '')), filter: s.filter, validation: s.validation };
   }
   for (const n of model.names || []) { try { wb.definedNames.add(n.ref.replace(/^=/, ''), n.name); } catch { /* nome inválido */ } }
   // planilha oculta com os extras do editor (gráficos etc.), em pedaços de até 30 mil caracteres
@@ -518,7 +592,19 @@ async function writeXlsx(model) {
     const m = wb.addWorksheet(META, { state: 'veryHidden' });
     for (let i = 0; i * 30000 < json.length; i++) m.getCell(i + 1, 1).value = json.slice(i * 30000, (i + 1) * 30000);
   }
-  return wb.xlsx.writeBuffer();
+  let out = Buffer.from(await wb.xlsx.writeBuffer());
+  // a fonte padrão da pasta (primeira fonte de styles.xml) acompanha a do editor, para células sem fonte própria
+  const d = model.defaults;
+  const finish = async (b) => { try { return await injectDrawings(b, model, ATPX); } catch (e) { console.error('gráficos não gravados:', e); return b; } };
+  if (!d || !d.font) return finish(out);
+  try {
+    const z = await JSZip.loadAsync(out);
+    let st = await z.file('xl/styles.xml').async('string');
+    const esc = String(d.font).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    st = st.replace(/(<fonts[^>]*>\s*<font>)([\s\S]*?)(<\/font>)/, (m, o, body, c) => o + body.replace(/<name val="[^"]*"\/>/, `<name val="${esc}"/>`).replace(/<sz val="[^"]*"\/>/, `<sz val="${d.size || 11}"/>`) + c);
+    z.file('xl/styles.xml', st);
+    return await finish(await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+  } catch { return finish(out); }
 }
 
 module.exports = function register(ipcMain, getWin, state) {

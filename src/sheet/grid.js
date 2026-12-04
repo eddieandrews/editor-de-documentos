@@ -183,6 +183,7 @@ export function createGrid(host, book, hooks) {
         const fill = cf?.fill || st?.fill;
         if (fill) { ctx.fillStyle = fill; ctx.fillRect(colX(c), y, z(colW(c)), h); }
         if (cf?.bar) drawBar(colX(c), y, z(colW(c)), h, cf.bar);
+        if (st?.note) { const nx = colX(c) + z(colW(c)); ctx.fillStyle = '#d13438'; ctx.beginPath(); ctx.moveTo(nx - 6, y); ctx.lineTo(nx, y); ctx.lineTo(nx, y + 6); ctx.closePath(); ctx.fill(); }
       }
     }
     // linhas de grade
@@ -702,6 +703,7 @@ export function createGrid(host, book, hooks) {
     const rz = hitResize(x, y);
     host.style.cursor = rz ? (rz.axis === 'c' ? 'col-resize' : 'row-resize') : onFillHandle(x, y) ? 'crosshair' : x < HW && y > HH ? 'e-resize' : y < HH && x > HW ? 's-resize' : 'cell';
     if (filterButtonAt(x, y)) host.style.cursor = 'default';
+    if (x > HW && y > HH) { const p = cellAtPoint(x, y); const nt = book.style(p.r, p.c)?.note || ''; if (host.title !== nt) host.title = nt; } else if (host.title) host.title = '';
   });
   host.addEventListener('pointerdown', (e) => {
     if (e.target === editor) return;

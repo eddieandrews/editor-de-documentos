@@ -4,6 +4,7 @@ import { app, $, flash, markDirty } from './app.js';
 import { ICONS } from './icons.js';
 import { dialog, menu, esc } from './menu.js';
 import { openFormulaDialog } from './formula/editor.js';
+import { insertFootnote } from './footnotes.js';
 import { insertFormula, editFormulaAt, selectedFormulaPos, insertToc, refreshToc } from './docExtras.js';
 import pkg from '../package.json';
 
@@ -49,6 +50,7 @@ export function tocMenu(anchor) {
   const has = (() => { let f = false; ed().state.doc.descendants((n) => { if (n.type.name === 'toc') f = true; return !f; }); return f; })();
   menu(anchor, [
     { label: 'Inserir Sumário', icon: 'toc', sub: 'Lista os títulos (Título 1 a 3) com links para cada um.', run: () => insertToc(ed()) },
+    { label: 'Inserir Nota de Rodapé', sub: 'Nota numerada automaticamente, listada no fim do documento.', run: () => insertFootnote(ed()) },
     { label: 'Atualizar Sumário', icon: 'refresh', disabled: !has, run: () => flash(refreshToc(ed()) ? 'Sumário atualizado' : 'Não há sumário no documento') },
     { label: 'Remover Sumário', disabled: !has, run: removeToc },
   ]);

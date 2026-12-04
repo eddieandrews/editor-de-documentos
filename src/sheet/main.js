@@ -5,7 +5,7 @@ import { initShell, select as shellSelect } from '../shell/shell.js';
 import { initCloud, cloudCall } from '../cloud.js';
 import { initClaudeSheet } from '../claude/sheet.js';
 import { initClaudeRibbon } from '../claude/ribbon.js';
-import { menu, openMenu, closeMenu, dialog, alertBox, esc, dialogOpen } from '../menu.js';
+import { menu, openMenu, closeMenu, menuOpenFor, dialog, alertBox, esc, dialogOpen } from '../menu.js';
 import { Book, MAX_ROWS, MAX_COLS, DEFAULT_W, DEFAULT_H } from './book.js';
 import { createGrid } from './grid.js';
 import { createCharts, CHART_TYPES } from './charts.js';
@@ -182,12 +182,13 @@ fi.addEventListener('keydown', (e) => {
   if (acKey(e)) return;
   if (e.key === 'Enter' && !e.altKey) { e.preventDefault(); grid.commit(e.shiftKey ? 'up' : 'down'); }
   else if (e.key === 'Tab') { e.preventDefault(); grid.commit(e.shiftKey ? 'left' : 'tab'); }
-  else if (e.key === 'Escape') { e.preventDefault(); grid.cancelEdit(); }
+  else if (e.key === 'Escape') { e.preventDefault(); grid.cancelEdit(); $('grid').focus(); }
   e.stopPropagation();
 });
 $('fbCancel').onclick = () => grid.cancelEdit();
 $('fbEnter').onclick = () => grid.commit(null);
 $('nameBox').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); syncUI(); $('grid').focus(); return; }
   if (e.key !== 'Enter') return;
   e.preventDefault();
   const t = e.target.value.trim();
@@ -655,13 +656,15 @@ function colorMenu(anchor, onPick, noneLabel) {
   });
 }
 let fontList = null;
+// a lista de fontes do sistema pode demorar (registro do Windows): carrega em segundo plano e o menu abre na hora
+const fontsLoading = new Promise((res) => setTimeout(res, 300)).then(() => window.api.listFonts()).catch(() => null).then((r) => {
+  fontList = Array.isArray(r) ? r : [...(r?.cloud || []), ...(r?.system || [])].map((f) => (typeof f === 'string' ? f : f?.family || f?.name)).filter(Boolean);
+});
 const menus = {
-  font: async (a) => {
-    if (!fontList) {
-      const r = await window.api.listFonts().catch(() => null);
-      fontList = Array.isArray(r) ? r : [...(r?.cloud || []), ...(r?.system || [])].map((f) => (typeof f === 'string' ? f : f?.family || f?.name)).filter(Boolean);
-    }
-    menu(a, [{ head: 'Fontes do Tema' }, ...['Aptos Narrow', 'Aptos'].map(fontItem), '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(fontItem)]);
+  font: (a) => {
+    const render = () => menu(a, [{ head: 'Fontes do Tema' }, ...[...new Set([book.defaults.font, 'Aptos Narrow', 'Aptos'])].map(fontItem), '-', { head: 'Todas as Fontes' }, ...[...new Set([...FONTS_DEFAULT, ...(fontList || [])])].slice(0, 300).map(fontItem)]);
+    render();
+    if (!fontList) fontsLoading.then(() => { if (menuOpenFor(a)) render(); });
   },
   size: (a) => menu(a, SIZES.map((s) => ({ label: String(s), run: () => styleSel({ size: s }) }))),
   fill: (a) => colorMenu(a, (c) => { if (c) lastFill = c; $('fillBar').style.background = c || 'transparent'; styleSel({ fill: c || undefined }); }, 'Sem Preenchimento'),
@@ -804,7 +807,7 @@ const menus = {
   chartType: (a) => menu(a, Object.entries(CHART_TYPES).map(([k, l]) => ({ label: l, checked: charts.selected?.type === k, run: () => { const d = charts.selected; if (d) act(() => { d.type = k; }); } }))),
   names: (a) => menu(a, S.names.length ? S.names.map((n) => ({ label: n.name, sub: n.ref, run: () => { $('nameBox').value = n.name; $('nameBox').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } })) : [{ label: '(Nenhum nome definido)', disabled: true }]),
 };
-const fontItem = (f) => ({ label: f, style: `font-family:"${f}"`, run: () => styleSel({ font: f === 'Aptos Narrow' ? undefined : f }) });
+const fontItem = (f) => ({ label: f, style: `font-family:"${f}"`, run: () => styleSel({ font: f === book.defaults.font ? undefined : f }) });
 for (const cat of Object.keys(FN_CATS)) menus[`fn:${cat}`] = (a) => menu(a, FN_CATS[cat].map((en) => ({ label: ptName(en), sub: FN_HINTS[en] !== undefined ? `(${FN_HINTS[en]})` : '', run: () => insertFn(en) })));
 function insertFn(en) {
   const { r, c } = active();
@@ -1080,7 +1083,7 @@ function formatCellsDialog() {
       q('#fcCode').oninput = () => { fmt = q('#fcCode').value; upd(); };
       pick(cat === 0 && fmt !== 'General' ? 10 : cat);
       q('#fcH').value = st.h || ''; q('#fcV').value = st.v === undefined ? '' : st.v; q('#fcInd').value = st.indent || 0; q('#fcWrap').checked = !!st.wrap;
-      q('#fcFont').value = st.font || 'Aptos Narrow'; q('#fcSize').value = st.size || 11;
+      q('#fcFont').value = st.font || book.defaults.font; q('#fcSize').value = st.size || book.defaults.size;
       q('#fcB').checked = !!st.b; q('#fcI').checked = !!st.i; q('#fcU').checked = !!st.u; q('#fcS').checked = !!st.s;
       q('#fcColor').value = st.color || '#000000'; q('#fcFill').value = st.fill || '#ffffff'; q('#fcNoFill').checked = !st.fill;
     },
@@ -1088,7 +1091,7 @@ function formatCellsDialog() {
       const q = d.$;
       const patch = {
         fmt: fmt === 'General' ? undefined : fmt, h: q('#fcH').value || undefined, v: q('#fcV').value || undefined, indent: +q('#fcInd').value || undefined, wrap: q('#fcWrap').checked || undefined,
-        font: q('#fcFont').value === 'Aptos Narrow' ? undefined : q('#fcFont').value, size: +q('#fcSize').value === 11 ? undefined : +q('#fcSize').value,
+        font: q('#fcFont').value === book.defaults.font ? undefined : q('#fcFont').value, size: +q('#fcSize').value === book.defaults.size ? undefined : +q('#fcSize').value,
         b: q('#fcB').checked || undefined, i: q('#fcI').checked || undefined, u: q('#fcU').checked || undefined, s: q('#fcS').checked || undefined,
         color: q('#fcColor').value === '#000000' ? undefined : q('#fcColor').value, fill: q('#fcNoFill').checked ? undefined : q('#fcFill').value,
       };
@@ -1362,7 +1365,7 @@ $('sheetTabs').addEventListener('contextmenu', (e) => {
     { label: 'Mover para a Esquerda', disabled: i === 0, run: () => act(() => book.moveSheet(i, i - 1), 'book') },
     { label: 'Mover para a Direita', disabled: i === book.sheets.length - 1, run: () => act(() => book.moveSheet(i, i + 1), 'book') },
     { label: 'Cor da Guia', run: () => colorMenu(b, (c) => act(() => { book.sheets[i].tab = c; }), 'Sem Cor') },
-  ], { x: e.clientX, y: e.clientY });
+  ], { x: e.clientX, y: e.clientY, onClose: () => setTimeout(() => { if (!document.querySelector('#sheetTabs input') && !dialogOpen() && !document.querySelector('#layer .menu')) $('grid').focus(); }, 0) });
 }, true);
 function renameSheetInline(i) {
   renderTabs();
@@ -1373,8 +1376,8 @@ function renameSheetInline(i) {
   b.appendChild(inp);
   inp.focus();
   inp.select();
-  const done = (ok) => { if (ok && inp.value.trim() && inp.value !== book.sheets[i].name) act(() => book.renameSheet(i, inp.value), 'book'); else renderTabs(); };
-  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.onblur = null; renderTabs(); } });
+  const done = (ok) => { if (ok && inp.value.trim() && inp.value !== book.sheets[i].name) act(() => book.renameSheet(i, inp.value), 'book'); else renderTabs(); setTimeout(() => { if (!document.querySelector('#sheetTabs input') && (document.activeElement === document.body || !document.activeElement)) $('grid').focus(); }, 0); };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { inp.onblur = null; done(true); } if (e.key === 'Escape') { inp.onblur = null; renderTabs(); $('grid').focus(); } });
   inp.onblur = () => done(true);
 }
 function deleteSheet(i) {
@@ -1383,6 +1386,7 @@ function deleteSheet(i) {
   if (!empty && !confirm(`Excluir a planilha "${book.sheets[i].name}"? Os dados dela serão apagados.`)) return;
   act(() => book.removeSheet(i), 'book');
   grid.select(0, 0);
+  $('grid').focus();
 }
 function duplicateSheet(i) {
   act(() => {
@@ -1405,13 +1409,13 @@ function selectTab(name) {
   shellSelect(name);
 }
 document.addEventListener('mousedown', (e) => {
-  if (e.target instanceof Element && e.target.closest('#ribbon button, #titlebar button, #statusbar button, #sheetbar button, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
+  if (e.target instanceof Element && e.target.closest('#ribbon button, #titlebar button, #statusbar button, #sheetbar button, #fbar button, #fmtInput, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
 });
 document.addEventListener('click', (e) => {
   if (!(e.target instanceof Element)) return;
   const b = e.target.closest('[data-act], [data-menu]');
   if (!b || b.closest('.dialog') || b.closest('#sheetTabs')) return;
-  if (b.dataset.menu && menus[b.dataset.menu]) { menus[b.dataset.menu](b); return; }
+  if (b.dataset.menu && menus[b.dataset.menu]) { if (menuOpenFor(b)) { closeMenu(); return; } menus[b.dataset.menu](b); return; }
   const fn = actions[b.dataset.act];
   if (fn) { closeMenu(); if (grid.editing && !['insertFunction', 'undo'].includes(b.dataset.act)) grid.commit(null); fn(); if (!dialogOpen() && !/^(paste|cut|copy)$/.test(b.dataset.act)) $('grid').focus(); }
 });

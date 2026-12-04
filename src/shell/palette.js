@@ -47,7 +47,7 @@ export function createPalette({ id = 'app', collect, onText, placeholder = 'Busc
   const readRecent = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
   const pushRecent = (cid) => { try { localStorage.setItem(KEY, JSON.stringify([cid, ...readRecent().filter((x) => x !== cid)].slice(0, 8))); } catch { /* sem armazenamento */ } };
 
-  let root = null; let input; let list; let items = []; let sel = 0; let all = []; let recent = []; let opened = false;
+  let root = null; let input; let list; let items = []; let sel = 0; let all = []; let recent = []; let opened = false; let prevFocus = null; let lastBack = null;
 
   function build() {
     root = document.createElement('div');
@@ -59,7 +59,7 @@ export function createPalette({ id = 'app', collect, onText, placeholder = 'Busc
     input = root.querySelector('input');
     list = root.querySelector('.cmdk-list');
     input.addEventListener('input', () => render());
-    root.addEventListener('mousedown', (e) => { if (e.target === root) close(); else if (!e.target.closest('input')) e.preventDefault(); });
+    root.addEventListener('mousedown', (e) => { if (e.target === root) { e.preventDefault(); close(); } else if (!e.target.closest('input')) e.preventDefault(); });
     list.addEventListener('mousemove', (e) => { const b = e.target.closest('.cmdk-it'); if (b && +b.dataset.i !== sel) setSel(+b.dataset.i, false); });
     list.addEventListener('click', (e) => { const b = e.target.closest('.cmdk-it'); if (b) exec(+b.dataset.i); });
   }
@@ -113,11 +113,12 @@ export function createPalette({ id = 'app', collect, onText, placeholder = 'Busc
     const c = items[i];
     if (!c) return;
     const q = input.value.trim();
-    close();
-    if (c.text) { onText(c.text); return; }
+    close(false); // o comando cuida do foco (restaurar antes apagaria marcas pendentes como o itálico sem seleção)
+    const settle = () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || a.closest?.('.cmdk')) lastBack?.focus?.(); }, 80);
+    if (c.text) { onText(c.text); settle(); return; }
     pushRecent(c.id);
-    // espera a paleta sumir e o foco voltar antes de rodar (menus se ancoram no botão)
-    setTimeout(() => c.run(), 30);
+    // espera a paleta sumir antes de rodar (menus se ancoram no botão); depois garante que o foco não ficou no vazio
+    setTimeout(() => { c.run(); settle(); }, 30);
     void q;
   }
 
@@ -125,16 +126,22 @@ export function createPalette({ id = 'app', collect, onText, placeholder = 'Busc
     if (!root) build();
     all = collect();
     recent = readRecent();
+    prevFocus = document.activeElement;
     opened = true;
     root.hidden = false;
     input.value = '';
     render();
     input.focus();
   }
-  function close() {
+  function close(restore = true) {
     if (!opened) return;
     opened = false;
     root.hidden = true;
+    // devolve o foco a quem estava com ele (ou ao editor): Esc/clique fora não deixam o cursor no vazio
+    const back = prevFocus && prevFocus.isConnected && prevFocus !== document.body && prevFocus.getClientRects().length ? prevFocus : document.querySelector('[data-focus-home], .ProseMirror, [contenteditable=true]');
+    prevFocus = null;
+    if (restore) back?.focus?.();
+    else lastBack = back;
   }
 
   // chamada pelo shell (ouvinte de teclado em captura): devolve true se tratou a tecla
@@ -145,6 +152,7 @@ export function createPalette({ id = 'app', collect, onText, placeholder = 'Busc
     if (e.key === 'ArrowUp') { e.preventDefault(); setSel(sel - 1); return true; }
     if (e.key === 'Enter') { e.preventDefault(); exec(sel); return true; }
     if (e.key === 'Tab') { e.preventDefault(); setSel(sel + (e.shiftKey ? -1 : 1)); return true; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); close(); return true; } // o atalho que abre (LaTeX) também fecha
     return false;
   }
 

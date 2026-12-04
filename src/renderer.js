@@ -112,6 +112,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'F12') { e.preventDefault(); saveDoc(true); return; }
   if (e.key === 'F5') { e.preventDefault(); (e.shiftKey ? actions.presentHere : actions.presentStart)(); return; }
   if (e.key === 'Escape') {
+    if (dialogOpen() || document.querySelector('#layer .menu, .cmdk:not([hidden]), .lbp-modal-ov')) return; // diálogo/paleta por cima: o Esc é dele (fecha só a camada de cima)
     if (painterActive()) { stopPainter(); return; }
     if (!$('backstage').hidden) { closeBackstage(); return; }
     if (app.hfEdit) { exitHF(); return; }
@@ -248,8 +249,8 @@ setAutosave(false);
     updateTitle();
   };
   dt.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); dt.blur(); ed().commands.focus(); }
-    else if (e.key === 'Escape') { e.stopPropagation(); dt.textContent = app.name; dt.blur(); ed().commands.focus(); }
+    if (e.key === 'Enter') { e.preventDefault(); dt.blur(); ed().view.focus(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); dt.textContent = app.name; dt.blur(); ed().view.focus(); }
   });
   dt.addEventListener('blur', commit);
   dt.addEventListener('focus', () => { const r = document.createRange(); r.selectNodeContents(dt); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); });

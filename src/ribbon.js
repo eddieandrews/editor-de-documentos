@@ -312,7 +312,7 @@ export const actions = {
   galleryDown: () => { if ($('styleGallery')) $('styleGallery').scrollTop += 76; },
   // edição
   find: () => P.openNav(true),
-  navOpen: () => P.openNav(false),
+  navOpen: () => ($('navpane').hidden ? P.openNav(false) : P.closeNav()), // o mesmo botão abre e fecha
   goto: () => D.replaceDialog('goto'),
   exportDoc: () => P.openBackstage('export'),
   replace: () => D.replaceDialog('replace'),
@@ -630,7 +630,10 @@ export function initRibbon() {
   document.addEventListener('mousedown', (e) => {
     // botões da faixa não roubam o foco do texto
     if (!(e.target instanceof Element)) return;
-    if (e.target.closest('#ribbon button, #titlebar button, #statusbar button, #tabs button, .menu button') && !e.target.closest('.dialog')) e.preventDefault();
+    if (e.target.closest('#ribbon button, #titlebar button, #statusbar button, #tabs button, .menu button') && !e.target.closest('.dialog')) { e.preventDefault(); return; }
+    // clique em área vazia (cinza ao redor da folha, barras): o cursor continua no texto (antes o foco ia para o vazio e a digitação se perdia)
+    if (e.target.closest('#scroller, #titlebar, #statusbar, #ribbon, #tabs, #docarea') && !e.target.closest('#sheet, input, textarea, select, label, a, [contenteditable], .dialog, .menu, #doctitle')
+      && document.activeElement?.closest?.('.ProseMirror')) e.preventDefault();
   });
   document.addEventListener('click', (e) => {
     if (!(e.target instanceof Element)) return;
@@ -641,6 +644,7 @@ export function initRibbon() {
       menus[b.dataset.menu]?.(b);
       return;
     }
+    if (menuOpenFor(b)) { closeMenu(); return; } // botão que abre menu (ex.: Apresentar ▾): apertar de novo fecha
     const fn = actions[b.dataset.act];
     if (fn) { closeMenu(); fn(); }
   });

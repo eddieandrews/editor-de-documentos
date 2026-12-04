@@ -45,6 +45,18 @@ module.exports = (win) => {
       check(st.pages >= 1 && /Compilado/.test(st.status), `páginas ${st.pages}, status "${st.status}"`);
       await shot('l2-projeto');
 
+      // ---------- painel lateral recolhível (botão + Ctrl+B + memória) e divisória código/PDF ----------
+      const sideW = () => run(`document.getElementById('sidebar').getBoundingClientRect().width`);
+      check(await sideW() > 100, 'painel lateral deveria começar visível');
+      await run(`document.querySelector('[data-act="toggleSidebar"]').click(); true`);
+      check(await run(`document.body.classList.contains('no-side') && localStorage.getItem('latex-sidebar') === '0'`) && await sideW() === 0, 'botão não recolheu o painel lateral / não lembrou o estado');
+      await run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); true`);
+      check(await run(`!document.body.classList.contains('no-side') && localStorage.getItem('latex-sidebar') === '1'`) && await sideW() > 100, 'Ctrl+B não reabriu o painel lateral: ' + await run(`JSON.stringify({ c: document.body.className, ls: localStorage.getItem('latex-sidebar'), ov: document.querySelectorAll('.overlay').length, w: document.getElementById('sidebar').getBoundingClientRect().width })`));
+      check(await run(`!!document.querySelector('.resizer[data-resize="pdf"]')`), 'divisória código/PDF ausente');
+      const w0 = await run(`document.getElementById('pdfPane').getBoundingClientRect().width`);
+      await run(`(() => { const r = document.querySelector('.resizer[data-resize="pdf"]').getBoundingClientRect(); const x = r.left + 3, y = r.top + 100; document.querySelector('.resizer[data-resize="pdf"]').dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true })); document.dispatchEvent(new MouseEvent('mousemove', { clientX: x + 150, clientY: y, bubbles: true })); document.dispatchEvent(new MouseEvent('mouseup', { clientX: x + 150, bubbles: true })); return true; })()`);
+      check(await run(`document.getElementById('pdfPane').getBoundingClientRect().width`) < w0 - 50, 'arrastar a divisória não redimensionou o PDF');
+
       // ---------- citação resolvida pelo BibTeX (no .aux) ----------
       const aux = fs.readFileSync(path.join(root, '.saida-latex', 'main.aux'), 'latin1');
       check(/\\bibcite\{lamport1994\}/.test(aux), 'bibliografia não resolvida');
@@ -436,6 +448,55 @@ module.exports = (win) => {
         check(cardH > 20 && cardH < 90, 'cartões de modelo não ficaram compactos: ' + cardH);
         await shot('l10-cartoes');
         await run(`document.querySelector('#backstage [data-act="closeBackstage"]').click(); true`);
+      }
+
+      // ---------- Inserir tabela: grade editável, opções e código completo ----------
+      await run(`document.querySelector('#tabs [data-tab="insert"]').click(); true`);
+      await wait(200);
+      await run(`document.querySelector('.group[data-sec="insert"] [data-menu="table"]').click(); true`);
+      await wait(200);
+      await run(`[...document.querySelectorAll('.menu .mi, .menu button, .menu [role="menuitem"]')].find((b) => /Inserir Tabela\.\.\./.test(b.textContent)).click(); true`);
+      check(await until(`!!document.querySelector('.dialog #tb-grid')`, 3000), 'diálogo Inserir Tabela não abriu');
+      await run(`(() => { const set = (sel, v, ev = 'change') => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event(ev, { bubbles: true })); }; set('#tb-r', '2'); set('#tb-c', '2'); set('#tb-border', 'booktabs');
+        set('input[data-r="0"][data-c="0"]', 'Nome'); set('input[data-r="0"][data-c="1"]', 'Valor'); set('input[data-r="1"][data-c="0"]', 'A_b & 50%'); set('input[data-r="1"][data-c="1"]', '3'); set('#tb-al1', 'r'); set('#tb-cap', 'Resumo'); set('#tb-lab', 'tab:resumo'); return true; })()`);
+      check(await run(`document.querySelector('input[data-r="1"][data-c="0"]').value === 'A_b & 50%'`), 'redesenhar a grade não preservou o conteúdo');
+      await run(`[...document.querySelectorAll('.dialog .btn')].find((b) => b.textContent === 'OK').click(); true`);
+      await wait(300);
+      const tex = await run(`window.__latex.editor.text()`);
+      for (const part of ["\\begin{table}[htbp]","\\caption{Resumo}","\\label{tab:resumo}","\\begin{tabular}{lr}","\\toprule","\\textbf{Nome} & \\textbf{Valor} \\\\","\\midrule","A\\_b \\& 50\\% & 3 \\\\","\\bottomrule","\\end{tabular}","\\end{table}"]) check(tex.includes(part), `tabela inserida sem: ${part}`);
+      await shot('l11-tabela');
+
+      // ---------- painel do GitHub (gh e remoto simulados: sem rede nem contas reais) ----------
+      {
+        const { execFileSync } = require('child_process');
+        const bare = path.join(require('os').tmpdir(), 'smoke-gh-remoto-' + process.pid + '.git');
+        fs.rmSync(bare, { recursive: true, force: true });
+        execFileSync('git', ['init', '--bare', '-b', 'main', bare]);
+        await run(`document.querySelector('[data-act="ghPush"]').click(); true`);
+        check(await until(`!!document.querySelector('.dialog #gh-who')`, 15000), 'painel do GitHub não mostra "Conectado como": ' + await run(`document.querySelector('.dialog') && document.querySelector('.dialog').innerText.slice(0, 300)`));
+        check(await run(`/Conectado como mockuser/.test(document.querySelector('#gh-who').textContent)`), 'conta conectada não aparece');
+        check(await run(`document.querySelector('.dialog').getAttribute('role') === 'dialog' && !!document.querySelector('.dialog #gh-q[aria-label]')`), 'rótulos ARIA do painel');
+        check(await until(`document.querySelectorAll('#gh-repos .gh-item').length === 3`, 10000), 'lista de repositórios simulada não carregou');
+        await run(`(() => { const q = document.querySelector('#gh-q'); q.value = 'tese'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        check(await run(`document.querySelectorAll('#gh-repos .gh-item').length === 1`), 'filtro da lista de repositórios');
+        // foco preso: Tab no último controle volta ao primeiro, dentro do diálogo
+        await run(`(() => { const f = [...document.querySelectorAll('.dialog button, .dialog input')].filter(x => !x.disabled && x.getClientRects().length); f.at(-1).focus(); f.at(-1).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); return true; })()`);
+        check(await run(`!!document.activeElement.closest('.dialog')`), 'foco escapou do painel do GitHub');
+        await run(`document.querySelector('.dialog').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
+        check(await until(`!document.querySelector('.dialog #gh-who')`, 3000), 'Esc não fechou o painel do GitHub');
+        // vincula a um remoto local e usa os botões
+        await run(`window.api.call('git:link', { root: window.__latex.root, url: ${JSON.stringify(bare)} }).then(() => window.api.call('git:push', { root: window.__latex.root, message: 'inicio' }))`);
+        await run(`document.querySelector('[data-act="ghPush"]').click(); true`);
+        check(await until(`!!document.querySelector('.dialog #gh-commit')`, 15000), 'painel vinculado sem campo da mensagem');
+        check(await run(`/^Atualização feita no Editor/.test(document.querySelector('#gh-commit').value)`), 'mensagem não vem preenchida');
+        await run(`window.__latex.editor.view.dispatch({ changes: { from: 0, insert: '% alteracao do smoke ' } }); true`);
+        await run(`document.querySelector('.dialog [data-do="send"]').click(); true`);
+        check(await until(`!!document.querySelector('.dialog .gh-msg.ok')`, 30000), 'Enviar alterações não terminou: ' + await run(`document.querySelector('.dialog #gh-msg').textContent`));
+        check(execFileSync('git', ['--git-dir', bare, 'log', '--oneline', 'main']).toString().includes('Atualização feita no Editor'), 'commit não chegou ao remoto');
+        await run(`document.querySelector('.dialog [data-do="receive"]').click(); true`);
+        check(await until(`/Pronto/.test(document.querySelector('.dialog #gh-msg').textContent) && !document.querySelector('.dialog #gh-msg').className.includes('err')`, 30000), 'Receber atualizações falhou: ' + await run(`document.querySelector('.dialog #gh-msg').textContent`));
+        await run(`document.querySelector('.dialog .x').click(); true`);
+        try { fs.rmSync(bare, { recursive: true, force: true }); } catch { /* ainda em uso */ }
       }
 
       // ---------- logo no topo do menu volta à tela inicial ----------

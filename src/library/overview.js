@@ -4,13 +4,14 @@ import { esc, ic, typeInfo, authorsShort, yearOf, venueOf, progressOf, plural, a
 import { projectCard } from './projects.js';
 import { openItem } from './actions.js';
 import { openAdd } from './addDialog.js';
+import { hydrateCovers } from './covers.js';
 
 let host = null;
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 function cover(it, size = '') {
   const t = typeInfo(it.type);
-  return `<span class="bcover ${size}" style="--tc:${t.color}"><b>${esc(initials(it))}</b><i>${yearOf(it) || ''}</i></span>`;
+  return `<span class="bcover ${size}" data-cover="${it.id}" style="--tc:${t.color}"><b>${esc(initials(it))}</b><i>${yearOf(it) || ''}</i></span>`;
 }
 
 function readingCards() {
@@ -24,7 +25,7 @@ function readingCards() {
 }
 function rcard(it, fresh) {
   const p = progressOf(it); const pr = it.readingProgress || {};
-  return `<article class="rcard" data-read="${it.id}" tabindex="0" role="button" aria-label="Continuar lendo ${esc(it.title)}">${cover(it)}<div class="rtx"><b>${esc(it.title)}</b><small>${esc([authorsShort(it), yearOf(it) || ''].filter(Boolean).join(' · '))}</small><div class="pbar thin"><i class="rd" style="width:${Math.round(p * 100)}%"></i></div><small class="rmeta">${fresh ? 'Ainda não aberto' : `${pr.pages ? `p. ${pr.page || 1} de ${pr.pages} · ` : ''}${esc(ago(pr.lastOpened))}`}</small></div><span class="rgo">${ic('lbPlay')}</span></article>`;
+  return `<article class="rcard" data-read="${it.id}" tabindex="0" role="button" aria-label="Continuar lendo ${esc(it.title)}">${cover(it)}<div class="rtx"><b>${esc(it.title)}</b><small>${esc([authorsShort(it), yearOf(it) || ''].filter(Boolean).join(' · '))}</small><div class="pbar thin"><i class="rdg" style="width:${Math.round(p * 100)}%"></i></div><small class="rmeta">${fresh ? 'Ainda não aberto' : `${pr.pages ? `p. ${pr.page || 1} de ${pr.pages} · ` : ''}${esc(ago(pr.lastOpened))}`}</small></div><span class="rgo">${ic('lbPlay')}</span></article>`;
 }
 function recentList() {
   const list = [...S.all].sort((a, b) => b.addedAt - a.addedAt).slice(0, 7);
@@ -63,11 +64,12 @@ function render() {
     ${a.length || projs.length ? `
     <div class="ov-grid">
       <section class="ov-proj"><div class="sec-h"><h2>Projetos</h2><span class="grow"></span><button class="lnk" data-ov="projects">Ver todos</button><button class="btn sm" data-ov="proj">${ic('plus')}Novo</button></div>${projs.length ? `<div class="pgrid compact">${projs.slice(0, 3).map((p) => projectCard(p)).join('')}${projs.length < 3 ? `<button class="pcard new" data-ov="proj">${ic('plus')}<b>Novo projeto</b><small>Reúna referências e documentos</small></button>` : ''}</div>` : `<div class="empty small"><p>Projetos mostram o progresso de leitura e ligam seus documentos às referências.</p><button class="btn primary" data-ov="proj">Criar o primeiro projeto</button></div>`}</section>
-      <section class="ov-read"><div class="sec-h"><h2>Continuar lendo</h2><span class="grow"></span><button class="lnk" data-ov="reading">Fila de leitura</button></div>${readingCards()}</section>
+      <section class="ov-read"><div class="sec-h"><h2>Continuar lendo</h2><span class="grow"></span><button class="lnk" data-ov="reading">Acompanhamento</button></div>${readingCards()}</section>
       <section class="ov-recent"><div class="sec-h"><h2>Adicionados recentemente</h2><span class="grow"></span><button class="lnk" data-ov="library">Ver tudo</button></div>${recentList()}</section>
       <section class="ov-stats"><div class="sec-h"><h2>Sua leitura</h2></div>${statsHtml()}</section>
     </div>` : emptyHome()}
   </div>`;
+  hydrateCovers(host);
 }
 
 export const overviewView = {

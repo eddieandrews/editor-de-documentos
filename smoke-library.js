@@ -204,6 +204,17 @@ module.exports = (win) => {
       check(await js(`!!document.querySelector('.view .st')`), 'tela Estudo usa renderStudy do leitor');
       await shot('lib-11-estudo');
       await js(`window.__lib.go('reading'); true`); await wait(400); await shot('lib-11b-leitura');
+      // Acompanhamento: estante, capas (miniatura da 1ª página), metas, projetos, status e tempo registrado
+      check(await js(`/Acompanhamento/.test(document.querySelector('#tabs [data-tab="reading"]').textContent) && !!document.querySelector('.shelf-book')`), 'Acompanhamento: estante "Continuar lendo"');
+      check(await until(`!!document.querySelector('.shelf-book .bcover.has-img')`, 15000), 'capa do PDF gerada a partir da 1ª página');
+      check(await js(`!!document.querySelector('.goals-box') && !!document.querySelector('.pp[data-open-project]')`), 'metas e andamento do projeto presentes');
+      await lib(`L.setSettings({ goals: { weeklyMinutes: 60, yearlyItems: 5 } })`); await wait(500);
+      await lib(`(async () => { const it = (await L.list({})).items.find((i) => /Aprendizado/.test(i.title)); return L.setProgress({ id: it.id, page: 3, addMinutes: 12 }); })()`); await wait(600);
+      check(await js(`/de 60 min/.test(document.querySelector('.goals-box').textContent) && /de 5 obras/.test(document.querySelector('.goals-box').textContent)`), 'metas semanal e anual exibidas');
+      check((await lib(`(await L.stats()).readingLog`)) && Object.values(await lib(`(await L.stats()).readingLog`)).some((m) => m >= 12), 'tempo de leitura registrado por dia');
+      await click('.rcard.wide [data-rstat="lido"]'); await wait(500);
+      check(await lib(`(await L.stats()).finished.length`) >= 1, 'marcar como lido registra a data de conclusão');
+      await shot('lib-11c-acompanhamento');
 
       // ---- Arquivo (gaveta) e paleta de comandos ----
       await js(`window.__lib.openArquivo('local'); true`);

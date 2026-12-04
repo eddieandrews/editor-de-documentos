@@ -62,8 +62,8 @@
       <div class="group" data-name="Estilo e fonte">
         <div class="gbody">
           <button class="stylepick" id="stylePick" data-menu="styles" title="Estilo do parágrafo"><span id="stylePickLabel">Normal</span><i data-icon="chevron"></i></button>
-          <div class="combo" style="width:120px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1"><i data-icon="chevron"></i></button></div>
-          <div class="combo" style="width:50px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1"><i data-icon="chevron"></i></button></div>
+          <div class="combo" style="width:120px"><input id="fontInput" spellcheck="false" title="Fonte"><button class="dd" data-menu="font" tabindex="-1" title="Lista de fontes"><i data-icon="chevron"></i></button></div>
+          <div class="combo" style="width:50px"><input id="sizeInput" spellcheck="false" title="Tamanho da Fonte"><button class="dd" data-menu="size" tabindex="-1" title="Lista de tamanhos"><i data-icon="chevron"></i></button></div>
           <button class="sm" data-act="grow" title="Aumentar Tamanho da Fonte (Ctrl+Shift+>)"><i data-icon="grow"></i></button>
           <button class="sm" data-act="shrink" title="Diminuir Tamanho da Fonte (Ctrl+Shift+<)"><i data-icon="shrink"></i></button>
         </div>
@@ -76,20 +76,20 @@
           <button class="sm txt" data-act="underline" title="Sublinhado (Ctrl+S)"><u>S</u></button>
           <span class="split">
             <button class="sm color" data-act="highlight" title="Cor do Realce do Texto"><span class="glyph hl">ab</span><span class="bar" id="hlBar"></span></button>
-            <button class="dd" data-menu="highlight"><i data-icon="chevron"></i></button>
+            <button class="dd" data-menu="highlight" title="Escolher a cor do realce"><i data-icon="chevron"></i></button>
           </span>
           <span class="split">
             <button class="sm color" data-act="fontColor" title="Cor da Fonte"><span class="glyph">A</span><span class="bar" id="fcBar"></span></button>
-            <button class="dd" data-menu="fontColor"><i data-icon="chevron"></i></button>
+            <button class="dd" data-menu="fontColor" title="Escolher a cor da fonte"><i data-icon="chevron"></i></button>
           </span>
         </div>
       </div>
 
       <div class="group" data-name="Parágrafo">
         <div class="gbody">
-          <span class="split"><button class="sm" data-act="bullets" title="Marcadores"><i data-icon="bullets"></i></button><button class="dd" data-menu="bullets"><i data-icon="chevron"></i></button></span>
-          <span class="split"><button class="sm" data-act="numbering" title="Numeração"><i data-icon="numbering"></i></button><button class="dd" data-menu="numbering"><i data-icon="chevron"></i></button></span>
-          <span class="split"><button class="sm" data-act="tasks" title="Lista de Verificação"><i data-icon="multilevel"></i></button><button class="dd" data-menu="tasks"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="bullets" title="Marcadores"><i data-icon="bullets"></i></button><button class="dd" data-menu="bullets" title="Estilos de marcadores"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="numbering" title="Numeração"><i data-icon="numbering"></i></button><button class="dd" data-menu="numbering" title="Estilos de numeração"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm" data-act="tasks" title="Lista de Verificação"><i data-icon="multilevel"></i></button><button class="dd" data-menu="tasks" title="Opções da lista de verificação"><i data-icon="chevron"></i></button></span>
           <span class="sep"></span>
           <button class="sm" data-act="alignLeft" title="Alinhar à Esquerda (Ctrl+Q)"><i data-icon="alignLeft"></i></button>
           <button class="sm" data-act="alignCenter" title="Centralizar (Ctrl+E)"><i data-icon="alignCenter"></i></button>
@@ -122,7 +122,7 @@
 
       <div class="group" data-name="Ferramentas">
         <div class="gbody">
-          <span class="split"><button class="sm color" data-act="shading" title="Sombreamento do parágrafo"><i data-icon="shading"></i><span class="bar" id="shBar"></span></button><button class="dd" data-menu="shading"><i data-icon="chevron"></i></button></span>
+          <span class="split"><button class="sm color" data-act="shading" title="Sombreamento do parágrafo"><i data-icon="shading"></i><span class="bar" id="shBar"></span></button><button class="dd" data-menu="shading" title="Escolher a cor do sombreamento"><i data-icon="chevron"></i></button></span>
           <span class="sep"></span>
           <button class="sm" data-act="sort" title="Classificar parágrafos"><i data-icon="sort"></i></button>
           <button class="sm" data-act="marks" title="Mostrar Tudo (Ctrl+Shift+*)"><i data-icon="pilcrow"></i></button>
