@@ -113,6 +113,7 @@ module.exports = (win) => {
       // Delete
       rects = await cardRects();
       await click(rects[0].x, rects[0].y);
+      for (let i = 0; i < 10 && !(await js('!!document.querySelector(".pdf-org-card.sel") && document.activeElement !== document.body')); i++) { await wait(200); rects = await cardRects(); await click(rects[0].x, rects[0].y); }
       const n0 = await js('__pdf.doc.pages.length');
       await key('Delete');
       check((await js('__pdf.doc.pages.length')) === n0 - 1, 'Delete exclui a página selecionada');

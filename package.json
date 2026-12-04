@@ -1,6 +1,6 @@
 {
   "name": "word-clone",
-  "version": "2.16.1",
+  "version": "2.17.0",
   "main": "main.js",
   "scripts": {
     "build": "node scripts/build.js",
@@ -150,9 +150,18 @@
             "ant-LICENSE.txt"
           ]
         },
-        { "from": "vendor/tectonic/win32-x64", "to": "tectonic/win32-x64" },
-        { "from": "vendor/gh/win32-x64", "to": "gh/win32-x64" },
-        { "from": "vendor/git/win32-x64", "to": "git/win32-x64" }
+        {
+          "from": "vendor/tectonic/win32-x64",
+          "to": "tectonic/win32-x64"
+        },
+        {
+          "from": "vendor/gh/win32-x64",
+          "to": "gh/win32-x64"
+        },
+        {
+          "from": "vendor/git/win32-x64",
+          "to": "git/win32-x64"
+        }
       ],
       "legalTrademarks": "Editor de Documentos"
     },
@@ -207,8 +216,14 @@
             "ant-LICENSE.txt"
           ]
         },
-        { "from": "vendor/tectonic/linux-x64", "to": "tectonic/linux-x64" },
-        { "from": "vendor/gh/linux-x64", "to": "gh/linux-x64" },
+        {
+          "from": "vendor/tectonic/linux-x64",
+          "to": "tectonic/linux-x64"
+        },
+        {
+          "from": "vendor/gh/linux-x64",
+          "to": "gh/linux-x64"
+        },
         {
           "from": "build/icons",
           "to": "icons"
