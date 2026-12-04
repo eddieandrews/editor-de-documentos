@@ -1,0 +1,10 @@
+{
+  "appId": "br.editordedocumentos.app",
+  "appName": "Editor de Documentos",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "SplashScreen": { "launchShowDuration": 0 }
+  }
+}

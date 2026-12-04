@@ -172,6 +172,7 @@ export function relayout() {
   const panel = ribbon.querySelector(`.panel[data-panel="${active}"]`);
   if (!panel) return;
   more.hidden = true; pop.hidden = true; more.classList.remove('on');
+  if (document.body.classList.contains('m-phone')) return; // celular: barra rolável + folha inferior, sem "Mais"
   const fits = () => panel.scrollWidth <= panel.clientWidth + 1;
   if (fits()) return;
   more.hidden = false;

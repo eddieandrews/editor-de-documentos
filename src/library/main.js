@@ -97,7 +97,7 @@ const viewMenu = (anchor) => {
 };
 const MENUS = {
   view: viewMenu,
-  help: (anchor) => menu(anchor, [{ label: 'Atalhos e ajuda', icon: 'help', run: showHelp }, { label: 'Verificar atualizações', icon: 'download', run: () => checkUpdatesUi() }, { label: 'Definir como aplicativo padrão…', icon: 'settings', run: () => openDefaultAppDialog() }, '-', { label: 'Voltar ao início', icon: 'home', run: goStart }]),
+  help: (anchor) => menu(anchor, [{ label: 'Atalhos e ajuda', icon: 'help', run: showHelp }, { label: 'Verificar atualizações', icon: 'download', run: () => checkUpdatesUi() }, ...(window.api.platform === 'android' ? [] : [{ label: 'Definir como aplicativo padrão…', icon: 'settings', run: () => openDefaultAppDialog() }]), '-', { label: 'Voltar ao início', icon: 'home', run: goStart }]),
 };
 
 // ---------- menu lateral e paleta ----------

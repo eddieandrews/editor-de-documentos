@@ -4,7 +4,7 @@
 import { dialog, esc } from '../menu.js';
 
 const call = (ch, arg) => window.api.call(ch, arg).then((r) => { if (r && r.ok) return r.value; throw new Error((r && r.error) || 'Falha'); });
-const live = () => !!(window.api && window.api.call);
+const live = () => !!(window.api && window.api.call) && window.api.platform !== 'android'; // no Android não há app padrão do sistema a definir aqui
 
 export async function openDefaultAppDialog() {
   if (!live()) return;

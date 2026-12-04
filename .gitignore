@@ -19,3 +19,9 @@ vendor/
 0; done
 .DS_Store
 Thumbs.db
+dist-android/
+mobile/android/local.properties
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/.gradle/
+mobile/www/

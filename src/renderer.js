@@ -4,7 +4,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { hydrateIcons } from './icons.js';
 import { app, $, createEditor, applyPage, updateTitle, markDirty, restoreDraft, newDoc, openDoc, saveDoc, exitHF, loadDocument, flash as flashMsg } from './app.js';
 import { initRibbon, actions, applyStyle, selectTab, stopPainter, painterActive, imageToDataUrl, updateImage } from './ribbon.js';
-import { initPanels, loadFonts, openBackstage, closeBackstage, drawRuler, setZoom } from './panels.js';
+import { initPanels, loadFonts, openBackstage, closeBackstage, drawRuler, setZoom, fitWidth } from './panels.js';
 import * as D from './dialogs.js';
 import { selectedFormulaPos } from './docExtras.js';
 import { menu, closeMenu, dialogOpen, alertBox } from './menu.js';
@@ -32,6 +32,7 @@ applyPage();
 updateTitle();
 loadFonts();
 setZoom(1);
+if (document.body.classList.contains('m-phone')) setTimeout(fitWidth, 150); // celular: a página cabe na largura da tela
 editor.commands.focus('start');
 
 // ---------- Claude ----------

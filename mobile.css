@@ -1,0 +1,175 @@
+/* Layout para celular (<600px) e tablet (600-1024). Tudo sob body.m-phone / body.m-tablet / body.touch:
+   a área de trabalho (ponteiro fino, janela larga) não é afetada. Carregado depois dos demais CSS. */
+.m-grip { display: none; }
+.m-ribbon-all, .m-home, .m-more, .m-extra, .m-seg, .m-drawer-bar { display: none; }
+html { -webkit-text-size-adjust: 100%; }
+body.touch { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.touch #scroller, body.touch #canvasWrap, body.touch #pdfView, body.touch #pdfPages, body.touch #gridwrap { touch-action: pan-x pan-y; }
+body.touch.boardmode #stage canvas { touch-action: none; }
+
+/* ----- alvos de toque >= 44px (celular e tablet com toque) ----- */
+html body.touch.shell .sm, html body.touch.shell .dd, html body.touch.shell .big { min-height: 44px; min-width: 44px; }
+html body.touch.shell .hd-ico { width: 44px; height: 44px; }
+html body.touch.shell .mi { min-height: 44px; }
+html body.touch.shell #ribbon, html body.touch.shell #quickbar { height: 56px; }
+html body.touch.shell .tab, html body.touch.shell .more-btn, html body.touch.shell .sheet-tab { min-height: 44px; }
+html body.touch .dlg-title button, html body.touch .btn { min-height: 44px; min-width: 44px; }
+html body.touch.shell .rail-item { min-height: 48px; }
+
+/* ----- tablet ----- */
+@media (min-width: 600px) and (max-width: 1024px) {
+  html body.shell.shell { --rail-w: 72px; }
+  html body.shell.shell .rail-item .rl { font-size: 10px; }
+  html body.shell.shell #ribbon, html body.shell.shell #quickbar { margin: 0 8px; }
+  html body.shell.shell #work { margin: 8px 8px 0; }
+  html body.shell.shell #claudePane { width: min(340px, 45vw); }
+  html body.shell.shell .cmd-field { min-width: 44px; flex: 0 1 220px; }
+  html body.shell.shell #doctitle { max-width: 180px; }
+  html body.m-narrow #pdfPane { flex: 1 1 0; }
+}
+/* LaTeX no tablet em retrato: Código | PDF em abas */
+@media (max-width: 899px) {
+  html body.latex.latex .m-seg { display: flex; }
+  html body.latex.latex.m-pdf-tab #editorPane, html body.latex.latex.m-pdf-tab #sidebar { display: none; }
+  html body.latex.latex:not(.m-pdf-tab) #pdfPane { display: none; }
+  html body.latex.latex #pdfPane { flex: 1 1 auto; width: auto; max-width: none; }
+}
+.m-seg { gap: 4px; padding: 4px; margin: 0 8px 4px; border-radius: 12px; background: var(--s-chrome, #eee); flex: none; }
+.m-seg button { flex: 1; min-height: 44px; border-radius: 9px; font-weight: 600; font-size: 15px; }
+.m-seg button.on { background: var(--card, #fff); color: var(--accent-dark, var(--accent)); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+
+/* ----- celular ----- */
+@media (max-width: 599px) {
+  html body.shell.shell { --rail-w: 0px; --m-nav: calc(62px + env(safe-area-inset-bottom)); font-size: 16px; }
+  html body.shell.shell #app { display: flex; flex-direction: column; height: var(--vvh, 100dvh); padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--m-nav) env(safe-area-inset-left); box-sizing: border-box; }
+  html body.shell.shell.kb-open #app { padding-bottom: 0; }
+  html body.shell.shell.kb-open #tabs { display: none; }
+  html body.shell.shell #main, html body.shell.shell #work { margin: 0; flex: 1 1 auto; min-height: 0; min-width: 0; }
+  html body.shell.shell #statusbar { flex: none; overflow-x: auto; scrollbar-width: none; }
+  html body.shell.shell #hruler, html body.shell.shell .vruler, html body.shell.shell .tb-right { display: none; }
+
+  /* cabeçalho compacto */
+  html body.shell.shell #titlebar { height: 52px; flex: none; padding: 0 4px 0 8px; gap: 4px; overflow: hidden; }
+  html body.shell.shell .tb-doc { flex: 1 1 0; }
+  html body.shell.shell #doctitle { max-width: none; min-width: 40px; font-size: 15px; }
+  html body.shell.shell .save-state, html body.shell.shell .autosave, html body.shell.shell .hd-sep, html body.shell.shell kbd.k, html body.shell.shell .cmd-field span, html body.shell.shell .tb-present-split, html body.shell.shell .tb-cloud { display: none; }
+  html body.shell.shell .cmd-field { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; margin: 0; }
+  html body.shell.shell .tb-actions { gap: 2px; overflow-x: auto; scrollbar-width: none; max-width: 55%; }
+  html body.shell.shell .tb-claude, html body.shell.shell .tb-primary { min-width: 44px; height: 44px; justify-content: center; }
+
+  /* barra inferior: Início + ferramentas (rolável) + Mais */
+  html body.shell.shell #tabs { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); top: auto; width: auto; height: var(--m-nav); z-index: 70; flex-direction: row; align-items: stretch; gap: 0; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow-x: auto; overflow-y: hidden; background: var(--card, #fff); border-top: 1px solid var(--line, #ddd); box-shadow: 0 -2px 8px rgba(0,0,0,.06); scroll-snap-type: x proximity; }
+  html body.shell.shell .rail-top { display: none; }
+  html body.shell.shell .rail-main, html body.shell.shell .rail-ctx { display: contents; }
+  html body.shell.shell .rail-ctx { border: 0; margin: 0; padding: 0; }
+  html body.shell.shell #tabs .rail-item { flex: 0 0 auto; width: 68px; min-width: 68px; height: 62px; min-height: 62px; border-radius: 0; padding: 8px 2px 0; background: transparent; box-shadow: none; scroll-snap-align: start; }
+  html body.shell.shell #tabs .m-home, html body.shell.shell #tabs .m-more { display: flex; position: sticky; z-index: 2; background: var(--card, #fff); }
+  html body.shell.shell #tabs .m-home { left: 0; order: -1; }
+  html body.shell.shell #tabs .m-more { right: 0; order: 99; }
+  html body.shell.shell #tabs .rail-item.active { background: color-mix(in srgb, var(--accent, #555) 10%, transparent); box-shadow: none; }
+  html body.shell.shell #tabs .rail-item.active::before { left: 14px; right: 14px; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  html body.shell.shell .rail-bottom { display: none; position: fixed; left: 0; right: 0; bottom: calc(var(--m-nav) + var(--kb, 0px)); z-index: 69; margin: 0; padding: 10px 8px 12px; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 60vh; overflow-y: auto; background: var(--card, #fff); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.22); }
+  html body.shell.shell.m-more-open .rail-bottom { display: grid; }
+  html body.shell.shell.m-more-open #tabs::before { content: ""; position: fixed; inset: 0; bottom: var(--m-nav); background: rgba(0,0,0,.32); z-index: -1; }
+  html body.shell.shell .rail-bottom .rail-item, html body.shell.shell .rail-bottom .m-extra { display: flex; width: auto; min-width: 0; height: 66px; border-radius: 14px; background: var(--s-hover, #eee); }
+  html body.shell.shell .rail-bottom .rail-start { display: none; }
+  html body.shell.shell #tabs .rail-item .rl { font-size: 11px; }
+
+  /* barra de ferramentas: linha compacta rolável + folha inferior com todos os comandos */
+  html body.shell.shell #ribbon, html body.shell.shell #quickbar { margin: 0; flex: none; border-radius: 0; padding: 0 4px; box-shadow: 0 1px 0 var(--line, #ddd); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; z-index: 20; }
+  html body.shell.shell #ribbon::-webkit-scrollbar, html body.shell.shell #quickbar::-webkit-scrollbar { display: none; }
+  html body.shell.shell #ribbon .panel.active { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-wrap: nowrap; flex: 1 1 auto; }
+  html body.shell.shell .more-btn, html body.shell.shell .more-pop { display: none !important; }
+  html body.shell.shell .group { flex: none; padding: 0 4px; }
+  html body.shell.shell .m-ribbon-all { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; position: sticky; left: 0; z-index: 3; background: var(--card, #fff); }
+  html body.shell.shell.m-ribbon-sheet #ribbon .panel.active { position: fixed; left: 0; right: 0; bottom: calc(var(--m-nav) + var(--kb, 0px)); height: auto; max-height: 58vh; flex-wrap: wrap; align-content: flex-start; overflow-y: auto; overflow-x: hidden; padding: 12px 8px; gap: 6px; background: var(--card, #fff); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); z-index: 68; }
+  html body.shell.shell.m-ribbon-sheet .group + .group::before { display: none; }
+  html body.shell.shell.m-ribbon-sheet .m-ribbon-all svg { transform: rotate(180deg); }
+
+  /* painéis laterais viram folhas em tela cheia */
+  html body.shell.shell .m-drawer { position: fixed; inset: 0; bottom: var(--kb, 0px); width: auto !important; max-width: none !important; margin: 0 !important; z-index: 90; border-radius: 0 !important; display: none !important; flex-direction: column; background: var(--card, #fff); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; overflow: auto; }
+  html body.shell.shell .m-drawer.m-open, html body.shell.shell #navpane.m-drawer:not([hidden]), html body.shell.shell #animPaneEl.m-drawer:not([hidden]), html body.shell.shell #claudePane.m-drawer:not([hidden]), html body.shell.shell #libpanel.m-drawer:not([hidden]), html body.shell.shell #right.m-drawer:not(.collapsed) { display: flex !important; }
+  html body.shell.shell #libpanel.m-drawer { width: auto; height: auto; }
+  html body.shell.shell .m-drawer .m-drawer-bar { display: flex; align-items: center; gap: 8px; flex: none; height: 52px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line, #ddd); position: sticky; top: 0; background: inherit; z-index: 3; }
+  html body.shell.shell .m-drawer .m-drawer-bar b { flex: 1; font-size: 16px; }
+  html body.shell.shell .m-drawer .m-close { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; }
+  html body.shell.shell .m-drawer .cl-resize { display: none; }
+  html body.shell.shell #claudePane .cl-head, html body.shell.shell #navpane .np-head, html body.shell.shell #libpanel .ph { display: none; }
+  html body.shell.shell.m-drawer-open #tabs { z-index: 60; }
+
+  /* LaTeX: Código | PDF */
+  html body.latex.latex .m-seg { display: flex; }
+  html body.latex.latex #main { flex-direction: column; }
+  html body.latex.latex.m-pdf-tab #editorPane, html body.latex.latex.m-pdf-tab #sidebar { display: none; }
+  html body.latex.latex:not(.m-pdf-tab) #pdfPane { display: none; }
+  html body.latex.latex #editorPane, html body.latex.latex #pdfPane { flex: 1 1 0; min-height: 0; width: auto; }
+
+  /* planilha */
+  html body.sheetmode.sheetmode #fbar { flex: none; order: 5; }
+  html body.sheetmode.sheetmode.kb-open #fbar { position: sticky; bottom: 0; z-index: 30; }
+  html body.sheetmode.sheetmode #sheetbar { flex: none; overflow-x: auto; }
+
+  /* slides / PDF / quadro: áreas centrais usam toda a largura */
+  html body.slidesmode.slidesmode #center, html body.pdfmode.pdfmode #center, html body.boardmode.boardmode #stage { flex: 1 1 auto; min-width: 0; width: 100%; }
+  html body.slidesmode.slidesmode #thumbs.m-drawer .thumb-list, html body.slidesmode.slidesmode #thumbs.m-drawer #thumbList { padding: 8px; }
+  html body.boardmode.boardmode #propbar { overflow-x: auto; flex: none; margin: 0; border-radius: 0; }
+  html body.boardmode.boardmode #pbar { flex-wrap: wrap; }
+
+  /* diálogos = folhas inferiores */
+  .overlay { place-items: end center !important; background: rgba(0,0,0,.35) !important; }
+  .dialog { width: 100% !important; min-width: 0 !important; max-width: 100% !important; max-height: 92dvh; margin: 0; border-radius: 20px 20px 0 0 !important; display: flex; flex-direction: column; overflow: hidden; padding-bottom: env(safe-area-inset-bottom); }
+  .dialog .dlg-body { overflow: auto; min-height: 0; }
+  .dialog .dlg-body fieldset { grid-template-columns: 1fr; }
+  .dialog .dlg-body .grid2 { grid-template-columns: 1fr; }
+  .dialog .dlg-foot { position: sticky; bottom: 0; background: inherit; flex-wrap: wrap; }
+  .dialog .dlg-foot .btn { flex: 1; }
+  .dlg-body .keys { columns: 1; }
+  .dialog img, .dialog canvas, .dialog table { max-width: 100%; }
+
+  /* menus = folhas de ações */
+  #layer:has(> .menu)::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.3); pointer-events: auto; }
+  #layer > .menu { left: 0 !important; right: 0 !important; top: auto !important; bottom: var(--kb, 0px) !important; width: auto !important; min-width: 0 !important; max-height: 70dvh !important; border-radius: 20px 20px 0 0 !important; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)) !important; box-shadow: 0 -8px 30px rgba(0,0,0,.25) !important; z-index: 2; }
+  #layer > .menu .mi { min-height: 48px; font-size: 16px; padding: 8px 14px; white-space: normal; }
+
+  /* paleta de comandos */
+  .cmdk { align-items: stretch !important; padding: 0 !important; }
+  .cmdk .cmdk-box { width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important; border-radius: 0 !important; }
+  .cmdk .cmdk-it { min-height: 48px; }
+
+  /* sem sombras/desfoque pesados; listas longas renderizam sob demanda */
+  html body.shell.shell * { backdrop-filter: none !important; }
+  html body.shell.shell #ribbon, html body.shell.shell #titlebar, html body.shell.shell .card { box-shadow: none; }
+  .pj-grid > *, #frameList > *, #npList > *, .recent-item { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+
+  /* campos: >=16px evita o zoom automático ao focar */
+  input, select, textarea, .combo > input, .spin > input, [contenteditable="true"] { font-size: 16px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select { min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+
+  /* tela inicial */
+  #start { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); padding-bottom: env(safe-area-inset-bottom); }
+  #modes, .modes { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #titlebar:not(.shell *) { padding-top: env(safe-area-inset-top); }
+  .upd-banner { margin-left: 0; margin-right: 0; }
+}
+/* Biblioteca */
+@media (max-width: 599px) {
+  html body.librarymode.librarymode #main { flex-direction: column; overflow: auto; }
+  html body.librarymode.librarymode #main > * { min-width: 0; max-width: 100%; }
+}
+@media (max-width: 1024px) {
+  html body.shell.shell #quickbar, html body.shell.shell #propbar { overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 599px) {
+  html body.shell.shell #statusbar { flex-wrap: nowrap; white-space: nowrap; height: 34px; }
+  html body.shell.shell #statusbar > * { flex: none; }
+}
+.m-home svg, .m-more svg, .m-extra svg { width: 22px !important; height: 22px !important; flex: none; }
+.m-ribbon-all svg, .m-close svg { width: 22px !important; height: 22px !important; }
+@media (max-width: 599px) {
+  html body.shell.shell #tabs .rail-item { gap: 3px; justify-content: flex-start; }
+  html body.boardmode.boardmode #propbar { max-height: 96px; overflow: auto; flex-wrap: wrap; }
+  html body.shell.shell #backstage .bs-drawer { width: 100% !important; max-width: 100% !important; flex-direction: column; overflow: auto; padding-bottom: calc(var(--m-nav) + 8px); }
+  html body.shell.shell #backstage .bs-content, html body.shell.shell #backstage #bsContent { min-width: 0; }
+}
+html body:not(.m-phone) .m-ribbon-all, html body:not(.m-phone) .m-home, html body:not(.m-phone) .m-more, html body:not(.m-phone) .m-extra, html body:not(.m-phone) .m-drawer-bar { display: none !important; }

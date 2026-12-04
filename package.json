@@ -10,24 +10,44 @@
     "smoke": "npm run build && node scripts/smoke-run.js word && node scripts/smoke-run.js latex && node scripts/smoke-run.js start && node scripts/smoke-run.js claude-word && node scripts/smoke-run.js claude-latex",
     "compare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/compare-word.ps1",
     "dist": "npm run build && node scripts/make-icon.js && electron-builder --win nsis --x64",
-    "dist:linux": "npm run build && node scripts/make-icon.js && node scripts/gen-linux-integration.js && electron-builder --linux AppImage deb --x64"
+    "dist:linux": "npm run build && node scripts/make-icon.js && node scripts/gen-linux-integration.js && electron-builder --linux AppImage deb --x64",
+    "build:mobile-backends": "node scripts/build-mobile-backends.js",
+    "test:mobile-backends": "node scripts/mobile-backends-test.js",
+    "build:mobile": "node scripts/build-mobile.js",
+    "mobile:setup": "node scripts/mobile-android-setup.js",
+    "mobile:test": "node scripts/mobile-api-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
+    "@capacitor/clipboard": "^7.0.4",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/preferences": "^7.0.4",
+    "@capacitor/share": "^7.0.4",
+    "@capawesome/capacitor-file-picker": "^7.2.0",
     "@pdf-lib/fontkit": "^1.1.1",
+    "@siglum/engine": "^0.2.2",
     "@signpdf/placeholder-pdf-lib": "^4.0.0",
     "@signpdf/signer-p12": "^4.0.0",
     "@signpdf/signpdf": "^4.0.0",
     "@xmldom/xmldom": "^0.9.12",
     "citeproc": "^2.4.63",
+    "events": "^3.3.0",
     "exceljs": "^4.4.0",
+    "isomorphic-git": "^1.45.0",
     "jszip": "^3.10.2",
     "katex": "^0.16.22",
     "node-forge": "^1.4.4",
+    "pako": "^1.0.11",
     "pdf-lib": "^1.17.1",
-    "pptxgenjs": "^4.0.1"
+    "pptxgenjs": "^4.0.1",
+    "util": "^0.12.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/language": "^6.13.1",
@@ -62,8 +82,11 @@
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "hyperformula": "^3.5.0",
+    "jsdom": "^31.0.1",
     "numfmt": "^4.1.3",
-    "pdfjs-dist": "^6.4.299"
+    "path-browserify": "^1.0.1",
+    "pdfjs-dist": "^6.4.299",
+    "sharp": "^0.35.6"
   },
   "description": "Editor de documentos .docx no estilo do Word, planilhas .xlsx no estilo do Excel, apresentações .pptx, editor de PDF e projetos LaTeX com integração ao GitHub",
   "productName": "Editor de Documentos",
@@ -98,6 +121,8 @@
       "updater/**",
       "claude/**",
       "claude.css",
+      "mobile.js",
+      "mobile.css",
       "package.json",
       "present.html",
       "present.bundle.js",
@@ -150,9 +175,18 @@
             "ant-LICENSE.txt"
           ]
         },
-        { "from": "vendor/tectonic/win32-x64", "to": "tectonic/win32-x64" },
-        { "from": "vendor/gh/win32-x64", "to": "gh/win32-x64" },
-        { "from": "vendor/git/win32-x64", "to": "git/win32-x64" }
+        {
+          "from": "vendor/tectonic/win32-x64",
+          "to": "tectonic/win32-x64"
+        },
+        {
+          "from": "vendor/gh/win32-x64",
+          "to": "gh/win32-x64"
+        },
+        {
+          "from": "vendor/git/win32-x64",
+          "to": "git/win32-x64"
+        }
       ],
       "legalTrademarks": "Editor de Documentos"
     },
@@ -207,8 +241,14 @@
             "ant-LICENSE.txt"
           ]
         },
-        { "from": "vendor/tectonic/linux-x64", "to": "tectonic/linux-x64" },
-        { "from": "vendor/gh/linux-x64", "to": "gh/linux-x64" },
+        {
+          "from": "vendor/tectonic/linux-x64",
+          "to": "tectonic/linux-x64"
+        },
+        {
+          "from": "vendor/gh/linux-x64",
+          "to": "gh/linux-x64"
+        },
         {
           "from": "build/icons",
           "to": "icons"

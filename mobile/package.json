@@ -1,0 +1,17 @@
+{
+  "name": "editor-de-documentos-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Projeto Capacitor (Android) do Editor de Documentos. As dependencias reais ficam no package.json da raiz.",
+  "dependencies": {
+  "@capacitor/android": "^7.6.11",
+  "@capacitor/app": "^7.1.2",
+  "@capacitor/browser": "^7.0.5",
+  "@capacitor/clipboard": "^7.0.4",
+  "@capacitor/core": "^7.6.11",
+  "@capacitor/filesystem": "^7.1.9",
+  "@capacitor/preferences": "^7.0.4",
+  "@capacitor/share": "^7.0.4",
+  "@capawesome/capacitor-file-picker": "^7.2.0"
+}
+}

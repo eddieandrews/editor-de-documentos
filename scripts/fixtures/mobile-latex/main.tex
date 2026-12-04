@@ -1,0 +1,24 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\title{Teste}\author{A}\date{\today}
+\begin{document}
+\maketitle
+\section{Intro}\label{sec:i}
+Equation \eqref{eq:e} and \cite{lamport1994}. See Section~\ref{sec:i}.
+\begin{equation}\label{eq:e} E=mc^2 \end{equation}
+\begin{table}[h]\centering
+\begin{tabular}{lr}
+\toprule A & B \\
+\midrule 1 & 2 \\
+\bottomrule
+\end{tabular}
+\caption{T}
+\end{table}
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}
